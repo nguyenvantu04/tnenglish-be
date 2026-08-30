@@ -1,0 +1,82 @@
+server:
+  port: 8081
+spring:
+  application:
+    name: tnenglish
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+    properties:
+      hibernate:
+        use_nationalized_character_data: true
+    show-sql: ${JPA_SHOW_SQL:false}
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            scope:
+              - email
+              - profile
+            redirect-uri: http://localhost:8081/login/oauth2/code/google
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        acknowledge-mode: auto
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 2000
+          multiplier: 2
+          max-interval: 10000
+        default-requeue-rejected: false
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+jwt:
+  secret-key: ${JWT_SECRET_KEY}
+  expiration: 86400000
+  refresh-expiration: 604800000
+app:
+  admin:
+    email: ${APP_ADMIN_EMAIL}
+    password: ${APP_ADMIN_PASSWORD}
+  init-admin:
+      enabled: true
+  upload:
+    dir: ./uploads
+    allowed-types: image/jpeg,image/png,image/gif,image/webp,audio/mpeg,audio/wav,audio/ogg
+  dictation:
+    upload-dir: ./uploads/dictation
+    yt-dlp-path: yt-dlp
+    ffmpeg-path: ffmpeg
+premium:
+  packages:
+    one-month-amount-vnd: ${PREMIUM_ONE_MONTH_AMOUNT_VND:50000}
+    three-months-amount-vnd: ${PREMIUM_THREE_MONTHS_AMOUNT_VND:120000}
+    one-year-amount-vnd: ${PREMIUM_ONE_YEAR_AMOUNT_VND:365000}
+payos:
+  base-url: ${PAYOS_BASE_URL:https://api-merchant.payos.vn}
+  client-id: ${PAYOS_CLIENT_ID}
+  api-key: ${PAYOS_API_KEY}
+  checksum-key: ${PAYOS_CHECKSUM_KEY}
+  return-url: ${PAYOS_RETURN_URL:http://localhost:4200/premium/return}
+  cancel-url: ${PAYOS_CANCEL_URL:http://localhost:4200/premium/cancel}
+  payment-expire-minutes: ${PAYOS_PAYMENT_EXPIRE_MINUTES:15}

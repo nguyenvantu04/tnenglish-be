@@ -1,0 +1,14 @@
+server:
+  port: 8081
+spring:
+  application:
+    name: tnenglish
+  datasource:
+    url: jdbc:postgresql://localhost:5432/myenglish
+    username: postgres
+    password: 301204
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+

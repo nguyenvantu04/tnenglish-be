@@ -1,0 +1,40 @@
+{
+  "includeCoAuthoredBy": false,
+  "permissions": {
+    "allow": [
+      "Read(//c/tnenglish-project/fe-tnenglish/src/**)",
+      "PowerShell($line = 'serendipity,the occurrence and development of events by chance in a happy or beneficial way,/ˌser.ənˈdɪp.ə.ti/, \"Meeting my best friend was pure serendipity.\",,,C1,NOUN'; $chars = $line.ToCharArray\\(\\); $result = New-Object System.Collections.Generic.List[string]; $field = New-Object System.Text.StringBuilder; $inQuotes = $false; for \\($i=0; $i -lt $chars.Length; $i++\\) { $c = $chars[$i]; if \\($inQuotes\\) { if \\($c -eq '\"'\\) { if \\($i + 1 -lt $chars.Length -and $chars[$i + 1] -eq '\"'\\) { [void]$field.Append\\('\"'\\); $i++ } else { $inQuotes = $false } } else { [void]$field.Append\\($c\\) } } else { if \\($c -eq ','\\) { $result.Add\\($field.ToString\\(\\)\\); $field.Clear\\(\\) | Out-Null } elseif \\($c -eq '\"'\\) { $inQuotes = $true } else { [void]$field.Append\\($c\\) } } }; $result.Add\\($field.ToString\\(\\)\\); $result.Count; $result | ForEach-Object { '[' + $_ + ']' })",
+      "PowerShell($header = [char]0xFEFF + 'word,meaning,pronunciation,example_sentence,audio_url,image_url,level,part_of_speech'; $chars = $header.ToCharArray\\(\\); $result = New-Object System.Collections.Generic.List[string]; $field = New-Object System.Text.StringBuilder; $inQuotes = $false; for \\($i=0; $i -lt $chars.Length; $i++\\) { $c = $chars[$i]; if \\($inQuotes\\) { if \\($c -eq '\"'\\) { if \\($i + 1 -lt $chars.Length -and $chars[$i + 1] -eq '\"'\\) { [void]$field.Append\\('\"'\\); $i++ } else { $inQuotes = $false } } else { [void]$field.Append\\($c\\) } } else { if \\($c -eq ','\\) { $result.Add\\($field.ToString\\(\\)\\); $field.Clear\\(\\) | Out-Null } elseif \\($c -eq '\"'\\) { $inQuotes = $true } else { [void]$field.Append\\($c\\) } } }; $result.Add\\($field.ToString\\(\\)\\); 'First col raw: [' + $result[0] + ']'; 'Trimmed equals word? ' + \\($result[0].Trim\\(\\).Equals\\('word', [System.StringComparison]::OrdinalIgnoreCase\\)\\))",
+      "Read(//mnt/c/tnenglish-project/tnenglish/src/main/java/com/example/**)",
+      "Read(//c//**)"
+    ]
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/dev-rules-reminder.cjs"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Glob|Grep|Read|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/scout-block.cjs"
+          }
+        ]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "node .claude/statusline.cjs",
+    "padding": 0
+  }
+}
