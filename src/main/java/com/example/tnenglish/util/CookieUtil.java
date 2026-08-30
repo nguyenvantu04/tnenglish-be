@@ -31,7 +31,9 @@ public class CookieUtil {
         return ResponseCookie.from("refresh_token", "")
                 .maxAge(0)
                 .path("/")
+                .httpOnly(true)
                 .secure(false)
+                .sameSite("Strict")
                 .build();
     }
 
