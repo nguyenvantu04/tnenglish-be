@@ -52,6 +52,8 @@ public enum ErrorCode {
     DICTATION_AUDIO_NOT_FOUND(10006, "File audio không tồn tại", HttpStatus.NOT_FOUND),
     DICTATION_PROCESS_TIMEOUT(10007, "Xử lý audio quá thời gian cho phép", HttpStatus.INTERNAL_SERVER_ERROR),
     DICTATION_SUBTITLE_PARSE_FAILED(10008, "Parse phụ đề thất bại", HttpStatus.INTERNAL_SERVER_ERROR),
+    DICTATION_LESSON_HAS_SUBMISSIONS(10009, "Bài nghe đã có học sinh làm, không thể sửa", HttpStatus.CONFLICT),
+    DICTATION_LESSON_PROCESSING(10010, "Bài nghe đang được xử lý, không thể sửa lúc này", HttpStatus.CONFLICT),
 
     REPORT_GENERATION_FAILED(12001, "Tạo báo cáo thất bại", HttpStatus.INTERNAL_SERVER_ERROR)
     ;

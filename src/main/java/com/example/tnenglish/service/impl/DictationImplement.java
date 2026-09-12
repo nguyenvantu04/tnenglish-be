@@ -81,6 +81,17 @@ public class DictationImplement implements DictationService {
     public DictationLessonResponse update(Long id, DictationLessonUpdateRequest request) {
         DictationLesson lesson = findActiveOrThrow(id);
 
+        // Chặn sửa bài đang xử lý
+        if (lesson.getStatus() == DictationStatus.PROCESSING) {
+            throw new AppException(ErrorCode.DICTATION_LESSON_PROCESSING);
+        }
+
+        // Chặn sửa bài đã có học sinh làm → tránh orphanRemoval gây FK violation
+        long submissionCount = resultRepository.countByUserIdAndSentenceLessonId(null, lesson.getId());
+        if (submissionCount > 0) {
+            throw new AppException(ErrorCode.DICTATION_LESSON_HAS_SUBMISSIONS);
+        }
+
         dictationMapper.updateDictationLesson(request, lesson);
 
         lesson.getSentences().clear();

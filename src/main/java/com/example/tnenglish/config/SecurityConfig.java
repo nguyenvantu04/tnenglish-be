@@ -36,7 +36,8 @@ public class SecurityConfig {
     public static final String[] PUBLIC_ENDPOINTS = {
             "/auth/register",
             "/auth/login",
-            "/auth/refresh"
+            "/auth/refresh",
+            "/auth/logout"
     };
     @Value("${jwt.secret-key}")
     private String secretKey;

@@ -16,7 +16,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -29,6 +29,7 @@ public class AudioProcessingImplement implements AudioProcessingService {
     private final Path uploadDir;
     private final String ytDlpPath;
     private final String ffmpegPath;
+    private final ExecutorService executor = Executors.newCachedThreadPool();
 
     private static final Pattern YOUTUBE_URL_PATTERN = Pattern.compile(
             "^(https?://)?(www\\.)?(youtube\\.com/watch\\?v=|youtu\\.be/)[a-zA-Z0-9_-]{11}.*$"
@@ -180,20 +181,26 @@ public class AudioProcessingImplement implements AudioProcessingService {
         try {
             Process process = pb.start();
 
-            StringBuilder output = new StringBuilder();
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    output.append(line).append("\n");
+            // Đọc output ở thread riêng để tránh pipe buffer deadlock khi process treo
+            Future<String> outputFuture = executor.submit(() -> {
+                StringBuilder sb = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        sb.append(line).append("\n");
+                    }
                 }
-            }
+                return sb.toString();
+            });
 
             boolean finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS);
             if (!finished) {
                 process.destroyForcibly();
+                outputFuture.cancel(true);
                 throw new AppException(ErrorCode.DICTATION_PROCESS_TIMEOUT);
             }
 
+            String output = outputFuture.get(5, TimeUnit.SECONDS);
             int exitCode = process.exitValue();
             if (exitCode != 0) {
                 log.error("{} thất bại (exit {}): {}", taskName, exitCode, output);
@@ -207,6 +214,9 @@ public class AudioProcessingImplement implements AudioProcessingService {
             throw new AppException(errorCode);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            throw new AppException(errorCode);
+        } catch (ExecutionException | TimeoutException e) {
+            log.error("{} đọc output lỗi: {}", taskName, e.getMessage());
             throw new AppException(errorCode);
         }
     }

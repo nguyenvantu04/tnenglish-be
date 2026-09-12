@@ -1,10 +1,10 @@
 package com.example.tnenglish.service.impl;
 
-import com.example.tnenglish.dto.request.DictationSentenceRequest;
 import com.example.tnenglish.entity.DictationLesson;
 import com.example.tnenglish.entity.DictationSentence;
 import com.example.tnenglish.enums.DictationStatus;
 import com.example.tnenglish.mapper.DictationMapper;
+import com.example.tnenglish.rabbitmq.message.DictationProcessingResult;
 import com.example.tnenglish.rabbitmq.message.DictationVideoDownloadMessage;
 import com.example.tnenglish.repository.DictationLessonRepository;
 import com.example.tnenglish.repository.DictationSentenceRepository;
@@ -31,30 +31,35 @@ public class DictationProcessingImplement implements DictationProcessingService 
     AudioProcessingService audioProcessingService;
     DictationMapper dictationMapper;
 
-    @Override
-    @Transactional
-    public DictationStatus processVideoDownload(DictationVideoDownloadMessage message) {
+    // ===== Non-transactional: chỉ xử lý file (yt-dlp / ffmpeg) =====
+
+    /**
+     * Tải audio, thumbnail, phụ đề, cắt từng câu.
+     * KHÔNG dùng @Transactional để không chiếm connection DB trong khi chờ subprocess.
+     * Trả về {@link DictationProcessingResult} chứa dữ liệu đã xử lý, hoặc null nếu thất bại.
+     */
+    public DictationProcessingResult processVideoDownloadFiles(DictationVideoDownloadMessage message) {
         DictationLesson lesson = lessonRepository.findById(message.lessonId()).orElse(null);
         if (lesson == null) {
             log.warn("Lesson {} không tồn tại, bỏ qua tin tải video", message.lessonId());
-            return DictationStatus.FAILED;
+            return null;
         }
 
         try {
             String audioRel = audioProcessingService.downloadAudio(message.youtubeUrl(), lesson.getId());
             String thumbRel = audioProcessingService.downloadThumbnail(message.youtubeUrl(), lesson.getId());
-            lesson.setAudioUrl(audioRel);
-            lesson.setThumbnailUrl(thumbRel);
-
-            String subRel = audioProcessingService.downloadSubtitles(
-                    message.youtubeUrl(), lesson.getId());
+            String subRel = audioProcessingService.downloadSubtitles(message.youtubeUrl(), lesson.getId());
 
             List<DictationSentence> sentences = new ArrayList<>();
-            if (subRel != null) {
-                List<AudioProcessingService.SubtitleCue> cues = audioProcessingService.parseSubtitles(subRel);
-                List<DictationSentenceRequest> autoSents = audioProcessingService.cuesToDictationSentences(cues);
+            boolean subtitlesAvailable = false;
 
-                for (DictationSentenceRequest sr : autoSents) {
+            if (subRel != null) {
+                subtitlesAvailable = true;
+                List<AudioProcessingService.SubtitleCue> cues = audioProcessingService.parseSubtitles(subRel);
+                List<com.example.tnenglish.dto.request.DictationSentenceRequest> autoSents =
+                        audioProcessingService.cuesToDictationSentences(cues);
+
+                for (com.example.tnenglish.dto.request.DictationSentenceRequest sr : autoSents) {
                     DictationSentence s = dictationMapper.toDictationSentence(sr);
                     s.setLesson(lesson);
 
@@ -69,24 +74,75 @@ public class DictationProcessingImplement implements DictationProcessingService 
                     }
                     sentences.add(s);
                 }
-                sentenceRepository.saveAll(sentences);
-
-                lesson.getSentences().clear();
-                lesson.getSentences().addAll(sentences);
             } else {
                 log.warn("Không có phụ đề cho lesson {}. Admin cần bổ sung thủ công.", lesson.getId());
             }
 
+            log.info("Xử lý file lesson {} hoàn tất: {} câu", lesson.getId(), sentences.size());
+            return new DictationProcessingResult(lesson, audioRel, thumbRel, sentences, subtitlesAvailable);
+
+        } catch (Exception e) {
+            log.error("Tải/xử lý file lesson {} lỗi: {}", lesson.getId(), e.getMessage(), e);
+            return null;
+        }
+    }
+
+    // ===== Orchestrator entry-point (giữ nguyên signature cho consumer) =====
+
+    /**
+     * Orchestrator: gọi bước file (non-TX) trước, rồi bước DB (TX) sau.
+     * Consumer gọi method này; implementation tự tách transaction đúng cách.
+     */
+    @Override
+    public DictationStatus processVideoDownload(DictationVideoDownloadMessage message) {
+        DictationProcessingResult result = processVideoDownloadFiles(message);
+        if (result == null) {
+            markLessonFailed(message.lessonId());
+            return DictationStatus.FAILED;
+        }
+        return saveProcessedResults(result);
+    }
+
+    // ===== Transactional: chỉ persist DB =====
+
+    /**
+     * Chỉ làm việc với DB, không gọi subprocess bên ngoài.
+     * @Transactional riêng biệt để không chiếm connection trong lúc yt-dlp/ffmpeg chạy.
+     */
+    @Override
+    @Transactional
+    public DictationStatus saveProcessedResults(DictationProcessingResult result) {
+        try {
+            DictationLesson lesson = result.lesson();
+            lesson.setAudioUrl(result.audioUrl());
+            lesson.setThumbnailUrl(result.thumbnailUrl());
+
+            if (result.subtitlesAvailable()) {
+                sentenceRepository.saveAll(result.sentences());
+                lesson.getSentences().clear();
+                lesson.getSentences().addAll(result.sentences());
+            }
+
             lesson.setStatus(DictationStatus.DRAFT);
             lessonRepository.save(lesson);
-            log.info("Xử lý lesson {} hoàn tất, chuyển sang DRAFT", lesson.getId());
+            log.info("Lưu DB lesson {} hoàn tất, chuyển sang DRAFT", lesson.getId());
             return DictationStatus.DRAFT;
 
         } catch (Exception e) {
-            log.error("Tải/xử lý lesson {} lỗi: {}", lesson.getId(), e.getMessage(), e);
-            lesson.setStatus(DictationStatus.FAILED);
-            lessonRepository.save(lesson);
+            log.error("Lưu DB lesson {} lỗi: {}", result.lesson().getId(), e.getMessage(), e);
+            markLessonFailed(result.lesson().getId());
             return DictationStatus.FAILED;
+        }
+    }
+
+    private void markLessonFailed(Long lessonId) {
+        try {
+            lessonRepository.findById(lessonId).ifPresent(lesson -> {
+                lesson.setStatus(DictationStatus.FAILED);
+                lessonRepository.save(lesson);
+            });
+        } catch (Exception ex) {
+            log.warn("Không thể cập nhật lesson {} thành FAILED", lessonId, ex);
         }
     }
 }
