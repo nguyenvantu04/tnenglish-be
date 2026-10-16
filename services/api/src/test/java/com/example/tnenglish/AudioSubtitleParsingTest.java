@@ -94,4 +94,143 @@ class AudioSubtitleParsingTest {
                 "Let's learn together."
         );
     }
+
+    @Test
+    void splitsBySilenceGapWhenNoPunctuation(@TempDir Path tmp) {
+        AudioProcessingImplement service = newService(tmp);
+
+        List<SubtitleCue> cues = List.of(
+                new SubtitleCue(0.0, 2.5, "welcome back to our english channel"),
+                new SubtitleCue(3.6, 6.0, "today we are practicing dictation exercises")
+        );
+
+        List<DictationSentenceRequest> sentences = service.cuesToDictationSentences(cues);
+
+        assertThat(sentences).extracting(DictationSentenceRequest::transcript)
+                .containsExactly(
+                        "welcome back to our english channel",
+                        "today we are practicing dictation exercises"
+                );
+        assertThat(sentences.get(0).startTime()).isEqualTo(0.0);
+        assertThat(sentences.get(0).endTime()).isEqualTo(2.5);
+        assertThat(sentences.get(1).startTime()).isEqualTo(3.6);
+        assertThat(sentences.get(1).endTime()).isEqualTo(6.0);
+    }
+
+    @Test
+    void protectsAbbreviationsAndDecimalNumbersFromSplitting(@TempDir Path tmp) {
+        AudioProcessingImplement service = newService(tmp);
+
+        List<SubtitleCue> cues = List.of(
+                new SubtitleCue(0.0, 1.8, "Good morning Dr."),
+                new SubtitleCue(1.9, 4.5, "Smith, the report costs 3.5 dollars.")
+        );
+
+        List<DictationSentenceRequest> sentences = service.cuesToDictationSentences(cues);
+
+        assertThat(sentences).extracting(DictationSentenceRequest::transcript)
+                .containsExactly("Good morning Dr. Smith, the report costs 3.5 dollars.");
+        assertThat(sentences.get(0).startTime()).isEqualTo(0.0);
+        assertThat(sentences.get(0).endTime()).isEqualTo(4.5);
+    }
+
+    @Test
+    void splitsSentenceEndingWithNumber(@TempDir Path tmp) {
+        AudioProcessingImplement service = newService(tmp);
+
+        List<SubtitleCue> cues = List.of(
+                new SubtitleCue(0.0, 2.5, "The correct answer is 3."),
+                new SubtitleCue(3.0, 5.0, "Let's check question 4 next.")
+        );
+
+        List<DictationSentenceRequest> sentences = service.cuesToDictationSentences(cues);
+
+        assertThat(sentences).extracting(DictationSentenceRequest::transcript)
+                .containsExactly(
+                        "The correct answer is 3.",
+                        "Let's check question 4 next."
+                );
+        assertThat(sentences.get(0).endTime()).isEqualTo(2.5);
+        assertThat(sentences.get(1).startTime()).isEqualTo(3.0);
+    }
+
+    @Test
+    void handlesMixedRollingAndNormalVttCues(@TempDir Path tmp) throws Exception {
+        Path uploadDir = tmp.resolve("dictation");
+        Path lessonDir = uploadDir.resolve("2");
+        Files.createDirectories(lessonDir);
+
+        String mixedVtt = """
+                WEBVTT
+
+                00:00:00.500 --> 00:00:02.000
+                Hello<00:00:01.000><c> everyone</c>
+
+                00:00:02.500 --> 00:00:04.500
+                Welcome to our class today.
+                """;
+
+        Files.writeString(lessonDir.resolve("subs.en.vtt"), mixedVtt);
+
+        AudioProcessingImplement service = newService(uploadDir);
+        List<SubtitleCue> cues = service.parseSubtitles("dictation/2/subs.en.vtt");
+
+        assertThat(cues).extracting(SubtitleCue::text)
+                .containsExactly("Hello everyone", "Welcome to our class today.");
+    }
+
+    @Test
+    void ignoresInvalidAndReversedCueTimings(@TempDir Path tmp) {
+        AudioProcessingImplement service = newService(tmp);
+
+        List<SubtitleCue> cues = List.of(
+                new SubtitleCue(5.0, 3.0, "Reversed timing cue"),
+                new SubtitleCue(-1.0, 2.0, "Negative start time"),
+                new SubtitleCue(2.0, 2.0, "Zero duration cue"),
+                new SubtitleCue(Double.NaN, 3.0, "NaN time cue"),
+                new SubtitleCue(0.0, 2.5, "This is a valid sentence.")
+        );
+
+        List<DictationSentenceRequest> sentences = service.cuesToDictationSentences(cues);
+
+        assertThat(sentences).extracting(DictationSentenceRequest::transcript)
+                .containsExactly("This is a valid sentence.");
+        assertThat(sentences.get(0).startTime()).isEqualTo(0.0);
+        assertThat(sentences.get(0).endTime()).isEqualTo(2.5);
+    }
+
+    @Test
+    void parsesRollUpCaptionsWithSpeakerChangeMarkers(@TempDir Path tmp) throws Exception {
+        Path uploadDir = tmp.resolve("dictation");
+        Path lessonDir = uploadDir.resolve("3");
+        Files.createDirectories(lessonDir);
+
+        String rollUpVtt = """
+                WEBVTT
+
+                00:00:06.240 --> 00:00:14.480
+                Unit two, let's recycle.
+                &gt;&gt; Hi, Jane. Have you heard about the new
+
+                00:00:12.320 --> 00:00:19.760
+                laws to help people recycle?
+                &gt;&gt; I heard about them on the news last
+
+                00:00:16.720 --> 00:00:24.400
+                night. I don't think I like them.
+                """;
+
+        Files.writeString(lessonDir.resolve("subs.en.vtt"), rollUpVtt);
+
+        AudioProcessingImplement service = newService(uploadDir);
+        List<SubtitleCue> cues = service.parseSubtitles("dictation/3/subs.en.vtt");
+        List<DictationSentenceRequest> sentences = service.cuesToDictationSentences(cues);
+
+        assertThat(sentences).extracting(DictationSentenceRequest::transcript)
+                .containsExactly(
+                        "Unit two, let's recycle.",
+                        "Hi, Jane. Have you heard about the new laws to help people recycle?",
+                        "I heard about them on the news last night. I don't think I like them."
+                );
+    }
 }

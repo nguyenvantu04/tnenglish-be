@@ -99,22 +99,7 @@ public class DictationImplement implements DictationService {
         for (DictationSentenceRequest sr : request.sentences()) {
             DictationSentence sentence = dictationMapper.toDictationSentence(sr);
             sentence.setLesson(lesson);
-
-            if (lesson.getAudioUrl() != null) {
-                try {
-                    String sentenceAudio = audioProcessingService.splitSentence(
-                            lesson.getAudioUrl(),
-                            sr.startTime(),
-                            sr.endTime(),
-                            lesson.getId(),
-                            sr.orderIndex()
-                    );
-                    sentence.setAudioUrl(sentenceAudio);
-                } catch (Exception e) {
-                    log.warn("Cắt lại câu {} thất bại: {}", sr.orderIndex(), e.getMessage());
-                }
-            }
-
+            sentence.setAudioUrl(null);
             lesson.getSentences().add(sentence);
         }
 

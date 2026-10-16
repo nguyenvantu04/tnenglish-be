@@ -13,9 +13,6 @@ public interface AudioProcessingService {
     String downloadThumbnail(String youtubeUrl, Long lessonId);
 
 
-    String splitSentence(String fullAudioRelativePath, double startTime, double endTime,
-                         Long lessonId, int orderIndex);
-
 
     String downloadSubtitles(String youtubeUrl, Long lessonId);
 

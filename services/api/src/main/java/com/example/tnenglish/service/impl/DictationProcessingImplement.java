@@ -17,7 +17,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +34,7 @@ public class DictationProcessingImplement implements DictationProcessingService 
     DictationSentenceRepository sentenceRepository;
     AudioProcessingService audioProcessingService;
     DictationMapper dictationMapper;
+    PlatformTransactionManager transactionManager;
 
     // ===== Non-transactional: chỉ xử lý file (yt-dlp / ffmpeg) =====
 
@@ -64,16 +67,7 @@ public class DictationProcessingImplement implements DictationProcessingService 
                 for (com.example.tnenglish.dto.request.DictationSentenceRequest sr : autoSents) {
                     DictationSentence s = dictationMapper.toDictationSentence(sr);
                     s.setLesson(lesson);
-
-                    if (audioRel != null) {
-                        try {
-                            s.setAudioUrl(audioProcessingService.splitSentence(
-                                    audioRel, sr.startTime(), sr.endTime(),
-                                    lesson.getId(), sr.orderIndex()));
-                        } catch (Exception ex) {
-                            log.warn("Cắt câu {} thất bại: {}", sr.orderIndex(), ex.getMessage());
-                        }
-                    }
+                    s.setAudioUrl(null);
                     sentences.add(s);
                 }
             } else {
@@ -112,29 +106,40 @@ public class DictationProcessingImplement implements DictationProcessingService 
      * @Transactional riêng biệt để không chiếm connection trong lúc yt-dlp/ffmpeg chạy.
      */
     @Override
-    @Transactional
     public DictationStatus saveProcessedResults(DictationProcessingResult result) {
-        try {
-            DictationLesson lesson = result.lesson();
-            lesson.setAudioUrl(result.audioUrl());
-            lesson.setThumbnailUrl(result.thumbnailUrl());
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        return tx.execute(status -> {
+            try {
+                Long lessonId = result.lesson().getId();
+                DictationLesson lesson = lessonRepository.findByIdWithSentences(lessonId).orElse(null);
+                if (lesson == null) {
+                    log.warn("Lesson {} không tồn tại khi lưu kết quả", lessonId);
+                    return DictationStatus.FAILED;
+                }
 
-            if (result.subtitlesAvailable()) {
-                sentenceRepository.saveAll(result.sentences());
-                lesson.getSentences().clear();
-                lesson.getSentences().addAll(result.sentences());
+                lesson.setAudioUrl(result.audioUrl());
+                lesson.setThumbnailUrl(result.thumbnailUrl());
+
+                if (result.subtitlesAvailable()) {
+                    lesson.getSentences().clear();
+                    for (DictationSentence s : result.sentences()) {
+                        s.setLesson(lesson);
+                        lesson.getSentences().add(s);
+                    }
+                }
+
+                lesson.setStatus(DictationStatus.DRAFT);
+                lessonRepository.save(lesson);
+                log.info("Lưu DB lesson {} hoàn tất, chuyển sang DRAFT", lesson.getId());
+                return DictationStatus.DRAFT;
+
+            } catch (Exception e) {
+                log.error("Lưu DB lesson {} lỗi: {}", result.lesson().getId(), e.getMessage(), e);
+                status.setRollbackOnly();
+                markLessonFailed(result.lesson().getId());
+                return DictationStatus.FAILED;
             }
-
-            lesson.setStatus(DictationStatus.DRAFT);
-            lessonRepository.save(lesson);
-            log.info("Lưu DB lesson {} hoàn tất, chuyển sang DRAFT", lesson.getId());
-            return DictationStatus.DRAFT;
-
-        } catch (Exception e) {
-            log.error("Lưu DB lesson {} lỗi: {}", result.lesson().getId(), e.getMessage(), e);
-            markLessonFailed(result.lesson().getId());
-            return DictationStatus.FAILED;
-        }
+        });
     }
 
     /**
@@ -148,7 +153,7 @@ public class DictationProcessingImplement implements DictationProcessingService 
             throw new IllegalArgumentException("Completion message phải có lessonId");
         }
 
-        DictationLesson lesson = lessonRepository.findById(message.lessonId()).orElse(null);
+        DictationLesson lesson = lessonRepository.findByIdWithSentences(message.lessonId()).orElse(null);
         if (lesson == null) {
             log.warn("Bỏ qua completion cho lesson {} không còn tồn tại", message.lessonId());
             return DictationStatus.FAILED;

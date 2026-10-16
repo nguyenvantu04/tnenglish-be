@@ -57,4 +57,149 @@ class MediaProcessingServiceTest {
             assertThat(sentence.endTime()).isGreaterThan(0.0);
         });
     }
+
+    @Test
+    void splitsBySilenceGapWhenNoPunctuation() {
+        MediaProcessingService service = new MediaProcessingService("target/test-uploads", "yt-dlp", "ffmpeg");
+
+        List<MediaProcessingService.SubtitleCue> cues = List.of(
+                new MediaProcessingService.SubtitleCue(0.0, 2.5, "welcome back to our english channel"),
+                new MediaProcessingService.SubtitleCue(3.6, 6.0, "today we are practicing dictation exercises")
+        );
+
+        List<MediaProcessingService.SentenceDraft> sentences = service.cuesToSentenceDrafts(cues);
+
+        assertThat(sentences).extracting(MediaProcessingService.SentenceDraft::transcript)
+                .containsExactly(
+                        "welcome back to our english channel",
+                        "today we are practicing dictation exercises"
+                );
+        assertThat(sentences.get(0).startTime()).isEqualTo(0.0);
+        assertThat(sentences.get(0).endTime()).isEqualTo(2.5);
+        assertThat(sentences.get(1).startTime()).isEqualTo(3.6);
+        assertThat(sentences.get(1).endTime()).isEqualTo(6.0);
+    }
+
+    @Test
+    void protectsAbbreviationsAndDecimalNumbersFromSplitting() {
+        MediaProcessingService service = new MediaProcessingService("target/test-uploads", "yt-dlp", "ffmpeg");
+
+        List<MediaProcessingService.SubtitleCue> cues = List.of(
+                new MediaProcessingService.SubtitleCue(0.0, 1.8, "Good morning Dr."),
+                new MediaProcessingService.SubtitleCue(1.9, 4.5, "Smith, the report costs 3.5 dollars.")
+        );
+
+        List<MediaProcessingService.SentenceDraft> sentences = service.cuesToSentenceDrafts(cues);
+
+        assertThat(sentences).extracting(MediaProcessingService.SentenceDraft::transcript)
+                .containsExactly("Good morning Dr. Smith, the report costs 3.5 dollars.");
+        assertThat(sentences.get(0).startTime()).isEqualTo(0.0);
+        assertThat(sentences.get(0).endTime()).isEqualTo(4.5);
+    }
+
+    @Test
+    void cleansSoundEventsAndHtmlEntities() {
+        MediaProcessingService service = new MediaProcessingService("target/test-uploads", "yt-dlp", "ffmpeg");
+
+        String cleaned = service.cleanText("[Music] &lt;b&gt;Welcome&lt;/b&gt; to Tom &amp; Jerry&#39;s show [Applause]");
+        assertThat(cleaned).isEqualTo("Welcome to Tom & Jerry's show");
+
+        // Standalone sound event with punctuation should become empty and not emit a sentence
+        String standalone = service.cleanText("[Music].");
+        assertThat(standalone).isEmpty();
+
+        // Non-breaking space should be normalized to standard space
+        String withNbsp = service.cleanText("Hello&nbsp;world.");
+        assertThat(withNbsp).isEqualTo("Hello world.");
+    }
+
+    @Test
+    void splitsSentenceEndingWithNumber() {
+        MediaProcessingService service = new MediaProcessingService("target/test-uploads", "yt-dlp", "ffmpeg");
+
+        List<MediaProcessingService.SubtitleCue> cues = List.of(
+                new MediaProcessingService.SubtitleCue(0.0, 2.5, "The correct answer is 3."),
+                new MediaProcessingService.SubtitleCue(3.0, 5.0, "Let's check question 4 next.")
+        );
+
+        List<MediaProcessingService.SentenceDraft> sentences = service.cuesToSentenceDrafts(cues);
+
+        assertThat(sentences).extracting(MediaProcessingService.SentenceDraft::transcript)
+                .containsExactly(
+                        "The correct answer is 3.",
+                        "Let's check question 4 next."
+                );
+        assertThat(sentences.get(0).endTime()).isEqualTo(2.5);
+        assertThat(sentences.get(1).startTime()).isEqualTo(3.0);
+    }
+
+    @Test
+    void handlesMixedRollingAndNormalVttCues() {
+        MediaProcessingService service = new MediaProcessingService("target/test-uploads", "yt-dlp", "ffmpeg");
+
+        String mixedVtt = """
+                WEBVTT
+
+                00:00:00.500 --> 00:00:02.000
+                Hello<00:00:01.000><c> everyone</c>
+
+                00:00:02.500 --> 00:00:04.500
+                Welcome to our class today.
+                """;
+
+        List<MediaProcessingService.SubtitleCue> cues = service.parseVtt(mixedVtt);
+
+        assertThat(cues).extracting(MediaProcessingService.SubtitleCue::text)
+                .containsExactly("Hello everyone", "Welcome to our class today.");
+    }
+
+    @Test
+    void ignoresInvalidAndReversedCueTimings() {
+        MediaProcessingService service = new MediaProcessingService("target/test-uploads", "yt-dlp", "ffmpeg");
+
+        List<MediaProcessingService.SubtitleCue> cues = List.of(
+                new MediaProcessingService.SubtitleCue(5.0, 3.0, "Reversed timing cue"),
+                new MediaProcessingService.SubtitleCue(-1.0, 2.0, "Negative start time"),
+                new MediaProcessingService.SubtitleCue(2.0, 2.0, "Zero duration cue"),
+                new MediaProcessingService.SubtitleCue(Double.NaN, 3.0, "NaN time cue"),
+                new MediaProcessingService.SubtitleCue(0.0, 2.5, "This is a valid sentence.")
+        );
+
+        List<MediaProcessingService.SentenceDraft> sentences = service.cuesToSentenceDrafts(cues);
+
+        assertThat(sentences).extracting(MediaProcessingService.SentenceDraft::transcript)
+                .containsExactly("This is a valid sentence.");
+        assertThat(sentences.get(0).startTime()).isEqualTo(0.0);
+        assertThat(sentences.get(0).endTime()).isEqualTo(2.5);
+    }
+
+    @Test
+    void parsesRollUpCaptionsWithSpeakerChangeMarkers() {
+        MediaProcessingService service = new MediaProcessingService("target/test-uploads", "yt-dlp", "ffmpeg");
+
+        String rollUpVtt = """
+                WEBVTT
+
+                00:00:06.240 --> 00:00:14.480
+                Unit two, let's recycle.
+                &gt;&gt; Hi, Jane. Have you heard about the new
+
+                00:00:12.320 --> 00:00:19.760
+                laws to help people recycle?
+                &gt;&gt; I heard about them on the news last
+
+                00:00:16.720 --> 00:00:24.400
+                night. I don't think I like them.
+                """;
+
+        List<MediaProcessingService.SubtitleCue> cues = service.parseVtt(rollUpVtt);
+        List<MediaProcessingService.SentenceDraft> sentences = service.cuesToSentenceDrafts(cues);
+
+        assertThat(sentences).extracting(MediaProcessingService.SentenceDraft::transcript)
+                .containsExactly(
+                        "Unit two, let's recycle.",
+                        "Hi, Jane. Have you heard about the new laws to help people recycle?",
+                        "I heard about them on the news last night. I don't think I like them."
+                );
+    }
 }
