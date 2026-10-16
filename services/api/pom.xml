@@ -9,10 +9,10 @@
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.example</groupId>
-	<artifactId>tnenglish</artifactId>
+	<artifactId>tnenglish-api</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name/>
-	<description/>
+	<name>tnenglish-api</name>
+	<description>TN English application API service</description>
 	<url/>
 	<licenses>
 		<license/>
