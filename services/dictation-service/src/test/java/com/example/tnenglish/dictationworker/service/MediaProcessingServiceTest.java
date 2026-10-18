@@ -202,4 +202,50 @@ class MediaProcessingServiceTest {
                         "I heard about them on the news last night. I don't think I like them."
                 );
     }
+
+    @Test
+    void usesNextFrameStartAsRollUpSpeechWindow() {
+        MediaProcessingService service = new MediaProcessingService("target/test-uploads", "yt-dlp", "ffmpeg");
+
+        // Frame đầu hiển thị tới 5.0s nhưng frame kế bắt đầu ở 3.0s: speechWindow phải
+        // kết thúc ở 3.0s (mốc frame sau), không kéo dài tới frame.end = 5.0s.
+        String vtt = """
+                WEBVTT
+
+                00:00:01.000 --> 00:00:05.000
+                Alpha beta gamma
+
+                00:00:03.000 --> 00:00:07.000
+                delta epsilon
+                """;
+
+        List<MediaProcessingService.SubtitleCue> cues = service.parseVtt(vtt);
+
+        assertThat(cues).extracting(MediaProcessingService.SubtitleCue::text)
+                .containsExactly("Alpha beta gamma", "delta epsilon");
+        assertThat(cues.get(0).startTime()).isEqualTo(1.0);
+        assertThat(cues.get(0).endTime())
+                .isCloseTo(3.0, org.assertj.core.data.Offset.offset(0.001));
+        assertThat(cues.get(1).startTime()).isEqualTo(3.0);
+        assertThat(cues.get(1).endTime()).isEqualTo(7.0);
+    }
+
+    @Test
+    void appliesAsymmetricLeadInAndLeadOut() {
+        MediaProcessingService service = new MediaProcessingService("target/test-uploads", "yt-dlp", "ffmpeg");
+
+        List<MediaProcessingService.SubtitleCue> cues = List.of(
+                new MediaProcessingService.SubtitleCue(0.0, 4.23, "Hi, I'm Ben. I'm here to learn English."),
+                new MediaProcessingService.SubtitleCue(4.24, 6.87, "And I'm Emma. I'm here to help.")
+        );
+
+        List<MediaProcessingService.SentenceDraft> sentences = service.cuesToSentenceDrafts(cues);
+
+        assertThat(sentences).hasSize(2);
+        assertThat(sentences.get(1).startTime()).isEqualTo(4.24);
+        assertThat(sentences.get(0).endTime())
+                .isCloseTo(4.19, org.assertj.core.data.Offset.offset(0.001));
+        assertThat(sentences.get(0).endTime()).isLessThan(sentences.get(1).startTime());
+        assertThat(sentences.get(1).endTime()).isEqualTo(6.87);
+    }
 }

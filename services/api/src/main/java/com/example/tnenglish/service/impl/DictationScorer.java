@@ -33,7 +33,8 @@ public class DictationScorer {
     private String normalize(String s) {
         if (s == null) return "";
         return s.toLowerCase()
-                .replaceAll("[^a-z0-9\\s]", " ")
+                .replaceAll("[,.?!;:\"()\\[\\]/\\\\—–-]", " ")
+                .replaceAll("['’‘]", "")
                 .replaceAll("\\s+", " ")
                 .trim();
     }
@@ -55,7 +56,6 @@ public class DictationScorer {
         return dp[m][n];
     }
 
-
     private List<DictationSubmitResponse.WordDifference> computeDifferences(
             List<String> userWords, List<String> correctWords) {
 
@@ -72,11 +72,17 @@ public class DictationScorer {
                 j++;
             } else {
                 int futureIdx = userWords.subList(i, userWords.size()).indexOf(cw);
-                if (futureIdx >= 0) {
+                int futureCwIdx = correctWords.subList(j, correctWords.size()).indexOf(uw);
+
+                if (futureIdx >= 0 && (futureCwIdx < 0 || futureIdx <= futureCwIdx)) {
                     result.add(new DictationSubmitResponse.WordDifference("EXTRA", uw, j));
                     i++;
-                } else {
+                } else if (futureCwIdx >= 0) {
                     result.add(new DictationSubmitResponse.WordDifference("MISSING", cw, j));
+                    j++;
+                } else {
+                    result.add(new DictationSubmitResponse.WordDifference("SUBSTITUTED", uw, j));
+                    i++;
                     j++;
                 }
             }

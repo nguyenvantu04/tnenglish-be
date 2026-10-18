@@ -192,16 +192,10 @@ public class DictationImplement implements DictationService {
 
         List<com.example.tnenglish.dto.response.DictationSentenceResponse> maskedSentences =
                 originalSentences.stream()
-                        .map(s -> {
-                            if (submittedSentenceIds.contains(s.id())) {
-                                return s;
-                            } else {
-                                return new com.example.tnenglish.dto.response.DictationSentenceResponse(
-                                        s.id(), s.orderIndex(), s.startTime(), s.endTime(),
-                                        s.audioUrl(), null, s.createdAt()
-                                );
-                            }
-                        })
+                                                                                .map(s -> new com.example.tnenglish.dto.response.DictationSentenceResponse(
+                                s.id(), s.orderIndex(), s.startTime(), s.endTime(),
+                                s.audioUrl(), s.transcript(), s.createdAt()
+                        ))
                         .toList();
 
         return new DictationLessonResponse(

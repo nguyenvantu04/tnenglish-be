@@ -49,16 +49,21 @@ public class MediaProcessingService {
             "(?i)\\[(?:music|applause|laughter|snicker|cheering|gasp|sigh|groan|screaming|silence|audio|sound|bell|chime|cough|coughing|ambient sounds|theme song|intro music|outro music|background music)[^\\]]*\\]|\\((?:music|applause|laughter|snicker|cheering|gasp|sigh|groan|screaming|silence|audio|sound|bell|chime|cough|coughing)[^\\)]*\\)"
     );
     private static final Pattern TERMINAL_PUNCTUATION_PATTERN = Pattern.compile(".*[.!?。！？…][\"'”’)]?$");
+    private static final Pattern INTERNAL_SENTENCE_BOUNDARY =
+            Pattern.compile("(?<=[.!?。！？…][\"'”’)]?)\\s+(?=[A-Z0-9\"'“‘(>>])");
     private static final long DOWNLOAD_TIMEOUT_SECONDS = 300;
+    private static final long TITLE_TIMEOUT_SECONDS = 30;
 
     private static final double SILENCE_GAP_THRESHOLD_SECONDS = 0.75;
     private static final double LARGE_SILENCE_GAP_SECONDS = 1.4;
     private static final int MIN_SENTENCE_WORDS = 3;
     private static final double MIN_SENTENCE_DURATION = 2.0;
-    private static final int TARGET_MAX_WORDS = 14;
-    private static final int HARD_MAX_WORDS = 18;
-    private static final double TARGET_MAX_DURATION = 8.0;
-    private static final double HARD_MAX_DURATION = 11.0;
+    private static final int TARGET_MAX_WORDS = 26;
+    private static final int HARD_MAX_WORDS = 36;
+    private static final double TARGET_MAX_DURATION = 14.0;
+    private static final double HARD_MAX_DURATION = 18.0;
+
+    private static final double MIN_TRIMMED_SENTENCE_DURATION = 0.30;
 
     private static final Set<String> ABBREVIATIONS = Set.of(
             "mr.", "mrs.", "ms.", "dr.", "prof.", "sr.", "jr.", "st.", "u.s.", "u.k.",
@@ -166,6 +171,58 @@ public class MediaProcessingService {
         return url;
     }
 
+    private String fetchYoutubeTitle(String youtubeUrl) {
+        String cleanUrl = normalizeYoutubeUrl(youtubeUrl);
+        validateYoutubeUrl(cleanUrl);
+
+        ProcessBuilder pb = new ProcessBuilder(
+                ytDlpPath,
+                "--encoding", "utf-8",
+                "--extractor-args", "youtube:player_client=android",
+                "--no-playlist",
+                "--skip-download",
+                "--quiet",
+                "--no-warnings",
+                "--print", "title",
+                cleanUrl
+        );
+        pb.environment().put("PYTHONIOENCODING", "utf-8");
+        pb.redirectErrorStream(true);
+
+        try {
+            Process process = pb.start();
+            boolean finished = process.waitFor(TITLE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            if (!finished) {
+                process.destroyForcibly();
+                log.warn("yt-dlp lấy tiêu đề quá thời gian cho URL: {}", youtubeUrl);
+                return null;
+            }
+
+            StringBuilder output = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    output.append(line).append('\n');
+                }
+            }
+
+            if (process.exitValue() != 0) {
+                log.warn("yt-dlp không lấy được tiêu đề cho URL {}: {}", youtubeUrl, output);
+                return null;
+            }
+
+            String title = cleanText(output.toString());
+            return title.isBlank() ? null : title;
+        } catch (IOException e) {
+            log.warn("Không thể chạy yt-dlp để lấy tiêu đề: {}", e.getMessage());
+            return null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+    }
+
     private String downloadAudio(String youtubeUrl, Long lessonId) {
         String cleanUrl = normalizeYoutubeUrl(youtubeUrl);
         Path lessonDir = lessonDirectory(lessonId);
@@ -174,6 +231,7 @@ public class MediaProcessingService {
         try {
             runProcess(new ProcessBuilder(
                     ytDlpPath,
+                    "--encoding", "utf-8",
                     "--extractor-args", "youtube:player_client=android",
                     "-x",
                     "--audio-format", "mp3",
@@ -202,6 +260,7 @@ public class MediaProcessingService {
         try {
             runProcess(new ProcessBuilder(
                     ytDlpPath,
+                    "--encoding", "utf-8",
                     "--extractor-args", "youtube:player_client=android",
                     "--write-thumbnail",
                     "--skip-download",
@@ -232,6 +291,8 @@ public class MediaProcessingService {
         String cleanUrl = normalizeYoutubeUrl(youtubeUrl);
         List<String> args = new ArrayList<>();
         args.add(ytDlpPath);
+        args.add("--encoding");
+        args.add("utf-8");
         args.add("--extractor-args");
         args.add("youtube:player_client=android");
         args.add("--write-subs");
@@ -241,7 +302,7 @@ public class MediaProcessingService {
         args.add("--sub-lang");
         args.add("en");
         args.add("--sub-format");
-        args.add("vtt/srt/best");
+        args.add("srv1/vtt/srt/best");
         args.add("--skip-download");
         args.add("-o");
         args.add(lessonDir.resolve("subs.en.%(ext)s").toString());
@@ -257,7 +318,7 @@ public class MediaProcessingService {
         try (var paths = Files.newDirectoryStream(lessonDir, "subs.en.*")) {
             for (Path path : paths) {
                 String name = path.getFileName().toString().toLowerCase();
-                if (name.endsWith(".vtt") || name.endsWith(".srt")) {
+                if (name.endsWith(".srv1") || name.endsWith(".vtt") || name.endsWith(".srt")) {
                     return "dictation/" + lessonDir.getFileName() + "/" + path.getFileName();
                 }
             }
@@ -275,12 +336,44 @@ public class MediaProcessingService {
 
         try {
             String content = Files.readString(fullPath, StandardCharsets.UTF_8);
-            return relativePath.toLowerCase().endsWith(".vtt") || content.toLowerCase().startsWith("webvtt")
-                    ? parseVtt(content)
-                    : parseSrt(content);
+            String lower = relativePath.toLowerCase();
+            if (lower.endsWith(".srv1") || content.contains("<transcript")) {
+                return parseSrv1(content);
+            } else if (lower.endsWith(".vtt") || content.toLowerCase().startsWith("webvtt")) {
+                return parseVtt(content);
+            } else {
+                return parseSrt(content);
+            }
         } catch (IOException e) {
             throw new IllegalStateException("Không đọc được subtitle", e);
         }
+    }
+
+    private static final Pattern SRV1_TEXT_PATTERN = Pattern.compile(
+            "<text\\s+start=\"([0-9.]+)\"\\s+dur=\"([0-9.]+)\"[^>]*>(.*?)</text>",
+            Pattern.DOTALL
+    );
+
+    List<SubtitleCue> parseSrv1(String content) {
+        List<SubtitleCue> cues = new ArrayList<>();
+        if (content == null || content.isBlank()) {
+            return cues;
+        }
+
+        var matcher = SRV1_TEXT_PATTERN.matcher(content);
+        while (matcher.find()) {
+            try {
+                double start = Double.parseDouble(matcher.group(1));
+                double dur = Double.parseDouble(matcher.group(2));
+                String rawText = matcher.group(3);
+                String text = cleanText(HtmlUtils.htmlUnescape(rawText));
+                if (!text.isBlank() && !text.equalsIgnoreCase("[Music]")) {
+                    cues.add(new SubtitleCue(start, start + dur, text));
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return cues;
     }
 
     List<SubtitleCue> parseVtt(String content) {
@@ -332,40 +425,91 @@ public class MediaProcessingService {
                 }
             }
         } else {
-            // Định dạng Roll-Up (2 dòng hiển thị) hoặc phụ đề thông thường:
-            // Dòng bắt đầu bằng '>>' (hoặc '&gt;&gt;') đánh dấu lượt người nói / câu mới.
-            // Dòng không có '>>' là phần nối tiếp của câu đang dở dang.
-            SubtitleCue currentCue = null;
-            for (RawCue rawCue : rawCues) {
-                for (String raw : rawCue.textLines()) {
-                    String trimmed = raw.trim();
-                    if (trimmed.isBlank() || trimmed.equalsIgnoreCase("[Music]") || trimmed.equalsIgnoreCase("WEBVTT")) {
-                        continue;
-                    }
-
-                    boolean isSpeakerChange = trimmed.startsWith("&gt;&gt;") || trimmed.startsWith(">>");
-                    String cleaned = cleanText(trimmed);
-                    if (cleaned.isBlank()) {
-                        continue;
-                    }
-
-                    if (isSpeakerChange || currentCue == null) {
-                        if (currentCue != null && currentCue.endTime() > currentCue.startTime()) {
-                            cues.add(currentCue);
-                        }
-                        currentCue = new SubtitleCue(rawCue.start(), rawCue.end(), cleaned);
-                    } else {
-                        // Nối tiếp câu đang dở
-                        String combined = (currentCue.text() + " " + cleaned).trim();
-                        currentCue = new SubtitleCue(currentCue.startTime(), rawCue.end(), combined);
-                    }
-                }
-            }
-            if (currentCue != null && currentCue.endTime() > currentCue.startTime()) {
-                cues.add(currentCue);
-            }
+            // Định dạng Roll-Up / nhiều dòng trong 1 cue của YouTube:
+            // Mỗi cue (frame) có MỘT cặp start/end là khoảng hiển thị teleprompter và
+            // các frame kề nhau thường chồng lấn thời gian. Không dùng frame.end làm mốc
+            // phát âm; xem expandRollUpRows() để biết cách chia speechWindow.
+            cues.addAll(expandRollUpRows(rawCues));
         }
         return cues;
+    }
+
+    /**
+     * Biến chuỗi "frame" cuộn (mỗi frame nhiều dòng, thời gian hiển thị chồng lấn)
+     * thành danh sách cue một-dòng với thời gian phát âm riêng.
+     *
+     * <p>Cốt lõi: mốc thời gian của frame là khoảng hiển thị teleprompter
+     * ({@code frame.start} → {@code frame.end}) và các frame chồng lấn nhau, nên
+     * {@code frame.end} KHÔNG phải mốc kết thúc phát âm. Thay vào đó, cửa sổ phát âm
+     * của mỗi frame là {@code [frame.start, nextNonEmptyFrame.start)} — kết thúc khi
+     * frame kế tiếp bắt đầu hiển thị. Nếu không còn frame sau thì mới dùng
+     * {@code frame.end}. Các dòng mới trong frame được chia cửa sổ đó theo tỉ lệ số từ.
+     * Dòng "cuộn" lặp lại từ frame trước (đã phát) sẽ bị bỏ.
+     */
+    private List<SubtitleCue> expandRollUpRows(List<RawCue> frames) {
+        // Làm sạch text từng frame, giữ chỉ số song song để tra "frame kế tiếp".
+        List<List<String>> cleanedFrames = new ArrayList<>(frames.size());
+        for (RawCue frame : frames) {
+            List<String> cleaned = new ArrayList<>();
+            for (String raw : frame.textLines()) {
+                String txt = cleanText(raw);
+                if (!txt.isBlank()) cleaned.add(txt);
+            }
+            cleanedFrames.add(cleaned);
+        }
+
+        List<SubtitleCue> result = new ArrayList<>();
+        for (int f = 0; f < frames.size(); f++) {
+            List<String> rows = cleanedFrames.get(f);
+            if (rows.isEmpty()) continue;
+
+            // Bỏ các dòng cuộn lặp lại từ frame trước (so với dòng cuối đã phát).
+            while (!rows.isEmpty() && isRepeatOfLastEmitted(result, rows.get(0))) {
+                rows.remove(0);
+            }
+            if (rows.isEmpty()) continue;
+
+            RawCue frame = frames.get(f);
+            double windowStart = frame.start();
+
+            // speechWindow = [frame.start, nextNonEmptyFrame.start); nếu hết frame thì dùng frame.end.
+            int nextIndex = f + 1;
+            while (nextIndex < frames.size() && cleanedFrames.get(nextIndex).isEmpty()) {
+                nextIndex++;
+            }
+            double windowEnd = nextIndex < frames.size() ? frames.get(nextIndex).start() : frame.end();
+            if (windowEnd <= windowStart) {
+                // Frame kế tiếp bắt đầu không muộn hơn frame này (dữ liệu lỗi) — fallback về frame.end.
+                windowEnd = frame.end();
+            }
+            if (windowEnd <= windowStart) continue;
+
+            int totalWords = 0;
+            for (String s : rows) totalWords += countWords(s);
+            if (totalWords <= 0) continue;
+
+            // Chia speechWindow cho các dòng mới theo tỉ lệ số từ.
+            double cursor = windowStart;
+            double span = windowEnd - windowStart;
+            for (int k = 0; k < rows.size(); k++) {
+                String text = rows.get(k);
+                double dur = span * ((double) countWords(text) / totalWords);
+                double rowStart = cursor;
+                double rowEnd = (k == rows.size() - 1) ? windowEnd : cursor + dur;
+                if (rowEnd > rowStart && rowStart >= 0) {
+                    result.add(new SubtitleCue(rowStart, rowEnd, text));
+                }
+                cursor = rowEnd;
+            }
+        }
+        return result;
+    }
+
+    private boolean isRepeatOfLastEmitted(List<SubtitleCue> emitted, String text) {
+        if (emitted.isEmpty()) {
+            return false;
+        }
+        return emitted.get(emitted.size() - 1).text().equalsIgnoreCase(text);
     }
 
     List<SubtitleCue> parseSrt(String content) {
@@ -410,6 +554,9 @@ public class MediaProcessingService {
         double lastEnd = 0;
         int words = 0;
 
+        boolean documentHasPunctuation = cues.stream()
+                .anyMatch(c -> c != null && hasTerminalPunctuation(cleanText(c.text())));
+
         for (int i = 0; i < cues.size(); i++) {
             SubtitleCue cue = cues.get(i);
             if (cue == null) {
@@ -431,6 +578,47 @@ public class MediaProcessingService {
             int cueWords = countWords(text);
             if (cueWords == 0) {
                 continue;
+            }
+
+            // Khi buffer đang gom câu dở dang và cue này có dấu kết thúc câu ở giữa:
+            // Tách phần đầu để hoàn tất câu trong buffer, phần còn lại bắt đầu câu mới.
+            if (buffer.length() > 0) {
+                String[] internalParts = INTERNAL_SENTENCE_BOUNDARY.split(text);
+                if (internalParts.length > 1) {
+                    String tail = internalParts[0].trim();
+                    String tailLastWord = getLastWord(tail);
+
+                    // Không ngắt nếu phần đuôi kết thúc bằng từ viết tắt (Mr., Dr., etc.)
+                    // hoặc chỉ là 1 từ cảm thán đơn lẻ (Hi., No.)
+                    boolean isProtected = isAbbreviation(tailLastWord) || countWords(tail) < 2;
+
+                    if (!isProtected) {
+                        buffer.append(" ").append(tail);
+                        words += countWords(tail);
+
+                        double cueSpan = cue.endTime() - cue.startTime();
+                        int part0Words = countWords(tail);
+                        double splitTime = cue.startTime() + (cueWords > 0 ? cueSpan * ((double) part0Words / cueWords) : cueSpan / 2);
+
+                        addDraft(sentences, buffer, segmentStart, splitTime);
+                        buffer.setLength(0);
+                        words = 0;
+
+                        String remainder = text.substring(internalParts[0].length()).trim();
+                        segmentStart = splitTime;
+                        buffer.append(remainder);
+                        words = countWords(remainder);
+                        lastEnd = cue.endTime();
+
+                        if (hasTerminalPunctuation(remainder) && !isAbbreviation(getLastWord(remainder))) {
+                            addDraft(sentences, buffer, segmentStart, lastEnd);
+                            buffer.setLength(0);
+                            words = 0;
+                            segmentStart = -1;
+                        }
+                        continue;
+                    }
+                }
             }
 
             // Kiểm tra khoảng lặng âm thanh tự nhiên trước cue này
@@ -467,14 +655,16 @@ public class MediaProcessingService {
                 shouldSplit = true;
             }
 
-            // 2. Kiểm tra ngưỡng độ dài khi không có dấu câu (như YouTube auto-captions)
+            // 2. Chỉ tách theo độ dài khi văn bản KHÔNG có dấu câu, hoặc câu quá dài vượt ngưỡng cứng
             if (!shouldSplit) {
-                if (words >= TARGET_MAX_WORDS || duration >= TARGET_MAX_DURATION) {
+                if (!documentHasPunctuation && (words >= TARGET_MAX_WORDS || duration >= TARGET_MAX_DURATION)) {
                     String cleanWord = lastWord.toLowerCase().replaceAll("[^a-z]", "");
                     boolean isDangling = DANGLING_WORDS.contains(cleanWord);
                     if (!isDangling || words >= HARD_MAX_WORDS || duration >= HARD_MAX_DURATION) {
                         shouldSplit = true;
                     }
+                } else if (words >= HARD_MAX_WORDS || duration >= HARD_MAX_DURATION) {
+                    shouldSplit = true;
                 }
             }
 
@@ -489,7 +679,43 @@ public class MediaProcessingService {
         if (buffer.length() > 0) {
             addDraft(sentences, buffer, segmentStart >= 0 ? segmentStart : lastEnd - Math.min(3, lastEnd), lastEnd);
         }
+
+        normalizeBoundaries(sentences);
+
         return sentences;
+    }
+
+    /**
+     * Chuẩn hoá biên giữa các câu liên tiếp theo kiểu bất đối xứng:
+     *
+     * <ul>
+     *   <li><b>lead-in</b>: đẩy sớm {@code startTime} câu sau {@value #LEAD_IN_SECONDS}s
+     *       để không bỏ lỡ từ đầu tiên khi mốc hiển thị VTT trễ hơn tiếng thật.</li>
+     *   <li><b>lead-out</b>: kéo {@code endTime} câu trước về trước {@code startTime}
+     *       câu sau {@value #LEAD_OUT_SECONDS}s để audio không lấn sang câu kế tiếp.</li>
+     * </ul>
+     *
+     * Bảo đảm {@code endTime} câu trước luôn nhỏ hơn {@code startTime} câu sau ít nhất
+     * {@value #LEAD_OUT_SECONDS}s khi khoảng cách cho phép; không bao giờ gán
+     * {@code endTime = nextStartTime}.
+     */
+    private void normalizeBoundaries(List<SentenceDraft> sentences) {
+        for (int i = 0; i < sentences.size() - 1; i++) {
+            SentenceDraft current = sentences.get(i);
+            SentenceDraft next = sentences.get(i + 1);
+
+            if (current.endTime() > next.startTime() - 0.05) {
+                double safeEnd = next.startTime() - 0.05;
+                if (safeEnd > current.startTime() + MIN_TRIMMED_SENTENCE_DURATION) {
+                    sentences.set(i, new SentenceDraft(
+                            current.orderIndex(),
+                            current.startTime(),
+                            safeEnd,
+                            current.transcript()
+                    ));
+                }
+            }
+        }
     }
 
     private int countWords(String text) {

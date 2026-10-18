@@ -12,6 +12,67 @@ When answering questions about the existing codebase:
 4. Read only the relevant source files after GitNexus identifies the likely symbols/files.
 5. Keep changes minimal and consistent with the existing project style.
 
+DB Change Policy
+
+Every schema or data change on the tnenglish database MUST be recorded as a separate .sql file in the Backend directory dbchangelog/ before the task is considered done.
+
+SQL changelog files
+
+Create one SQL file per database change in backend/dbchangelog/ (use the actual Backend root directory).
+
+Use the naming convention CHG-<n>_<short_description>.sql.
+
+Never record database changes in docs/db-changelog.md.
+
+Never modify or overwrite previously completed changelog files. Always create a new file for subsequent changes.
+
+Change procedure
+
+Back up or capture the pre-image of affected rows before applying any data changes.
+
+Apply the change, verify the result, and ensure the corresponding SQL changelog file is created.
+
+Do not consider the task complete until the SQL changelog exists and the change has been verified.
+
+Required changelog content
+Each SQL file MUST include:
+
+Date and change ID (CHG-<n>).
+
+Affected tables and columns.
+
+Reason for the change.
+
+Executable SQL statements that perform the change.
+
+Related application code (class/method), if applicable.
+
+Affected row count, when known.
+
+SQL verification queries.
+
+Rollback SQL or clear rollback instructions.
+
+A BREAKING marker for breaking changes.
+
+Data integrity
+
+Re-parsing or updating existing records MUST preserve their original id values.
+
+Never delete and recreate existing records when doing so could break foreign key references (e.g., dictation_results.sentence_id).
+
+Maintain referential integrity throughout the change.
+
+Execution safety
+
+SQL files must be written in the correct execution order.
+
+Use transactions where supported and appropriate.
+
+Do not execute destructive or irreversible changes without explicit approval.
+
+Never mark a change as verified unless its verification queries have actually been executed successfully.
+
 ## GitNexus Usage Policy
 
 GitNexus is the default code-intelligence tool for this repository.

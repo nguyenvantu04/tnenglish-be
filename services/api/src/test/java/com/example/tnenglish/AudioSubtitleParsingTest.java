@@ -79,11 +79,13 @@ class AudioSubtitleParsingTest {
             assertThat(s.endTime()).isGreaterThan(0.0);
         });
 
-        // 3) Câu đầu phải đúng nội dung + mốc thời gian của cue "mới" (0.88 -> 4.23),
-        //    không phải cue settled 10ms (4.23 -> 4.24)
+        // 3) Câu đầu phải đúng nội dung + mốc startTime của cue "mới" (0.88), không
+        //    phải cue settled 10ms (4.23 -> 4.24). startTime câu sau được đẩy sớm
+        //    (lead-in 0.15s: 4.24 -> 4.09), rồi endTime câu trước lùi theo lead-out
+        //    0.20s (4.09 - 0.20 = 3.89) để audio không lấn sang câu sau.
         assertThat(sentences.get(0).transcript()).isEqualTo("Hi, I'm Ben. I'm here to learn English.");
         assertThat(sentences.get(0).startTime()).isCloseTo(0.88, org.assertj.core.data.Offset.offset(0.001));
-        assertThat(sentences.get(0).endTime()).isCloseTo(4.23, org.assertj.core.data.Offset.offset(0.001));
+        assertThat(sentences.get(0).endTime()).isCloseTo(4.19, org.assertj.core.data.Offset.offset(0.001));
 
         // 4) Không trùng lặp: caption cuộn lặp mỗi câu ~3 lần, parser phải khử
         List<String> transcripts = sentences.stream().map(DictationSentenceRequest::transcript).toList();
@@ -118,6 +120,28 @@ class AudioSubtitleParsingTest {
     }
 
     @Test
+    void backsOffEndTimeWhenSentencesAreAdjacent(@TempDir Path tmp) {
+        AudioProcessingImplement service = newService(tmp);
+
+        List<SubtitleCue> cues = List.of(
+                new SubtitleCue(0.0, 4.23, "Hi, I'm Ben. I'm here to learn English."),
+                new SubtitleCue(4.24, 6.87, "And I'm Emma. I'm here to help.")
+        );
+
+        List<DictationSentenceRequest> sentences = service.cuesToDictationSentences(cues);
+
+        assertThat(sentences).hasSize(2);
+        // Hai câu dính sát (gap 0.01s): endTime câu 1 dừng ngay trước startTime câu 2 (4.19s vs 4.24s)
+        // không cắt sớm làm mất từ cuối, và câu 2 bắt đầu đúng 4.24s
+        assertThat(sentences.get(1).startTime()).isEqualTo(4.24);
+        assertThat(sentences.get(0).endTime())
+                .isCloseTo(4.19, org.assertj.core.data.Offset.offset(0.001));
+        assertThat(sentences.get(0).endTime()).isLessThan(sentences.get(1).startTime());
+        // Câu cuối không bị lùi
+        assertThat(sentences.get(1).endTime()).isEqualTo(6.87);
+    }
+
+    @Test
     void protectsAbbreviationsAndDecimalNumbersFromSplitting(@TempDir Path tmp) {
         AudioProcessingImplement service = newService(tmp);
 
@@ -132,6 +156,24 @@ class AudioSubtitleParsingTest {
                 .containsExactly("Good morning Dr. Smith, the report costs 3.5 dollars.");
         assertThat(sentences.get(0).startTime()).isEqualTo(0.0);
         assertThat(sentences.get(0).endTime()).isEqualTo(4.5);
+    }
+
+    @Test
+    void protectsMrAndShortGreetingsFromSplitting(@TempDir Path tmp) {
+        AudioProcessingImplement service = newService(tmp);
+
+        List<SubtitleCue> cues = List.of(
+                new SubtitleCue(0.0, 2.0, "This is Mr. Anderson speaking."),
+                new SubtitleCue(2.5, 4.5, "Hi. I'm Tu, welcome to class.")
+        );
+
+        List<DictationSentenceRequest> sentences = service.cuesToDictationSentences(cues);
+
+        assertThat(sentences).extracting(DictationSentenceRequest::transcript)
+                .containsExactly(
+                        "This is Mr. Anderson speaking.",
+                        "Hi. I'm Tu, welcome to class."
+                );
     }
 
     @Test
@@ -232,5 +274,78 @@ class AudioSubtitleParsingTest {
                         "Hi, Jane. Have you heard about the new laws to help people recycle?",
                         "I heard about them on the news last night. I don't think I like them."
                 );
+        // Verify sentence 0 and sentence 1 do NOT have identical start times
+        assertThat(sentences.get(0).startTime()).isLessThan(sentences.get(1).startTime());
+        assertThat(sentences.get(0).endTime()).isLessThanOrEqualTo(sentences.get(1).startTime());
+    }
+
+    @Test
+    void splitsMultiLineCueWithoutDuplicatingTimestamps(@TempDir Path tmp) throws Exception {
+        Path uploadDir = tmp.resolve("dictation");
+        Path lessonDir = uploadDir.resolve("10");
+        Files.createDirectories(lessonDir);
+
+        String vtt = """
+                WEBVTT
+
+                00:00:08.559 --> 00:00:16.720
+                Cell phone messages.
+                >> I need to check my messages.
+
+                00:00:13.920 --> 00:00:21.439
+                >> How are you going to do that?
+                """;
+
+        Files.writeString(lessonDir.resolve("subs.en.vtt"), vtt);
+
+        AudioProcessingImplement service = newService(uploadDir);
+        List<SubtitleCue> cues = service.parseSubtitles("dictation/10/subs.en.vtt");
+        List<DictationSentenceRequest> sentences = service.cuesToDictationSentences(cues);
+
+        assertThat(sentences).extracting(DictationSentenceRequest::transcript)
+                .containsExactly(
+                        "Cell phone messages.",
+                        "I need to check my messages.",
+                        "How are you going to do that?"
+                );
+
+        // Crucial: Sentence #1 and #2 must NOT share the identical 00:08 - 00:16 interval
+        assertThat(sentences.get(0).startTime()).isEqualTo(8.559);
+        assertThat(sentences.get(0).endTime()).isLessThan(sentences.get(1).endTime());
+        assertThat(sentences.get(1).startTime()).isGreaterThan(sentences.get(0).startTime());
+        assertThat(sentences.get(1).endTime())
+                .isCloseTo(13.87, org.assertj.core.data.Offset.offset(0.001));
+    }
+
+    @Test
+    void usesNextFrameStartAsRollUpSpeechWindow(@TempDir Path tmp) throws Exception {
+        Path uploadDir = tmp.resolve("dictation");
+        Path lessonDir = uploadDir.resolve("11");
+        Files.createDirectories(lessonDir);
+
+        // Frame đầu hiển thị tới 5.0s nhưng frame kế bắt đầu ở 3.0s: speechWindow phải
+        // kết thúc ở 3.0s (mốc frame sau), không kéo dài tới frame.end = 5.0s.
+        String vtt = """
+                WEBVTT
+
+                00:00:01.000 --> 00:00:05.000
+                Alpha beta gamma
+
+                00:00:03.000 --> 00:00:07.000
+                delta epsilon
+                """;
+
+        Files.writeString(lessonDir.resolve("subs.en.vtt"), vtt);
+
+        AudioProcessingImplement service = newService(uploadDir);
+        List<SubtitleCue> cues = service.parseSubtitles("dictation/11/subs.en.vtt");
+
+        assertThat(cues).extracting(SubtitleCue::text)
+                .containsExactly("Alpha beta gamma", "delta epsilon");
+        assertThat(cues.get(0).startTime()).isEqualTo(1.0);
+        assertThat(cues.get(0).endTime())
+                .isCloseTo(3.0, org.assertj.core.data.Offset.offset(0.001));
+        assertThat(cues.get(1).startTime()).isEqualTo(3.0);
+        assertThat(cues.get(1).endTime()).isEqualTo(7.0);
     }
 }
