@@ -58,8 +58,12 @@ public class VocabularySet {
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "vocabulary_set_categories",
-            joinColumns = @JoinColumn(name = "vocabulary_set_id"),
-            inverseJoinColumns = @JoinColumn(name = "category_id")
+            joinColumns = @JoinColumn(
+                    name = "vocabulary_set_id",
+                    foreignKey = @ForeignKey(name = "fk_vsc_vocabulary_set")),
+            inverseJoinColumns = @JoinColumn(
+                    name = "category_id",
+                    foreignKey = @ForeignKey(name = "fk_vsc_category"))
     )
     @Builder.Default
     Set<Category> categories = new HashSet<>();
@@ -81,6 +85,4 @@ public class VocabularySet {
     @Column(name = "updated_at")
     Instant updatedAt;
 
-    @Column(name = "revoked_at")
-    Instant revokedAt;
 }

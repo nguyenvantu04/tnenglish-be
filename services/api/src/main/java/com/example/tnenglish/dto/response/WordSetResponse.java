@@ -14,7 +14,6 @@ public record WordSetResponse(
         Integer displayOrder,
         long wordCount,
         Instant createdAt,
-        Instant updatedAt,
-        Instant revokedAt
+        Instant updatedAt
 ) {
 }

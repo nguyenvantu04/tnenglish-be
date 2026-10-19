@@ -55,13 +55,7 @@ public class AdminDictationController {
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         dictationService.delete(id);
-        return ResponseEntity.ok(ApiResponse.success("Xoá bài nghe thành công"));
-    }
-
-    @PutMapping("/{id}/restore")
-    public ResponseEntity<ApiResponse<DictationLessonResponse>> restore(@PathVariable Long id) {
-        DictationLessonResponse data = dictationService.restore(id);
-        return ResponseEntity.ok(ApiResponse.success("Khôi phục bài nghe thành công", data));
+        return ResponseEntity.ok(ApiResponse.success("Xoá vĩnh viễn bài nghe thành công"));
     }
 
     @PutMapping("/{id}/status")

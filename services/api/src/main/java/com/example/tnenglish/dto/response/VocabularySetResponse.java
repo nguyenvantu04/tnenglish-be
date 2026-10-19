@@ -24,7 +24,6 @@ public record VocabularySetResponse(
         long wordSetCount,
         long totalWords,
         Instant createdAt,
-        Instant updatedAt,
-        Instant revokedAt
+        Instant updatedAt
 ) {
 }

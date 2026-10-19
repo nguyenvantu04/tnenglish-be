@@ -20,7 +20,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Quản trị VocabularySet (admin). list/getById gồm cả bộ chưa publish & đã xoá mềm.
+ * Quản trị VocabularySet (admin). list/getById gồm cả bộ chưa publish; xóa là xóa vĩnh viễn.
  */
 @RestController
 @RequestMapping("/admin/vocabulary-sets")
@@ -66,13 +66,7 @@ public class AdminVocabularySetController {
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         vocabularySetService.delete(id);
-        return ResponseEntity.ok(ApiResponse.success("Xoá bộ từ vựng thành công"));
-    }
-
-    @PutMapping("/{id}/restore")
-    public ResponseEntity<ApiResponse<VocabularySetResponse>> restore(@PathVariable Long id) {
-        VocabularySetResponse data = vocabularySetService.restore(id);
-        return ResponseEntity.ok(ApiResponse.success("Khôi phục bộ từ vựng thành công", data));
+        return ResponseEntity.ok(ApiResponse.success("Xoá vĩnh viễn bộ từ vựng thành công"));
     }
 
 }

@@ -42,3 +42,21 @@ This project is indexed by GitNexus as **tnenglish-be** (2811 symbols, 6525 rela
 | Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus-cli/SKILL.md` |
 
 <!-- gitnexus:end -->
+
+---
+
+## DB Change Policy (QUY TẮC BẮT BUỘC VỀ THAY ĐỔI CƠ SỞ DỮ LIỆU)
+
+**MỌI THAY ĐỔI SCHEMA HOẶC DỮ LIỆU CSDL ĐỀU PHẢI VIẾT VÀO FILE `.sql` TƯƠNG ỨNG TRONG THƯ MỤC `dbchangelog/`, TUYỆT ĐỐI KHÔNG VIẾT VÀO FILE `.md`.**
+
+1. **Vị trí lưu trữ:**
+   - Mọi script SQL phải nằm trong thư mục: `be-tnenglish/dbchangelog/` (hoặc `dbchangelog/`).
+   - Mỗi thay đổi tạo một file `.sql` riêng biệt. Định dạng: `<số>_<mô_tả_ngắn>.sql`.
+2. **Quy định cấm:**
+   - **CẤM TUYỆT ĐỐI** ghi script SQL hoặc nhật ký thay đổi CSDL vào `docs/db-changelog.md` hay bất kỳ file `.md` nào khác.
+   - Không được ghi đè hoặc sửa đổi các file changelog `.sql` đã hoàn tất từ trước. Luôn tạo file `.sql` mới với số thứ tự tăng dần.
+3. **Yêu cầu trong mỗi file `.sql`:**
+   - Có comment tiếng Việt chi tiết cho từng khối lệnh giải thích rõ mục đích, lý do, bảng/cột bị tác động.
+   - Transact-SQL thực thi an toàn (kiểm tra tồn tại, transaction nếu cần).
+   - Có script xác minh (Verification Queries) và kịch bản Rollback chi tiết ngay trong file.
+

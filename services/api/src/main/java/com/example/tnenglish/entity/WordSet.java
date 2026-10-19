@@ -39,7 +39,10 @@ public class WordSet {
     String description;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "vocabulary_set_id", nullable = false)
+    @JoinColumn(
+            name = "vocabulary_set_id",
+            nullable = false,
+            foreignKey = @ForeignKey(name = "fk_word_sets_vocabulary_set"))
     VocabularySet vocabularySet;
 
     @Column(name = "display_order", nullable = false)
@@ -54,6 +57,4 @@ public class WordSet {
     @Column(name = "updated_at")
     Instant updatedAt;
 
-    @Column(name = "revoked_at")
-    Instant revokedAt;
 }

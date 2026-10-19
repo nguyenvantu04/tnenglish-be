@@ -21,6 +21,7 @@ import com.example.tnenglish.repository.DictationResultRepository;
 import com.example.tnenglish.repository.DictationSentenceRepository;
 import com.example.tnenglish.service.interfaces.AudioProcessingService;
 import com.example.tnenglish.service.interfaces.DictationService;
+import com.example.tnenglish.service.interfaces.FileStorageService;
 import com.example.tnenglish.util.CurrentUserProvider;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -30,8 +31,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
-import java.time.Instant;
 import java.util.List;
 
 @Service
@@ -48,6 +49,7 @@ public class DictationImplement implements DictationService {
     DictationScorer dictationScorer;
     CurrentUserProvider currentUserProvider;
     DictationVideoDownloadPublisher videoDownloadPublisher;
+    FileStorageService fileStorageService;
 
 
 
@@ -109,20 +111,25 @@ public class DictationImplement implements DictationService {
     @Override
     @Transactional
     public void delete(Long id) {
-        DictationLesson lesson = findActiveOrThrow(id);
-        lesson.setStatus(DictationStatus.REVOKED);
-        lesson.setRevokedAt(Instant.now());
-        lessonRepository.save(lesson);
-    }
-
-    @Override
-    @Transactional
-    public DictationLessonResponse restore(Long id) {
         DictationLesson lesson = lessonRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.DICTATION_LESSON_NOT_FOUND));
-        lesson.setRevokedAt(null);
-        lesson.setStatus(DictationStatus.DRAFT);
-        return dictationMapper.toDictationLessonResponse(lessonRepository.save(lesson));
+
+        if (lesson.getStatus() == DictationStatus.PROCESSING) {
+            throw new AppException(ErrorCode.DICTATION_LESSON_PROCESSING);
+        }
+
+        if (resultRepository.countBySentenceLessonId(lesson.getId()) > 0) {
+            throw new AppException(ErrorCode.DICTATION_LESSON_HAS_SUBMISSIONS);
+        }
+
+        deleteStoredFile(lesson.getAudioUrl());
+        if (lesson.getSentences() != null) {
+            lesson.getSentences().stream()
+                    .map(DictationSentence::getAudioUrl)
+                    .forEach(this::deleteStoredFile);
+        }
+
+        lessonRepository.delete(lesson);
     }
 
     @Override
@@ -131,9 +138,6 @@ public class DictationImplement implements DictationService {
         DictationLesson lesson = lessonRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.DICTATION_LESSON_NOT_FOUND));
         lesson.setStatus(status);
-        if (status != DictationStatus.REVOKED) {
-            lesson.setRevokedAt(null);
-        }
         return dictationMapper.toDictationLessonResponse(lessonRepository.save(lesson));
     }
 
@@ -156,7 +160,7 @@ public class DictationImplement implements DictationService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<DictationLessonResponse> list(Pageable pageable) {
-        Page<DictationLesson> page = lessonRepository.findByStatusAndRevokedAtIsNull(
+        Page<DictationLesson> page = lessonRepository.findByStatus(
                 DictationStatus.PUBLISHED, pageable);
         return PageResponse.of(page.map(this::toResponseWithoutSentences));
     }
@@ -165,7 +169,7 @@ public class DictationImplement implements DictationService {
     @Transactional(readOnly = true)
     public DictationLessonResponse getById(Long id) {
         DictationLesson lesson = lessonRepository
-                .findByIdAndStatusAndRevokedAtIsNull(id, DictationStatus.PUBLISHED)
+                .findByIdAndStatus(id, DictationStatus.PUBLISHED)
                 .orElseThrow(() -> new AppException(ErrorCode.DICTATION_LESSON_NOT_FOUND));
 
         DictationLessonResponse response = dictationMapper.toDictationLessonResponse(lesson);
@@ -213,7 +217,7 @@ public class DictationImplement implements DictationService {
                 .orElseThrow(() -> new AppException(ErrorCode.DICTATION_SENTENCE_NOT_FOUND));
 
         DictationLesson lesson = sentence.getLesson();
-        if (lesson.getRevokedAt() != null || lesson.getStatus() != DictationStatus.PUBLISHED) {
+        if (lesson.getStatus() != DictationStatus.PUBLISHED) {
             throw new AppException(ErrorCode.DICTATION_LESSON_NOT_FOUND);
         }
 
@@ -242,8 +246,26 @@ public class DictationImplement implements DictationService {
     }
 
 //HELPER
+    private void deleteStoredFile(String url) {
+        if (!StringUtils.hasText(url) || url.startsWith("http://") || url.startsWith("https://")) {
+            return;
+        }
+        String relativePath = url.replace('\\', '/');
+        int uploadsIndex = relativePath.indexOf("uploads/");
+        if (uploadsIndex >= 0) {
+            relativePath = relativePath.substring(uploadsIndex + "uploads/".length());
+        } else if (relativePath.startsWith("/")) {
+            relativePath = relativePath.substring(1);
+        }
+        try {
+            fileStorageService.delete(relativePath);
+        } catch (Exception e) {
+            log.warn("Không thể xóa file âm thanh {}: {}", relativePath, e.getMessage());
+        }
+    }
+
     private DictationLesson findActiveOrThrow(Long id) {
-        return lessonRepository.findByIdAndRevokedAtIsNull(id)
+        return lessonRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.DICTATION_LESSON_NOT_FOUND));
     }
 

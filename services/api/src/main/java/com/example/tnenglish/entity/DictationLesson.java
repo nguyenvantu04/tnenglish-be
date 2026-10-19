@@ -67,6 +67,4 @@ public class DictationLesson {
     @Column(name = "updated_at")
     Instant updatedAt;
 
-    @Column(name = "revoked_at")
-    Instant revokedAt;
 }

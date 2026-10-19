@@ -8,6 +8,7 @@ public enum DictationStatus {
     PROCESSING("Đang xử lý"),
     FAILED("Xử lý thất bại"),
     PUBLISHED("Đã xuất bản"),
+    @Deprecated
     REVOKED("Đã xóa");
 
     private final String displayName;

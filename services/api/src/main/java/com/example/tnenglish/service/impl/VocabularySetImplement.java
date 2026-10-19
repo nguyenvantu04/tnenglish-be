@@ -25,7 +25,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.text.Normalizer;
-import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -83,7 +82,7 @@ public class VocabularySetImplement implements VocabularySetService {
     @Override
     @Transactional(readOnly = true)
     public VocabularySetResponse getBySlug(String slug) {
-        VocabularySet set = vocabularySetRepository.findBySlugAndRevokedAtIsNull(slug)
+        VocabularySet set = vocabularySetRepository.findBySlug(slug)
                 .orElseThrow(() -> new AppException(ErrorCode.VOCABULARY_SET_NOT_FOUND));
         return toResponse(set);
     }
@@ -95,13 +94,13 @@ public class VocabularySetImplement implements VocabularySetService {
 
         if (StringUtils.hasText(keyword)) {
             page = vocabularySetRepository
-                    .findByNameContainingIgnoreCaseAndRevokedAtIsNullAndIsPublishedTrue(keyword.trim(), pageable);
+                    .findByNameContainingIgnoreCaseAndIsPublishedTrue(keyword.trim(), pageable);
         } else if (categoryId != null) {
             page = vocabularySetRepository.findByCategoryId(categoryId, pageable);
         } else if (StringUtils.hasText(categorySlug)) {
             page = vocabularySetRepository.findByCategorySlug(categorySlug.trim(), pageable);
         } else {
-            page = vocabularySetRepository.findAllByRevokedAtIsNullAndIsPublishedTrue(pageable);
+            page = vocabularySetRepository.findAllByIsPublishedTrue(pageable);
         }
 
         return PageResponse.of(page.map(this::toResponse));
@@ -110,9 +109,16 @@ public class VocabularySetImplement implements VocabularySetService {
     @Override
     @Transactional
     public void delete(Long id) {
-        VocabularySet set = findActiveOrThrow(id);
-        set.setRevokedAt(Instant.now());
-        vocabularySetRepository.save(set);
+        VocabularySet set = vocabularySetRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.VOCABULARY_SET_NOT_FOUND));
+
+        if (wordSetRepository.countByVocabularySetId(id) > 0) {
+            throw new AppException(ErrorCode.VOCABULARY_SET_IN_USE);
+        }
+
+        set.getCategories().clear();
+        vocabularySetRepository.saveAndFlush(set);
+        vocabularySetRepository.delete(set);
     }
 
     @Override
@@ -139,24 +145,13 @@ public class VocabularySetImplement implements VocabularySetService {
         return toResponse(set);
     }
 
-    @Override
-    @Transactional
-    public VocabularySetResponse restore(Long id) {
-        VocabularySet set = vocabularySetRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.VOCABULARY_SET_NOT_FOUND));
-        set.getCategories().removeIf(category -> category.getRevokedAt() != null);
-        set.setRevokedAt(null);
-        return toResponse(vocabularySetRepository.save(set));
-    }
-
-
     private VocabularySet findActiveOrThrow(Long id) {
-        return vocabularySetRepository.findByIdAndRevokedAtIsNull(id)
+        return vocabularySetRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.VOCABULARY_SET_NOT_FOUND));
     }
 
     private VocabularySetResponse toResponse(VocabularySet set) {
-        long wordSetCount = wordSetRepository.countByVocabularySetIdAndRevokedAtIsNull(set.getId());
+        long wordSetCount = wordSetRepository.countByVocabularySetId(set.getId());
         long totalWords = vocabularyRepository.countByVocabularySetId(set.getId());
         return vocabularySetMapper.toVocabularySetResponse(set, wordSetCount, totalWords);
     }
@@ -168,7 +163,7 @@ public class VocabularySetImplement implements VocabularySetService {
         }
         for (Long categoryId : categoryIds) {
             if (categoryId == null) continue;
-            Category category = categoryRepository.findByIdAndRevokedAtIsNull(categoryId)
+            Category category = categoryRepository.findById(categoryId)
                     .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
             categories.add(category);
         }
@@ -191,7 +186,7 @@ public class VocabularySetImplement implements VocabularySetService {
         }
         String candidate = base;
         int suffix = 2;
-        while (vocabularySetRepository.existsBySlugAndRevokedAtIsNull(candidate)) {
+        while (vocabularySetRepository.existsBySlug(candidate)) {
             candidate = base + "-" + suffix++;
         }
         return candidate;

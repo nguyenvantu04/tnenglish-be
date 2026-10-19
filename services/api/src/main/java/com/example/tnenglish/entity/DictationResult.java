@@ -8,7 +8,13 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.Instant;
 
 @Entity
-@Table(name = "dictation_results")
+@Table(
+        name = "dictation_results",
+        indexes = {
+                @Index(name = "idx_dictation_results_sentence_id", columnList = "sentence_id"),
+                @Index(name = "idx_dictation_results_user_id", columnList = "user_id")
+        }
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -22,11 +28,17 @@ public class DictationResult {
     Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
+    @JoinColumn(
+            name = "user_id",
+            nullable = false,
+            foreignKey = @ForeignKey(name = "fk_dictation_results_user"))
     User user;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "sentence_id", nullable = false)
+    @JoinColumn(
+            name = "sentence_id",
+            nullable = false,
+            foreignKey = @ForeignKey(name = "fk_dictation_results_sentence"))
     DictationSentence sentence;
 
     @Column(name = "user_answer", nullable = false, length = 2000)

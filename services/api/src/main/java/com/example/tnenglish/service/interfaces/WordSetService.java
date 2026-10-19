@@ -24,9 +24,6 @@ public interface WordSetService {
     /** Admin: liệt kê unit theo bộ, gồm cả đã xoá mềm. */
     PageResponse<WordSetResponse> listForAdmin(Long vocabularySetId, Pageable pageable);
 
-    /** Admin: lấy unit theo id, gồm cả đã xoá mềm. */
+    /** Admin: lấy unit theo id. */
     WordSetResponse getByIdForAdmin(Long id);
-
-    /** Admin: khôi phục unit đã xoá mềm (clear revokedAt). */
-    WordSetResponse restore(Long id);
 }

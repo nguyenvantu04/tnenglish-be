@@ -21,8 +21,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
-
 @Service
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -44,7 +42,7 @@ public class WordSetImplement implements WordSetService {
 
         Integer order = request.displayOrder() != null
                 ? request.displayOrder()
-                : (int) wordSetRepository.countByVocabularySetIdAndRevokedAtIsNull(set.getId()) + 1;
+                : (int) wordSetRepository.countByVocabularySetId(set.getId()) + 1;
         ensureOrderAvailable(set.getId(), order, null, null);
         wordSet.setDisplayOrder(order);
 
@@ -86,16 +84,21 @@ public class WordSetImplement implements WordSetService {
     @Transactional(readOnly = true)
     public PageResponse<WordSetResponse> list(Long vocabularySetId, Pageable pageable) {
         vocabularyAccessService.assertCanAccessVocabularySetId(vocabularySetId);
-        Page<WordSet> page = wordSetRepository.findByVocabularySetIdAndRevokedAtIsNull(vocabularySetId, pageable);
+        Page<WordSet> page = wordSetRepository.findByVocabularySetId(vocabularySetId, pageable);
         return PageResponse.of(page.map(this::toResponse));
     }
 
     @Override
     @Transactional
     public void delete(Long id) {
-        WordSet wordSet = findActiveOrThrow(id);
-        wordSet.setRevokedAt(Instant.now());
-        wordSetRepository.save(wordSet);
+        WordSet wordSet = wordSetRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.WORD_SET_NOT_FOUND));
+
+        if (vocabularyRepository.countByWordSetId(id) > 0) {
+            throw new AppException(ErrorCode.WORD_SET_IN_USE);
+        }
+
+        wordSetRepository.delete(wordSet);
     }
 
     @Override
@@ -113,28 +116,18 @@ public class WordSetImplement implements WordSetService {
         return toResponse(wordSet);
     }
 
-    @Override
-    @Transactional
-    public WordSetResponse restore(Long id) {
-        WordSet wordSet = wordSetRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.WORD_SET_NOT_FOUND));
-        wordSet.setRevokedAt(null);
-        return toResponse(wordSetRepository.save(wordSet));
-    }
-
-
     private WordSet findActiveOrThrow(Long id) {
-        return wordSetRepository.findByIdAndRevokedAtIsNull(id)
+        return wordSetRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.WORD_SET_NOT_FOUND));
     }
 
     private VocabularySet findActiveSetOrThrow(Long vocabularySetId) {
-        return vocabularySetRepository.findByIdAndRevokedAtIsNull(vocabularySetId)
+        return vocabularySetRepository.findById(vocabularySetId)
                 .orElseThrow(() -> new AppException(ErrorCode.VOCABULARY_SET_NOT_FOUND));
     }
 
     private WordSetResponse toResponse(WordSet wordSet) {
-        long wordCount = vocabularyRepository.countByWordSetIdAndRevokedAtIsNull(wordSet.getId());
+        long wordCount = vocabularyRepository.countByWordSetId(wordSet.getId());
         return wordSetMapper.toWordSetResponse(wordSet, wordCount);
     }
 
@@ -142,7 +135,7 @@ public class WordSetImplement implements WordSetService {
     private void ensureOrderAvailable(Long setId, Integer order, Long currentSetId, Integer currentOrder) {
         if (order == null) return;
         if (setId.equals(currentSetId) && order.equals(currentOrder)) return;
-        if (wordSetRepository.existsByVocabularySetIdAndDisplayOrderAndRevokedAtIsNull(setId, order)) {
+        if (wordSetRepository.existsByVocabularySetIdAndDisplayOrder(setId, order)) {
             throw new AppException(ErrorCode.WORD_SET_ALREADY_EXISTS);
         }
     }

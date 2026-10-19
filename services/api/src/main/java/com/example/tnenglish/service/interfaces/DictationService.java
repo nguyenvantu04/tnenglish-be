@@ -16,8 +16,6 @@ public interface DictationService {
 
     void delete(Long id);
 
-    DictationLessonResponse restore(Long id);
-
     DictationLessonResponse updateStatus(Long id, DictationStatus status);
 
     DictationLessonResponse createFromSubtitles(DictationLessonAutoCreateRequest request);

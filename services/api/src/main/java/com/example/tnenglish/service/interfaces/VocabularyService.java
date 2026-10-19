@@ -27,8 +27,6 @@ public interface VocabularyService {
 
     VocabularyResponse getByIdForAdmin(Long id);
 
-    VocabularyResponse restore(Long id);
-
     /**
      * Admin: import từ vựng hàng loạt từ file CSV vào 1 WordSet.
      * Header CSV: word,meaning,pronunciation,example_sentence,audio_url,image_url,level,part_of_speech

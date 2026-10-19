@@ -73,11 +73,11 @@ class AdminStatsImplementTest {
         when(userRepository.countExpiredOrInvalidPremiumUsers(eq(Plan.PREMIUM), any(Instant.class)))
                 .thenReturn(4L);
         when(userDailyActivityRepository.countDistinctUsersByActivityDate(any(LocalDate.class))).thenReturn(32L);
-        when(categoryRepository.countByRevokedAtIsNull()).thenReturn(6L);
-        when(vocabularySetRepository.countByRevokedAtIsNull()).thenReturn(14L);
-        when(vocabularySetRepository.countByRevokedAtIsNullAndIsPublishedTrue()).thenReturn(10L);
-        when(wordSetRepository.countByRevokedAtIsNull()).thenReturn(80L);
-        when(vocabularyRepository.countByRevokedAtIsNull()).thenReturn(1_200L);
+        when(categoryRepository.count()).thenReturn(6L);
+        when(vocabularySetRepository.count()).thenReturn(14L);
+        when(vocabularySetRepository.countByIsPublishedTrue()).thenReturn(10L);
+        when(wordSetRepository.count()).thenReturn(80L);
+        when(vocabularyRepository.count()).thenReturn(1_200L);
         when(userVocabularyProgressRepository.countByStatusNot(VocabularyStatus.NEW)).thenReturn(9_000L);
         when(userVocabularyProgressRepository.countByStatus(VocabularyStatus.MASTERED)).thenReturn(2_500L);
         when(premiumPaymentRepository.countByStatus(PremiumPaymentStatus.PAID)).thenReturn(30L);

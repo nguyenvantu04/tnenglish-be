@@ -39,7 +39,7 @@ public class VocabularyListCache {
         if (StringUtils.hasText(keyword)) {
             page = vocabularyRepository.searchVisible(keyword, premiumAccess, pageable);
         } else if (wordSetId != null) {
-            page = vocabularyRepository.findByWordSetIdAndRevokedAtIsNull(wordSetId, pageable);
+            page = vocabularyRepository.findByWordSetId(wordSetId, pageable);
         } else if (vocabularySetId != null) {
             page = vocabularyRepository.findByVocabularySetId(vocabularySetId, pageable);
         } else {

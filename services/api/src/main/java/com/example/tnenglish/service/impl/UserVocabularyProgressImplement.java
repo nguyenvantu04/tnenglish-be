@@ -55,7 +55,7 @@ public class UserVocabularyProgressImplement implements UserVocabularyProgressSe
     @Transactional
     public UserVocabularyProgressResponse review(Long vocabularyId, ReviewRequest request) {
         User user = currentUserProvider.getCurrentUser();
-        Vocabulary vocabulary = vocabularyRepository.findByIdAndRevokedAtIsNull(vocabularyId)
+        Vocabulary vocabulary = vocabularyRepository.findById(vocabularyId)
                 .orElseThrow(() -> new AppException(ErrorCode.VOCABULARY_NOT_FOUND));
         vocabularyAccessService.assertCanAccessVocabulary(vocabulary);
 
@@ -131,7 +131,7 @@ public class UserVocabularyProgressImplement implements UserVocabularyProgressSe
         String userId = currentUserProvider.getCurrentUserId();
         vocabularyAccessService.assertCanAccessWordSetId(wordSetId);
 
-        long totalWords = vocabularyRepository.countByWordSetIdAndRevokedAtIsNull(wordSetId);
+        long totalWords = vocabularyRepository.countByWordSetId(wordSetId);
         long mastered = progressRepository.countByUserIdAndWordSetIdAndStatus(
                 userId, wordSetId, VocabularyStatus.MASTERED.name());
         long learning = progressRepository.countByUserIdAndWordSetIdAndStatusIn(

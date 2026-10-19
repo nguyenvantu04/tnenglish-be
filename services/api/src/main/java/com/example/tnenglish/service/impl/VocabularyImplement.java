@@ -19,6 +19,7 @@ import com.example.tnenglish.importFile.dto.Excel.ExcelValidationResult;
 import com.example.tnenglish.importFile.dto.Excel.RowError;
 import com.example.tnenglish.importFile.dto.Excel.WordExcelImportDto;
 import com.example.tnenglish.mapper.VocabularyMapper;
+import com.example.tnenglish.repository.UserVocabularyProgressRepository;
 import com.example.tnenglish.repository.VocabularyRepository;
 import com.example.tnenglish.repository.WordSetRepository;
 import com.example.tnenglish.service.interfaces.VocabularyService;
@@ -38,7 +39,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -55,6 +55,7 @@ public class VocabularyImplement implements VocabularyService {
 
     VocabularyRepository vocabularyRepository;
     WordSetRepository wordSetRepository;
+    UserVocabularyProgressRepository userVocabularyProgressRepository;
     VocabularyMapper vocabularyMapper;
     VocabularyAccessService vocabularyAccessService;
     VocabularyListCache vocabularyListCache;
@@ -122,11 +123,17 @@ public class VocabularyImplement implements VocabularyService {
     }
 
     @Override
+    @Transactional
     @CacheEvict(value = CACHE_VOCABULARIES, allEntries = true)
     public void delete(Long id) {
-        Vocabulary vocabulary = findActiveOrThrow(id);
-        vocabulary.setRevokedAt(Instant.now());
-        vocabularyRepository.save(vocabulary);
+        Vocabulary vocabulary = vocabularyRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.VOCABULARY_NOT_FOUND));
+
+        if (userVocabularyProgressRepository.existsByVocabularyId(id)) {
+            throw new AppException(ErrorCode.VOCABULARY_IN_USE);
+        }
+
+        vocabularyRepository.delete(vocabulary);
     }
 
     @Override
@@ -154,16 +161,6 @@ public class VocabularyImplement implements VocabularyService {
         Vocabulary vocabulary = vocabularyRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.VOCABULARY_NOT_FOUND));
         return vocabularyMapper.toVocabularyResponse(vocabulary);
-    }
-
-    @Override
-    @Transactional
-    @CacheEvict(value = CACHE_VOCABULARIES, allEntries = true)
-    public VocabularyResponse restore(Long id) {
-        Vocabulary vocabulary = vocabularyRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.VOCABULARY_NOT_FOUND));
-        vocabulary.setRevokedAt(null);
-        return vocabularyMapper.toVocabularyResponse(vocabularyRepository.save(vocabulary));
     }
 
     private static final int EXPECTED_COLUMNS = 8;
@@ -292,12 +289,12 @@ public class VocabularyImplement implements VocabularyService {
     }
 
     private Vocabulary findActiveOrThrow(Long id) {
-        return vocabularyRepository.findByIdAndRevokedAtIsNull(id)
+        return vocabularyRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.VOCABULARY_NOT_FOUND));
     }
 
     private WordSet findActiveWordSetOrThrow(Long wordSetId) {
-        return wordSetRepository.findByIdAndRevokedAtIsNull(wordSetId)
+        return wordSetRepository.findById(wordSetId)
                 .orElseThrow(() -> new AppException(ErrorCode.WORD_SET_NOT_FOUND));
     }
 
@@ -314,10 +311,10 @@ public class VocabularyImplement implements VocabularyService {
         String normalizedWord = word.trim();
         String normalizedMeaning = meaning.trim();
         if (currentId == null) {
-            return vocabularyRepository.existsByWordIgnoreCaseAndMeaningIgnoreCaseAndWordSetIdAndRevokedAtIsNull(
+            return vocabularyRepository.existsByWordIgnoreCaseAndMeaningIgnoreCaseAndWordSetId(
                     normalizedWord, normalizedMeaning, wordSetId);
         }
-        return vocabularyRepository.existsByWordIgnoreCaseAndMeaningIgnoreCaseAndWordSetIdAndIdNotAndRevokedAtIsNull(
+        return vocabularyRepository.existsByWordIgnoreCaseAndMeaningIgnoreCaseAndWordSetIdAndIdNot(
                 normalizedWord, normalizedMeaning, wordSetId, currentId);
     }
 

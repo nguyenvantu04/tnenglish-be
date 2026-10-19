@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Quản trị WordSet (admin). list/getById gồm cả unit đã xoá mềm.
+ * Quản trị WordSet (admin). Xóa là xóa vĩnh viễn khỏi CSDL.
  */
 @RestController
 @RequestMapping("/admin/word-sets")
@@ -72,13 +72,7 @@ public class AdminWordSetController {
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         wordSetService.delete(id);
-        return ResponseEntity.ok(ApiResponse.success("Xoá unit thành công"));
-    }
-
-    @PutMapping("/{id}/restore")
-    public ResponseEntity<ApiResponse<WordSetResponse>> restore(@PathVariable Long id) {
-        WordSetResponse data = wordSetService.restore(id);
-        return ResponseEntity.ok(ApiResponse.success("Khôi phục unit thành công", data));
+        return ResponseEntity.ok(ApiResponse.success("Xoá vĩnh viễn unit thành công"));
     }
 
     @PostMapping(value = "/{wordSetId}/vocabularies/import-csv", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

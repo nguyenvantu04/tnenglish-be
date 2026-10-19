@@ -20,7 +20,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Quản trị Category (admin). Khác controller public: list/getById gồm cả bản ghi đã xoá mềm.
+ * Quản trị Category (admin). Thao tác xóa là xóa vĩnh viễn khỏi CSDL.
  */
 @RestController
 @RequestMapping("/admin/categories")
@@ -65,12 +65,6 @@ public class AdminCategoryController {
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         categoryService.delete(id);
-        return ResponseEntity.ok(ApiResponse.success("Xoá chủ đề thành công"));
-    }
-
-    @PutMapping("/{id}/restore")
-    public ResponseEntity<ApiResponse<CategoryResponse>> restore(@PathVariable Long id) {
-        CategoryResponse data = categoryService.restore(id);
-        return ResponseEntity.ok(ApiResponse.success("Khôi phục chủ đề thành công", data));
+        return ResponseEntity.ok(ApiResponse.success("Xoá vĩnh viễn chủ đề thành công"));
     }
 }

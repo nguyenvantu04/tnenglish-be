@@ -30,9 +30,6 @@ public interface VocabularySetService {
     /** Admin: liệt kê bộ từ vựng gồm cả chưa publish & đã xoá mềm, filter keyword/categoryId. */
     PageResponse<VocabularySetResponse> listForAdmin(String keyword, Long categoryId, Pageable pageable);
 
-    /** Admin: lấy bộ từ vựng theo id, gồm cả chưa publish & đã xoá mềm. */
+    /** Admin: lấy bộ từ vựng theo id, gồm cả chưa publish. */
     VocabularySetResponse getByIdForAdmin(Long id);
-
-    /** Admin: khôi phục bộ từ vựng đã xoá mềm (clear revokedAt). */
-    VocabularySetResponse restore(Long id);
 }

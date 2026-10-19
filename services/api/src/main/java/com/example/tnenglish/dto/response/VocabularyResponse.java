@@ -20,7 +20,6 @@ public record VocabularyResponse(
         Long vocabularySetId,
         String vocabularySetName,
         Instant createdAt,
-        Instant updatedAt,
-        Instant revokedAt
+        Instant updatedAt
 ) {
 }

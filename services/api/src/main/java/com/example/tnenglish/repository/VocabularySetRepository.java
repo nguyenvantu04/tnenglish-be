@@ -13,47 +13,26 @@ import java.util.Optional;
 @Repository
 public interface VocabularySetRepository extends JpaRepository<VocabularySet, Long> {
 
-    Optional<VocabularySet> findByIdAndRevokedAtIsNull(Long id);
+    Optional<VocabularySet> findBySlug(String slug);
 
-    Optional<VocabularySet> findBySlugAndRevokedAtIsNull(String slug);
+    Page<VocabularySet> findAllByIsPublishedTrue(Pageable pageable);
 
-    Page<VocabularySet> findAllByRevokedAtIsNullAndIsPublishedTrue(Pageable pageable);
+    Page<VocabularySet> findByNameContainingIgnoreCaseAndIsPublishedTrue(String keyword, Pageable pageable);
 
-    /** Tìm theo tên (search box trên trang Practice Vocabulary), chỉ lấy bản đã publish. */
-    Page<VocabularySet> findByNameContainingIgnoreCaseAndRevokedAtIsNullAndIsPublishedTrue(
-            String keyword, Pageable pageable);
-
-    /**
-     * Lọc theo Category (tag). Dùng JOIN qua bảng vocabulary_set_categories.
-     * Tương ứng các tab IELTS / TOEIC / Academic / Oxford ở UI.
-     */
     @Query("SELECT vs FROM VocabularySet vs JOIN vs.categories c " +
-            "WHERE vs.revokedAt IS NULL AND vs.isPublished = true " +
-            "AND c.revokedAt IS NULL AND c.id = :categoryId")
+            "WHERE vs.isPublished = true AND c.id = :categoryId")
     Page<VocabularySet> findByCategoryId(@Param("categoryId") Long categoryId, Pageable pageable);
 
-    /**
-     * Lọc theo slug của Category (vd: "ielts"), tiện cho tab UI dùng slug.
-     */
     @Query("SELECT vs FROM VocabularySet vs JOIN vs.categories c " +
-            "WHERE vs.revokedAt IS NULL AND vs.isPublished = true " +
-            "AND c.revokedAt IS NULL AND c.slug = :slug")
+            "WHERE vs.isPublished = true AND c.slug = :slug")
     Page<VocabularySet> findByCategorySlug(@Param("slug") String slug, Pageable pageable);
 
-    boolean existsBySlugAndRevokedAtIsNull(String slug);
+    boolean existsBySlug(String slug);
 
-    /* ===================== Admin (bao gồm chưa publish + đã xoá mềm) ===================== */
-
-    /** Admin: search theo tên, gồm cả chưa publish & đã xoá mềm. */
     Page<VocabularySet> findByNameContainingIgnoreCase(String keyword, Pageable pageable);
 
-    /** Admin: lọc theo Category id, gồm cả chưa publish & đã xoá mềm. */
     @Query("SELECT vs FROM VocabularySet vs JOIN vs.categories c WHERE c.id = :categoryId")
     Page<VocabularySet> findByCategoryIdForAdmin(@Param("categoryId") Long categoryId, Pageable pageable);
 
-    /** Đếm tổng số bộ đang hoạt động (cho dashboard). */
-    long countByRevokedAtIsNull();
-
-    /** Đếm số bộ đã publish & đang hoạt động (cho dashboard). */
-    long countByRevokedAtIsNullAndIsPublishedTrue();
+    long countByIsPublishedTrue();
 }

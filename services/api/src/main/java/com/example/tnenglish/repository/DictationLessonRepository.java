@@ -14,13 +14,9 @@ import java.util.Optional;
 @Repository
 public interface DictationLessonRepository extends JpaRepository<DictationLesson, Long> {
 
-    Page<DictationLesson> findByStatusAndRevokedAtIsNull(DictationStatus status, Pageable pageable);
+    Page<DictationLesson> findByStatus(DictationStatus status, Pageable pageable);
 
-    Page<DictationLesson> findByRevokedAtIsNull(Pageable pageable);
-
-    Optional<DictationLesson> findByIdAndRevokedAtIsNull(Long id);
-
-    Optional<DictationLesson> findByIdAndStatusAndRevokedAtIsNull(Long id, DictationStatus status);
+    Optional<DictationLesson> findByIdAndStatus(Long id, DictationStatus status);
 
     @Query("SELECT l FROM DictationLesson l LEFT JOIN FETCH l.sentences WHERE l.id = :id")
     Optional<DictationLesson> findByIdWithSentences(@Param("id") Long id);

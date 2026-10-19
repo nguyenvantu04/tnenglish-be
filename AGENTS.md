@@ -12,66 +12,29 @@ When answering questions about the existing codebase:
 4. Read only the relevant source files after GitNexus identifies the likely symbols/files.
 5. Keep changes minimal and consistent with the existing project style.
 
-DB Change Policy
+## DB Change Policy (QUY TẮC BẮT BUỘC VỀ THAY ĐỔI CƠ SỞ DỮ LIỆU)
 
-Every schema or data change on the tnenglish database MUST be recorded as a separate .sql file in the Backend directory dbchangelog/ before the task is considered done.
+**MỌI THAY ĐỔI SCHEMA HOẶC DỮ LIỆU CSDL ĐỀU PHẢI VIẾT VÀO FILE `.sql` TƯƠNG ỨNG TRONG THƯ MỤC `dbchangelog/`, TUYỆT ĐỐI KHÔNG VIẾT VÀO FILE `.md`.**
 
-SQL changelog files
+1. **Vị trí lưu trữ:**
+   - Mọi script SQL phải nằm trong thư mục: `be-tnenglish/dbchangelog/` (hoặc `dbchangelog/`).
+   - Mỗi thay đổi tạo một file `.sql` riêng biệt. Định dạng đặt tên:
+     `<số_hoặc_CHG>_<mô_tả_ngắn>.sql` (Ví dụ: `001_fix_dictation_lessons_titles.sql`, `003_hard_delete_drop_revoked_at_and_add_fk_indexes.sql`,...).
 
-Create one SQL file per database change in backend/dbchangelog/ (use the actual Backend root directory).
+2. **Quy định cấm:**
+   - **CẤM TUYỆT ĐỐI** ghi script SQL hoặc nhật ký thay đổi CSDL vào `docs/db-changelog.md` hay bất kỳ file `.md` nào khác.
+   - Không được ghi đè hoặc sửa đổi các file changelog `.sql` đã hoàn tất từ trước. Luôn tạo file `.sql` mới với số thứ tự tăng dần.
 
-Use the naming convention CHG-<n>_<short_description>.sql.
+3. **Yêu cầu bắt buộc trong mỗi file `.sql`:**
+   - **Comment chi tiết:** Mỗi khối lệnh/câu lệnh phải có comment tiếng Việt giải thích rõ mục đích, lý do, bảng/cột bị tác động.
+   - **Transact-SQL thực thi an toàn:** Kiểm tra tồn tại (`IF OBJECT_ID`, `IF COL_LENGTH`, `IF NOT EXISTS`), dùng transaction (`BEGIN TRAN ... COMMIT TRAN`) cho các thay đổi quan trọng.
+   - **Script xác minh (Verification Queries):** Chứa các câu lệnh SELECT kiểm tra lại cấu trúc hoặc dữ liệu ngay sau khi chạy.
+   - **Kịch bản Rollback:** Có đầy đủ script SQL hoặc hướng dẫn rollback chi tiết khi cần hoàn tác.
+   - Đánh dấu `BREAKING` nếu thay đổi phá vỡ tương thích (như DROP COLUMN, RENAME COLUMN).
 
-Never record database changes in docs/db-changelog.md.
-
-Never modify or overwrite previously completed changelog files. Always create a new file for subsequent changes.
-
-Change procedure
-
-Back up or capture the pre-image of affected rows before applying any data changes.
-
-Apply the change, verify the result, and ensure the corresponding SQL changelog file is created.
-
-Do not consider the task complete until the SQL changelog exists and the change has been verified.
-
-Required changelog content
-Each SQL file MUST include:
-
-Date and change ID (CHG-<n>).
-
-Affected tables and columns.
-
-Reason for the change.
-
-Executable SQL statements that perform the change.
-
-Related application code (class/method), if applicable.
-
-Affected row count, when known.
-
-SQL verification queries.
-
-Rollback SQL or clear rollback instructions.
-
-A BREAKING marker for breaking changes.
-
-Data integrity
-
-Re-parsing or updating existing records MUST preserve their original id values.
-
-Never delete and recreate existing records when doing so could break foreign key references (e.g., dictation_results.sentence_id).
-
-Maintain referential integrity throughout the change.
-
-Execution safety
-
-SQL files must be written in the correct execution order.
-
-Use transactions where supported and appropriate.
-
-Do not execute destructive or irreversible changes without explicit approval.
-
-Never mark a change as verified unless its verification queries have actually been executed successfully.
+4. **Quy trình thực thi:**
+   `Sao lưu pre-image (nếu cần) → Áp dụng thay đổi → Xác minh kết quả → Tạo/hoàn thiện file .sql tương ứng`.
+   Nhiệm vụ KHÔNG được xem là hoàn tất nếu file `.sql` tương ứng chưa tồn tại trong `dbchangelog/`.
 
 ## GitNexus Usage Policy
 

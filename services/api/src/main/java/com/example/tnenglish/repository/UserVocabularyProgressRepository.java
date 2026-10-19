@@ -18,6 +18,8 @@ public interface UserVocabularyProgressRepository extends JpaRepository<UserVoca
 
         Optional<UserVocabularyProgress> findByUserIdAndVocabularyId(String userId, Long vocabularyId);
 
+        boolean existsByVocabularyId(Long vocabularyId);
+
         long countByUserIdAndStatusNot(String userId, VocabularyStatus status);
 
         long countByUserIdAndStatus(String userId, VocabularyStatus status);
@@ -27,9 +29,6 @@ public interface UserVocabularyProgressRepository extends JpaRepository<UserVoca
                         "JOIN word_sets ws ON ws.id = v.word_set_id " +
                         "JOIN vocabulary_sets vs ON vs.id = ws.vocabulary_set_id " +
                         "WHERE p.user_id = :userId AND p.status <> :status " +
-                        "AND v.revoked_at IS NULL " +
-                        "AND ws.revoked_at IS NULL " +
-                        "AND vs.revoked_at IS NULL " +
                         "AND vs.is_published = 1 " +
                         "AND (:includePremium = 1 OR vs.access_level = 'FREE')",
                         nativeQuery = true)
@@ -42,9 +41,6 @@ public interface UserVocabularyProgressRepository extends JpaRepository<UserVoca
                         "JOIN word_sets ws ON ws.id = v.word_set_id " +
                         "JOIN vocabulary_sets vs ON vs.id = ws.vocabulary_set_id " +
                         "WHERE p.user_id = :userId AND p.status = :status " +
-                        "AND v.revoked_at IS NULL " +
-                        "AND ws.revoked_at IS NULL " +
-                        "AND vs.revoked_at IS NULL " +
                         "AND vs.is_published = 1 " +
                         "AND (:includePremium = 1 OR vs.access_level = 'FREE')",
                         nativeQuery = true)
@@ -67,9 +63,6 @@ public interface UserVocabularyProgressRepository extends JpaRepository<UserVoca
                         "WHERE p.user_id = :userId " +
                         "AND p.status <> 'MASTERED' " +
                         "AND p.next_review_at IS NOT NULL AND p.next_review_at < :now " +
-                        "AND v.revoked_at IS NULL " +
-                        "AND ws.revoked_at IS NULL " +
-                        "AND vs.revoked_at IS NULL " +
                         "AND vs.is_published = 1 " +
                         "AND (:includePremium = 1 OR vs.access_level = 'FREE')",
                         nativeQuery = true)
@@ -96,9 +89,6 @@ public interface UserVocabularyProgressRepository extends JpaRepository<UserVoca
                         "WHERE p.user_id = :userId " +
                         "AND p.status <> 'MASTERED' " +
                         "AND p.next_review_at IS NOT NULL AND p.next_review_at < :now " +
-                        "AND v.revoked_at IS NULL " +
-                        "AND ws.revoked_at IS NULL " +
-                        "AND vs.revoked_at IS NULL " +
                         "AND vs.is_published = 1 " +
                         "AND (:includePremium = 1 OR vs.access_level = 'FREE') " +
                         "ORDER BY p.next_review_at ASC",
@@ -109,9 +99,6 @@ public interface UserVocabularyProgressRepository extends JpaRepository<UserVoca
                                         "WHERE p.user_id = :userId " +
                                         "AND p.status <> 'MASTERED' " +
                                         "AND p.next_review_at IS NOT NULL AND p.next_review_at < :now " +
-                                        "AND v.revoked_at IS NULL " +
-                                        "AND ws.revoked_at IS NULL " +
-                                        "AND vs.revoked_at IS NULL " +
                                         "AND vs.is_published = 1 " +
                                         "AND (:includePremium = 1 OR vs.access_level = 'FREE')",
                         nativeQuery = true)

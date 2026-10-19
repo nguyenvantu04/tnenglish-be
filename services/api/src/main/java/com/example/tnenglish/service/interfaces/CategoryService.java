@@ -22,6 +22,4 @@ public interface CategoryService {
     PageResponse<CategoryResponse> listForAdmin(String keyword, Pageable pageable);
 
     CategoryResponse getByIdForAdmin(Long id);
-
-    CategoryResponse restore(Long id);
 }

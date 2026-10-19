@@ -31,7 +31,8 @@ import java.time.Instant;
         ),
         indexes = {
                 @Index(name = "idx_uvp_next_review", columnList = "user_id,next_review_at"),
-                @Index(name = "idx_uvp_status", columnList = "user_id,status")
+                @Index(name = "idx_uvp_status", columnList = "user_id,status"),
+                @Index(name = "idx_uvp_vocabulary_id", columnList = "vocabulary_id")
         }
 )
 @Getter
@@ -47,12 +48,18 @@ public class UserVocabularyProgress {
     Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
+    @JoinColumn(
+            name = "user_id",
+            nullable = false,
+            foreignKey = @ForeignKey(name = "fk_uvp_user"))
     User user;
 
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "vocabulary_id", nullable = false)
+    @JoinColumn(
+            name = "vocabulary_id",
+            nullable = false,
+            foreignKey = @ForeignKey(name = "fk_uvp_vocabulary"))
     Vocabulary vocabulary;
 
     @Enumerated(EnumType.STRING)

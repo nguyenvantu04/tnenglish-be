@@ -8,7 +8,6 @@ public record CategoryResponse(
         String slug,
         String description,
         Instant createdAt,
-        Instant updatedAt,
-        Instant revokedAt
+        Instant updatedAt
 ) {
 }

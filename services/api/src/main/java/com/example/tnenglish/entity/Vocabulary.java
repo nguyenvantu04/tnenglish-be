@@ -16,7 +16,10 @@ import java.time.Instant;
  * VocabularySet có nhiều Category (tag).
  */
 @Entity
-@Table(name = "vocabularies")
+@Table(
+        name = "vocabularies",
+        indexes = @Index(name = "idx_vocabularies_word_set_id", columnList = "word_set_id")
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -57,7 +60,10 @@ public class Vocabulary {
 
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "word_set_id", nullable = false)
+    @JoinColumn(
+            name = "word_set_id",
+            nullable = false,
+            foreignKey = @ForeignKey(name = "fk_vocabularies_word_set"))
     WordSet wordSet;
 
     @CreationTimestamp
@@ -68,6 +74,4 @@ public class Vocabulary {
     @Column(name = "updated_at")
     Instant updatedAt;
 
-    @Column(name = "revoked_at")
-    Instant revokedAt;
 }

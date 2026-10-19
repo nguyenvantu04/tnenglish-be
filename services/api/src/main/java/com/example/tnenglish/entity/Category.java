@@ -46,8 +46,6 @@ public class Category {
     @Column(name = "updated_at")
     Instant updatedAt;
 
-    @Column(name = "revoked_at")
-    Instant revokedAt;
     @ManyToMany(mappedBy = "categories")
     @Builder.Default
     Set<VocabularySet> vocabularySets = new HashSet<>();

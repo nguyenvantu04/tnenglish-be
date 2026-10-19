@@ -33,30 +33,26 @@ public class VocabularyAccessService {
     CurrentUserProvider currentUserProvider;
 
     public void assertCanAccessVocabularySetId(Long vocabularySetId) {
-        VocabularySet vocabularySet = vocabularySetRepository.findByIdAndRevokedAtIsNull(vocabularySetId)
+        VocabularySet vocabularySet = vocabularySetRepository.findById(vocabularySetId)
                 .orElseThrow(() -> new AppException(ErrorCode.VOCABULARY_SET_NOT_FOUND));
         assertCanAccessVocabularySet(vocabularySet);
     }
 
     public void assertCanAccessWordSetId(Long wordSetId) {
-        WordSet wordSet = wordSetRepository.findByIdAndRevokedAtIsNull(wordSetId)
+        WordSet wordSet = wordSetRepository.findById(wordSetId)
                 .orElseThrow(() -> new AppException(ErrorCode.WORD_SET_NOT_FOUND));
         assertCanAccessWordSet(wordSet);
     }
 
     public void assertCanAccessVocabularyId(Long vocabularyId) {
-        Vocabulary vocabulary = vocabularyRepository.findByIdAndRevokedAtIsNull(vocabularyId)
+        Vocabulary vocabulary = vocabularyRepository.findById(vocabularyId)
                 .orElseThrow(() -> new AppException(ErrorCode.VOCABULARY_NOT_FOUND));
         assertCanAccessVocabulary(vocabulary);
     }
 
     public void assertCanAccessVocabulary(Vocabulary vocabulary) {
-        if (vocabulary.getRevokedAt() != null) {
-            throw new AppException(ErrorCode.VOCABULARY_NOT_FOUND);
-        }
-
         WordSet wordSet = vocabulary.getWordSet();
-        if (wordSet == null || wordSet.getRevokedAt() != null) {
+        if (wordSet == null) {
             throw new AppException(ErrorCode.VOCABULARY_NOT_FOUND);
         }
 
@@ -64,15 +60,11 @@ public class VocabularyAccessService {
     }
 
     public void assertCanAccessWordSet(WordSet wordSet) {
-        if (wordSet.getRevokedAt() != null) {
-            throw new AppException(ErrorCode.WORD_SET_NOT_FOUND);
-        }
         assertCanAccessVocabularySet(wordSet.getVocabularySet());
     }
 
     public void assertCanAccessVocabularySet(VocabularySet vocabularySet) {
         if (vocabularySet == null
-                || vocabularySet.getRevokedAt() != null
                 || !Boolean.TRUE.equals(vocabularySet.getIsPublished())) {
             throw new AppException(ErrorCode.VOCABULARY_SET_NOT_FOUND);
         }

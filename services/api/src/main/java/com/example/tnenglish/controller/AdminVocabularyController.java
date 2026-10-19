@@ -20,7 +20,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Quản trị Vocabulary (admin). list/getById gồm cả bản ghi đã xoá mềm.
+ * Quản trị Vocabulary (admin). Xóa là xóa vĩnh viễn khỏi CSDL.
  */
 @RestController
 @RequestMapping("/admin/vocabularies")
@@ -68,12 +68,6 @@ public class AdminVocabularyController {
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         vocabularyService.delete(id);
-        return ResponseEntity.ok(ApiResponse.success("Xoá từ vựng thành công"));
-    }
-
-    @PutMapping("/{id}/restore")
-    public ResponseEntity<ApiResponse<VocabularyResponse>> restore(@PathVariable Long id) {
-        VocabularyResponse data = vocabularyService.restore(id);
-        return ResponseEntity.ok(ApiResponse.success("Khôi phục từ vựng thành công", data));
+        return ResponseEntity.ok(ApiResponse.success("Xoá vĩnh viễn từ vựng thành công"));
     }
 }
