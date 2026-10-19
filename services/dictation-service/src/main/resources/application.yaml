@@ -25,3 +25,6 @@ app:
     upload-dir: ${DICTATION_UPLOAD_DIR:../uploads/dictation}
     yt-dlp-path: ${YT_DLP_PATH:yt-dlp}
     ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
+    # Groq Cloud Whisper. Sử dụng key mặc định hoặc ghi đè qua biến môi trường GROQ_API_KEY.
+    groq-api-key: ${GROQ_API_KEY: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}
+    groq-model: ${GROQ_WHISPER_MODEL:whisper-large-v3-turbo}

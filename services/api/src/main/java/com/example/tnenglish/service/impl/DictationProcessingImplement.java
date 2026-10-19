@@ -53,25 +53,44 @@ public class DictationProcessingImplement implements DictationProcessingService 
         try {
             String audioRel = audioProcessingService.downloadAudio(message.youtubeUrl(), lesson.getId());
             String thumbRel = audioProcessingService.downloadThumbnail(message.youtubeUrl(), lesson.getId());
-            String subRel = audioProcessingService.downloadSubtitles(message.youtubeUrl(), lesson.getId());
 
             List<DictationSentence> sentences = new ArrayList<>();
             boolean subtitlesAvailable = false;
 
-            if (subRel != null) {
+            // Ưu tiên Groq Cloud Whisper (chuẩn xác, không bị đè sub, không mất từ).
+            // Nếu chưa cấu hình key hoặc gọi lỗi, transcribeWithGroq trả null và ta fallback
+            // sang pipeline tải phụ đề YouTube hiện tại.
+            List<AudioProcessingService.SubtitleCue> cues =
+                    audioProcessingService.transcribeWithGroq(audioRel);
+
+            if (cues != null && !cues.isEmpty()) {
                 subtitlesAvailable = true;
-                List<AudioProcessingService.SubtitleCue> cues = audioProcessingService.parseSubtitles(subRel);
                 List<com.example.tnenglish.dto.request.DictationSentenceRequest> autoSents =
                         audioProcessingService.cuesToDictationSentences(cues);
-
                 for (com.example.tnenglish.dto.request.DictationSentenceRequest sr : autoSents) {
                     DictationSentence s = dictationMapper.toDictationSentence(sr);
                     s.setLesson(lesson);
                     s.setAudioUrl(null);
                     sentences.add(s);
                 }
+                log.info("Groq Whisper cung cấp {} câu cho lesson {}", sentences.size(), lesson.getId());
             } else {
-                log.warn("Không có phụ đề cho lesson {}. Admin cần bổ sung thủ công.", lesson.getId());
+                String subRel = audioProcessingService.downloadSubtitles(message.youtubeUrl(), lesson.getId());
+                if (subRel != null) {
+                    subtitlesAvailable = true;
+                    List<AudioProcessingService.SubtitleCue> subCues = audioProcessingService.parseSubtitles(subRel);
+                    List<com.example.tnenglish.dto.request.DictationSentenceRequest> autoSents =
+                            audioProcessingService.cuesToDictationSentences(subCues);
+
+                    for (com.example.tnenglish.dto.request.DictationSentenceRequest sr : autoSents) {
+                        DictationSentence s = dictationMapper.toDictationSentence(sr);
+                        s.setLesson(lesson);
+                        s.setAudioUrl(null);
+                        sentences.add(s);
+                    }
+                } else {
+                    log.warn("Không có phụ đề cho lesson {}. Admin cần bổ sung thủ công.", lesson.getId());
+                }
             }
 
             log.info("Xử lý file lesson {} hoàn tất: {} câu", lesson.getId(), sentences.size());

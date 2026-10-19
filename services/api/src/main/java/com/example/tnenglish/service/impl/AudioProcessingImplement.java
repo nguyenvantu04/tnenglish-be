@@ -10,12 +10,18 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.util.HtmlUtils;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -25,14 +31,29 @@ import java.util.regex.Pattern;
 
 import com.example.tnenglish.dto.request.DictationSentenceRequest;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 @Service
 @Slf4j
 public class AudioProcessingImplement implements AudioProcessingService {
 
+    private static final String GROQ_TRANSCRIPTION_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
+    private static final String DEFAULT_GROQ_MODEL = "whisper-large-v3-turbo";
+    private static final long GROQ_TIMEOUT_SECONDS = 180;
+    private static final double GROQ_MAX_NO_SPEECH_PROB = 0.6;
+    private static final double GROQ_MIN_AVG_LOGPROB = -1.0;
+    private static final int GROQ_ERROR_BODY_MAX_CHARS = 300;
+
     private final Path uploadDir;
     private final String ytDlpPath;
     private final String ffmpegPath;
+    private final String groqApiKey;
+    private final String groqModel;
     private final ExecutorService executor = Executors.newCachedThreadPool();
+    private final HttpClient groqHttpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
 
     private static final Pattern YOUTUBE_URL_PATTERN = Pattern.compile(
             "^(https?://)?(www\\.)?(youtube\\.com/watch\\?v=|youtu\\.be/)[a-zA-Z0-9_-]{11}.*$"
@@ -50,8 +71,24 @@ public class AudioProcessingImplement implements AudioProcessingService {
     private static final Pattern TERMINAL_PUNCTUATION_PATTERN = Pattern.compile(".*[.!?。！？…][\"'”’)]?$");
     private static final Pattern INTERNAL_SENTENCE_BOUNDARY =
             Pattern.compile("(?<=[.!?。！？…][\"'”’)]?)\\s+(?=[A-Z0-9\"'“‘(>>])");
+    // Dấu đổi người nói của YouTube auto-caption: ">>" (có thể nằm GIỮA cue sau khi nối
+    // nhiều dòng), đôi khi là "»". Học sinh chép chính tả không bao giờ gõ ký tự này nên
+    // phải lọc sạch khỏi transcript, đồng thời coi đây là ranh giới câu BẮT BUỘC.
+    private static final Pattern SPEAKER_CHANGE_PATTERN = Pattern.compile("\\s*(?:>{2,}|\\u00bb)\\s*");
     private static final long DOWNLOAD_TIMEOUT_SECONDS = 300;
     private static final long TITLE_TIMEOUT_SECONDS = 30;
+
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
+    // Cue cuối cùng không có cue nào chặn phía sau: chặn endTime bằng ngưỡng hợp lý để
+    // không kéo dài vào đoạn nhạc nền/outro.
+    private static final double MAX_TRAILING_CUE_DURATION_SECONDS = 12.0;
+    private static final double MIN_CUE_DURATION_SECONDS = 0.05;
+
+    // Tốc độ nói tiếng Anh thực tế ~0.35–0.45s/từ; dùng để ước lượng thời lượng nói và
+    // không cho câu "tràn" vào khoảng lặng/nhạc outro khi YouTube kéo dài dDurationMs.
+    private static final double SPEECH_RATE_SECONDS_PER_WORD = 0.40;
+    private static final double TRAILING_SPEECH_TOLERANCE_SECONDS = 1.0;
 
     private static final double SILENCE_GAP_THRESHOLD_SECONDS = 0.75;
     private static final double LARGE_SILENCE_GAP_SECONDS = 1.4;
@@ -64,6 +101,15 @@ public class AudioProcessingImplement implements AudioProcessingService {
 
     // Khoảng cách an toàn tối thiểu giữa 2 câu để tránh chồng lấn âm thanh
     private static final double MIN_TRIMMED_SENTENCE_DURATION = 0.30;
+
+    // Biên an toàn (lead-out) khi chuẩn hoá ranh giới giữa 2 câu: endTime câu trước phải
+    // nhỏ hơn startTime câu sau ít nhất ngần này, tạo khoảng lặng tự nhiên để audio không
+    // lấn sang từ đầu tiên của câu kế tiếp (bù cho độ trễ pauseVideo() phía player).
+    private static final double SENTENCE_BOUNDARY_SAFETY_GAP_SECONDS = 0.15;
+
+    // Khoảng đệm tối thiểu giữa 2 lượt nói của 2 người khác nhau trong cùng một cue,
+    // để câu người trước không dính sát vào câu người sau.
+    private static final double SPEAKER_CHANGE_GAP_SECONDS = 0.15;
 
     private static final Set<String> ABBREVIATIONS = Set.of(
             "mr.", "mrs.", "ms.", "dr.", "prof.", "sr.", "jr.", "st.", "u.s.", "u.k.",
@@ -85,10 +131,14 @@ public class AudioProcessingImplement implements AudioProcessingService {
     public AudioProcessingImplement(
             @Value("${app.dictation.upload-dir:./uploads/dictation}") String uploadDir,
             @Value("${app.dictation.yt-dlp-path:yt-dlp}") String ytDlpPath,
-            @Value("${app.dictation.ffmpeg-path:ffmpeg}") String ffmpegPath) {
+            @Value("${app.dictation.ffmpeg-path:ffmpeg}") String ffmpegPath,
+            @Value("${app.dictation.groq-api-key:}") String groqApiKey,
+            @Value("${app.dictation.groq-model:whisper-large-v3-turbo}") String groqModel) {
         this.uploadDir = Paths.get(uploadDir).toAbsolutePath().normalize();
         this.ytDlpPath = ytDlpPath;
         this.ffmpegPath = ffmpegPath;
+        this.groqApiKey = groqApiKey;
+        this.groqModel = (groqModel == null || groqModel.isBlank()) ? DEFAULT_GROQ_MODEL : groqModel;
     }
 
     @PostConstruct
@@ -145,6 +195,147 @@ public class AudioProcessingImplement implements AudioProcessingService {
 
         log.info("Tải audio thành công: {}", outputFile);
         return "dictation/" + lessonId + "/full.mp3";
+    }
+
+    /**
+     * Transcribe file audio bằng Groq Cloud Whisper ({@code whisper-large-v3-turbo}).
+     *
+     * <p>Nếu API key chưa cấu hình, file không tồn tại, hoặc gọi Groq gặp bất kỳ lỗi nào
+     * (network, timeout, 401, quota...) thì trả về {@code null} để caller an toàn fallback
+     * sang pipeline tải phụ đề YouTube hiện tại.
+     */
+    @Override
+    public List<SubtitleCue> transcribeWithGroq(Path audioFile) {
+        if (groqApiKey == null || groqApiKey.isBlank()) {
+            log.info("Groq API key chưa cấu hình, bỏ qua Groq Whisper và dùng phụ đề YouTube");
+            return null;
+        }
+        if (audioFile == null || !Files.isRegularFile(audioFile)) {
+            log.warn("Không tìm thấy file audio để transcribe bằng Groq: {}", audioFile);
+            return null;
+        }
+
+        try {
+            String responseJson = sendGroqRequest(audioFile);
+            List<SubtitleCue> cues = parseGroqResponse(responseJson);
+            if (cues.isEmpty()) {
+                log.warn("Groq Whisper không trả về câu hợp lệ cho {}", audioFile.getFileName());
+                return null;
+            }
+            log.info("Groq Whisper tạo {} câu từ {}", cues.size(), audioFile.getFileName());
+            return cues;
+        } catch (Exception e) {
+            log.warn("Groq Whisper thất bại ({}), fallback sang phụ đề YouTube", e.getMessage());
+            return null;
+        }
+    }
+
+    @Override
+    public List<SubtitleCue> transcribeWithGroq(String relativeAudioPath) {
+        if (relativeAudioPath == null || relativeAudioPath.isBlank()) {
+            return null;
+        }
+        Path fullPath = uploadDir.getParent().resolve(relativeAudioPath).normalize();
+        return transcribeWithGroq(fullPath);
+    }
+
+    /**
+     * Gửi POST multipart/form-data tới Groq Whisper. Tách riêng để test có thể override
+     * mà không cần gọi mạng thật.
+     */
+    protected String sendGroqRequest(Path audioFile) throws IOException, InterruptedException {
+        byte[] fileBytes = Files.readAllBytes(audioFile);
+        String boundary = "----TnEnglishGroqBoundary" + System.nanoTime();
+        byte[] body = buildGroqMultipartBody(boundary, audioFile.getFileName().toString(), fileBytes);
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(GROQ_TRANSCRIPTION_URL))
+                .timeout(Duration.ofSeconds(GROQ_TIMEOUT_SECONDS))
+                .header("Authorization", "Bearer " + groqApiKey)
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body))
+                .build();
+
+        HttpResponse<String> response = groqHttpClient.send(
+                request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw new IOException("Groq API HTTP " + response.statusCode() + ": " + abbreviate(response.body()));
+        }
+        return response.body();
+    }
+
+    private byte[] buildGroqMultipartBody(String boundary, String fileName, byte[] fileBytes) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        writeGroqFormField(out, boundary, "model", groqModel);
+        writeGroqFormField(out, boundary, "response_format", "verbose_json");
+        writeGroqFormField(out, boundary, "language", "en");
+
+        out.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
+        out.write(("Content-Disposition: form-data; name=\"file\"; filename=\"" + fileName + "\"\r\n")
+                .getBytes(StandardCharsets.UTF_8));
+        out.write("Content-Type: audio/mpeg\r\n\r\n".getBytes(StandardCharsets.UTF_8));
+        out.write(fileBytes);
+        out.write("\r\n".getBytes(StandardCharsets.UTF_8));
+        out.write(("--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        return out.toByteArray();
+    }
+
+    private void writeGroqFormField(ByteArrayOutputStream out, String boundary, String name, String value)
+            throws IOException {
+        out.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
+        out.write(("Content-Disposition: form-data; name=\"" + name + "\"\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        out.write(value.getBytes(StandardCharsets.UTF_8));
+        out.write("\r\n".getBytes(StandardCharsets.UTF_8));
+    }
+
+    private String abbreviate(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.length() > GROQ_ERROR_BODY_MAX_CHARS ? value.substring(0, GROQ_ERROR_BODY_MAX_CHARS) : value;
+    }
+
+    /**
+     * Parse JSON {@code verbose_json} của Groq Whisper: đọc mảng {@code segments[]}, lấy
+     * {@code start}, {@code end}, {@code text}; lọc bỏ segment nhạc/nhiễu/rác (nhờ
+     * {@link #cleanText} và ngưỡng confidence) để tạo danh sách câu dictation chuẩn xác.
+     */
+    public List<SubtitleCue> parseGroqResponse(String json) {
+        List<SubtitleCue> cues = new ArrayList<>();
+        if (json == null || json.isBlank()) {
+            return cues;
+        }
+
+        JsonNode root;
+        try {
+            root = OBJECT_MAPPER.readTree(json);
+        } catch (IOException e) {
+            log.warn("Không parse được JSON Groq Whisper: {}", e.getMessage());
+            return cues;
+        }
+
+        JsonNode segments = root.path("segments");
+        if (!segments.isArray()) {
+            return cues;
+        }
+
+        for (JsonNode segment : segments) {
+            if (segment.path("no_speech_prob").asDouble(0.0) > GROQ_MAX_NO_SPEECH_PROB) {
+                continue;
+            }
+            if (segment.has("avg_logprob") && segment.path("avg_logprob").asDouble(0.0) < GROQ_MIN_AVG_LOGPROB) {
+                continue;
+            }
+
+            double start = segment.path("start").asDouble(-1);
+            double end = segment.path("end").asDouble(-1);
+            String text = cleanText(segment.path("text").asText(""));
+            if (text.isBlank() || start < 0 || end <= start) {
+                continue;
+            }
+            cues.add(new SubtitleCue(start, end, text));
+        }
+        return cues;
     }
 
     @Override
@@ -313,7 +504,8 @@ public class AudioProcessingImplement implements AudioProcessingService {
 
     private String tryDownloadSubtitles(String youtubeUrl, Path lessonDir, String lang, boolean autoGenerated) {
         String cleanUrl = normalizeYoutubeUrl(youtubeUrl);
-        // Output template: subs.<lang>.%(ext)s  → yt-dlp sẽ tạo .vtt hoặc .srt
+        // Output template: subs.<lang>.%(ext)s
+        // yt-dlp tạo .json3 / .srv1 / .vtt / .srt tùy định dạng có sẵn (xem --sub-format)
         String outTemplate = lessonDir.resolve("subs." + lang + ".%(ext)s").toString();
 
         java.util.List<String> args = new java.util.ArrayList<>();
@@ -327,7 +519,7 @@ public class AudioProcessingImplement implements AudioProcessingService {
         args.add("--sub-lang");
         args.add(lang);
         args.add("--sub-format");
-        args.add("srv1/vtt/srt/best");
+        args.add("json3/srv1/vtt/srt/best");
         args.add("--skip-download");
         args.add("-o");
         args.add(outTemplate);
@@ -343,17 +535,43 @@ public class AudioProcessingImplement implements AudioProcessingService {
             return null;
         }
 
-        // Tìm file thực tế đã tải (ưu tiên .srv1 chuẩn timing gốc, fallback sang .vtt hoặc .srt)
-        try (var ds = Files.newDirectoryStream(lessonDir, "subs." + lang + ".*")) {
+        // Tìm file thực tế đã tải theo đúng thứ tự ưu tiên --sub-format:
+        // json3 (word-level chính xác) > srv1 > vtt > srt.
+        Path selected = selectPreferredSubtitle(lessonDir, "subs." + lang + ".");
+        if (selected != null) {
+            String lid = lessonDir.getFileName().toString();
+            return "dictation/" + lid + "/" + selected.getFileName();
+        }
+        return null;
+    }
+
+    /**
+     * Chọn file phụ đề đã tải theo thứ tự ưu tiên {@code json3 > srv1 > vtt > srt}.
+     * Việc duyệt thư mục không đảm bảo thứ tự nên phải tự xếp hạng.
+     */
+    private Path selectPreferredSubtitle(Path lessonDir, String prefix) {
+        String[] priority = {".json3", ".srv1", ".vtt", ".srt"};
+        List<Path> candidates = new ArrayList<>();
+        try (var ds = Files.newDirectoryStream(lessonDir, prefix + "*")) {
             for (Path p : ds) {
                 String name = p.getFileName().toString().toLowerCase();
-                if (name.endsWith(".srv1") || name.endsWith(".vtt") || name.endsWith(".srt")) {
-                    String lid = lessonDir.getFileName().toString();
-                    return "dictation/" + lid + "/" + p.getFileName();
+                for (String ext : priority) {
+                    if (name.endsWith(ext)) {
+                        candidates.add(p);
+                        break;
+                    }
                 }
             }
-        } catch (IOException ignored) {}
-
+        } catch (IOException ignored) {
+            return null;
+        }
+        for (String ext : priority) {
+            for (Path p : candidates) {
+                if (p.getFileName().toString().toLowerCase().endsWith(ext)) {
+                    return p;
+                }
+            }
+        }
         return null;
     }
 
@@ -370,7 +588,9 @@ public class AudioProcessingImplement implements AudioProcessingService {
             String content = Files.readString(fullPath, java.nio.charset.StandardCharsets.UTF_8);
             String lowerName = relativeSubPath.toLowerCase();
 
-            if (lowerName.endsWith(".srv1") || content.contains("<transcript")) {
+            if (lowerName.endsWith(".json3")) {
+                return parseJson3(content);
+            } else if (lowerName.endsWith(".srv1") || content.contains("<transcript")) {
                 return parseSrv1(content);
             } else if (lowerName.endsWith(".vtt") || content.toLowerCase().startsWith("webvtt")) {
                 return parseVtt(content);
@@ -393,6 +613,11 @@ public class AudioProcessingImplement implements AudioProcessingService {
      * youtube-transcript-api sử dụng):
      * Cung cấp mốc start và duration chính xác cho từng dòng phát âm trực tiếp từ
      * Google ASR, không bị cuộn chồng lấn như WebVTT teleprompter.
+     *
+     * <p>Lưu ý: trường {@code dur} của srv1 là thời gian hiển thị teleprompter của
+     * YouTube nên thường kéo dài 3-4 giây đè sang cue kế tiếp. Vì vậy endTime được
+     * cắt lại bằng {@link #normalizeClipEndTimes} để không vượt quá startTime của cue
+     * sau; riêng cue cuối cùng được kiểm tra duration hợp lý để không kéo vào nhạc outro.
      */
     public List<SubtitleCue> parseSrv1(String content) {
         List<SubtitleCue> cues = new ArrayList<>();
@@ -405,12 +630,176 @@ public class AudioProcessingImplement implements AudioProcessingService {
                 double dur = Double.parseDouble(matcher.group(2));
                 String rawText = matcher.group(3);
                 String text = cleanText(HtmlUtils.htmlUnescape(rawText));
-                if (!text.isBlank() && !text.equalsIgnoreCase("[Music]")) {
+                // Cue chỉ có nhạc/hiệu ứng bị cleanText làm rỗng nên tự động bị loại.
+                if (!text.isBlank()) {
                     cues.add(new SubtitleCue(start, start + dur, text));
                 }
             } catch (NumberFormatException ignored) {}
         }
-        return cues;
+        return normalizeClipEndTimes(cues);
+    }
+
+    /**
+     * Parse định dạng JSON3 (timedtext json của YouTube, thường là bản auto-caption có
+     * word-level timing). Cấu trúc:
+     * {@code {"events":[{"tStartMs":..,"dDurationMs":..,"segs":[{"utf8":"..","tOffsetMs":..}]}]}}.
+     *
+     * <ul>
+     *   <li>Bỏ event không có {@code segs}, hoặc segs chỉ chứa nhạc/hiệu ứng.</li>
+     *   <li>Nối text từ {@code segs[]}. Nếu có {@code tOffsetMs} (word-level) thì dùng
+     *       mốc đó; nếu không thì phân bổ theo tỉ lệ từ trong speech window.</li>
+     *   <li>BẮT BUỘC chuẩn hoá: {@code cue[i].endTime} không vượt quá
+     *       {@code cue[i+1].startTime}.</li>
+     * </ul>
+     */
+    public List<SubtitleCue> parseJson3(String content) {
+        List<SubtitleCue> cues = new ArrayList<>();
+        if (content == null || content.isBlank()) return cues;
+
+        JsonNode root;
+        try {
+            root = OBJECT_MAPPER.readTree(content);
+        } catch (IOException e) {
+            log.warn("Không parse được JSON3 subtitle: {}", e.getMessage());
+            return cues;
+        }
+
+        JsonNode events = root.path("events");
+        if (!events.isArray()) return cues;
+
+        List<Json3Event> parsed = new ArrayList<>();
+        // Mốc bắt đầu của MỌI event có segs (kể cả event chỉ có nhạc/hiệu ứng). Dùng để
+        // chặn endTime của câu nói cuối cùng lại ngay trước đoạn nhạc/outro thay vì kéo
+        // dài tới tận cuối video (dDurationMs của YouTube rất "hào phóng" với cue cuối).
+        List<Double> allEventStarts = new ArrayList<>();
+        for (JsonNode event : events) {
+            JsonNode segs = event.path("segs");
+            if (!segs.isArray() || segs.isEmpty()) continue; // event không có segs
+            if (event.has("tStartMs")) {
+                allEventStarts.add(event.path("tStartMs").asDouble() / 1000.0);
+            }
+
+            List<String> words = new ArrayList<>();
+            List<Double> offsets = new ArrayList<>();
+            boolean hasOffset = false;
+            for (JsonNode seg : segs) {
+                String utf8 = seg.path("utf8").asText("");
+                String cleaned = cleanText(utf8.replace('\n', ' '));
+                if (cleaned.isBlank()) continue; // seg chỉ có nhạc/hiệu ứng
+                words.add(cleaned);
+                if (seg.has("tOffsetMs")) {
+                    offsets.add(seg.path("tOffsetMs").asDouble() / 1000.0);
+                    hasOffset = true;
+                } else {
+                    offsets.add(null);
+                }
+            }
+            if (words.isEmpty()) continue; // event chỉ phát nhạc, không có lời nói
+
+            double start = event.has("tStartMs") ? event.path("tStartMs").asDouble() / 1000.0 : -1;
+            if (start < 0) {
+                for (Double off : offsets) {
+                    if (off != null) { start = off; break; }
+                }
+                if (start < 0) start = 0;
+            }
+
+            double declaredEnd = event.has("dDurationMs") && event.path("dDurationMs").asDouble() > 0
+                    ? start + event.path("dDurationMs").asDouble() / 1000.0
+                    : -1;
+            parsed.add(new Json3Event(start, declaredEnd, words, hasOffset ? offsets : null));
+        }
+
+        for (int i = 0; i < parsed.size(); i++) {
+            Json3Event ev = parsed.get(i);
+            double eventEnd = ev.declaredEnd();
+            if (eventEnd <= ev.start()) {
+                // Không có dDurationMs: speech window kéo tới event kế tiếp.
+                eventEnd = (i + 1 < parsed.size()) ? parsed.get(i + 1).start() : -1;
+            }
+            if (eventEnd <= ev.start()) {
+                eventEnd = ev.start() + estimateSpeechDuration(String.join(" ", ev.words()));
+            }
+
+            if (ev.offsets() != null && ev.words().size() > 1) {
+                // Word-level: tOffsetMs là mốc tương đối so với tStartMs của event.
+                double cursor = ev.start();
+                for (int k = 0; k < ev.words().size(); k++) {
+                    Double off = ev.offsets().get(k);
+                    double wordStart = off != null ? ev.start() + off : cursor;
+                    double wordEnd = eventEnd;
+                    if (k + 1 < ev.words().size() && ev.offsets().get(k + 1) != null) {
+                        wordEnd = ev.start() + ev.offsets().get(k + 1);
+                    }
+                    if (wordEnd <= wordStart) {
+                        wordEnd = eventEnd > wordStart ? eventEnd : wordStart + MIN_CUE_DURATION_SECONDS;
+                    }
+                    cues.add(new SubtitleCue(wordStart, wordEnd, ev.words().get(k)));
+                    cursor = wordEnd;
+                }
+            } else {
+                // Phân bổ theo tỉ lệ từ trong speech window [start, eventEnd].
+                cues.add(new SubtitleCue(ev.start(), eventEnd, String.join(" ", ev.words())));
+            }
+        }
+
+        // Ranh giới cứng ngay sau câu nói cuối cùng: start của event kế tiếp (thường là
+        // nhạc outro). Nếu không có thì -1 và dùng ước lượng theo tốc độ nói.
+        double lastSpeechStart = parsed.isEmpty() ? -1 : parsed.get(parsed.size() - 1).start();
+        double trailingBoundary = -1;
+        for (double eventStart : allEventStarts) {
+            if (eventStart > lastSpeechStart + 1e-6) {
+                trailingBoundary = (trailingBoundary < 0) ? eventStart : Math.min(trailingBoundary, eventStart);
+            }
+        }
+
+        return normalizeClipEndTimes(cues, trailingBoundary);
+    }
+
+    private record Json3Event(double start, double declaredEnd, List<String> words, List<Double> offsets) {}
+
+    /**
+     * Chuẩn hoá endTime cho danh sách cue:
+     * <ul>
+     *   <li>Mọi cue i: {@code endTime[i] = min(endTime[i], startTime[i+1])} để không đè
+     *       mốc thời gian của cue kế tiếp (bỏ cue bị đè hoàn toàn).</li>
+     *   <li>Cue cuối cùng không có cue sau để chặn: cắt tại ranh giới nhạc/outro nếu biết,
+     *       nếu không thì giới hạn theo tốc độ nói để không kéo dài vào nhạc outro.</li>
+     * </ul>
+     */
+    private List<SubtitleCue> normalizeClipEndTimes(List<SubtitleCue> cues) {
+        return normalizeClipEndTimes(cues, -1);
+    }
+
+    private List<SubtitleCue> normalizeClipEndTimes(List<SubtitleCue> cues, double trailingBoundary) {
+        List<SubtitleCue> result = new ArrayList<>();
+        for (int i = 0; i < cues.size(); i++) {
+            SubtitleCue cue = cues.get(i);
+            double start = cue.startTime();
+            double end = cue.endTime();
+
+            if (i + 1 < cues.size()) {
+                end = Math.min(end, cues.get(i + 1).startTime());
+                if (end <= start) continue; // bị cue sau đè hoàn toàn / dữ liệu lỗi
+            } else if (trailingBoundary > start) {
+                // Biết mốc event kế tiếp (nhạc/outro): cắt ngay đó.
+                end = Math.min(end, trailingBoundary);
+                if (end <= start) end = start + MIN_CUE_DURATION_SECONDS;
+            } else {
+                // Không biết mốc sau: chỉ cho phép dài tối đa theo tốc độ nói thực tế
+                // (cộng biên độ nhỏ), tuyệt đối không dùng mốc dDurationMs kéo vào outro.
+                double speechCap = estimateSpeechDuration(cue.text()) + TRAILING_SPEECH_TOLERANCE_SECONDS;
+                double cap = Math.min(MAX_TRAILING_CUE_DURATION_SECONDS, speechCap);
+                end = Math.min(end, start + Math.max(cap, MIN_CUE_DURATION_SECONDS));
+                if (end <= start) end = start + MIN_CUE_DURATION_SECONDS;
+            }
+            result.add(new SubtitleCue(start, end, cue.text()));
+        }
+        return result;
+    }
+
+    private double estimateSpeechDuration(String text) {
+        return Math.max(1.0, countWords(text) * SPEECH_RATE_SECONDS_PER_WORD);
     }
 
     private record RawCue(double start, double end, List<String> textLines) {}
@@ -652,16 +1041,26 @@ public class AudioProcessingImplement implements AudioProcessingService {
         List<DictationSentenceRequest> sentences = new ArrayList<>();
         if (cues == null || cues.isEmpty()) return sentences;
 
+        // Loại bỏ hoàn toàn cue chỉ chứa nhạc/hiệu ứng (đặc biệt nhạc outro ở cuối)
+        // để không sinh ra câu dictation chỉ phát nhạc và không để mốc cuối kéo vào outro.
+        cues = speechCuesOnly(cues);
+        if (cues.isEmpty()) return sentences;
+
+        // Tách mỗi cue tại dấu đổi người nói ">>" và lọc sạch ký tự này khỏi transcript.
+        // Đây là ranh giới câu BẮT BUỘC (xem {@link CueSegment#speakerBoundaryBefore()}).
+        List<CueSegment> segments = splitAtSpeakerChanges(cues);
+        if (segments.isEmpty()) return sentences;
+
         StringBuilder buf = new StringBuilder();
         double segStart = -1;
         double lastEnd = 0;
         int words = 0;
 
-        boolean documentHasPunctuation = cues.stream()
-                .anyMatch(c -> c != null && hasTerminalPunctuation(cleanText(c.text())));
+        boolean documentHasPunctuation = segments.stream()
+                .anyMatch(s -> s.cue() != null && hasTerminalPunctuation(cleanText(s.cue().text())));
 
-        for (int i = 0; i < cues.size(); i++) {
-            SubtitleCue cue = cues.get(i);
+        for (CueSegment segment : segments) {
+            SubtitleCue cue = segment.cue();
             if (cue == null) {
                 continue;
             }
@@ -681,6 +1080,14 @@ public class AudioProcessingImplement implements AudioProcessingService {
             int cueWords = countWords(t);
             if (cueWords == 0) {
                 continue;
+            }
+
+            // Đổi người nói là ranh giới câu bắt buộc: đóng câu đang gom trước khi mở câu mới.
+            if (segment.speakerBoundaryBefore() && buf.length() > 0) {
+                addSentence(sentences, buf, segStart, lastEnd);
+                buf.setLength(0);
+                words = 0;
+                segStart = -1;
             }
 
             // Khi buf đang gom câu dở dang và cue này có dấu kết thúc câu ở giữa:
@@ -789,15 +1196,17 @@ public class AudioProcessingImplement implements AudioProcessingService {
     /**
      * Chuẩn hoá ranh giới giữa các câu liên tiếp:
      * - Không kéo lùi startTime của câu sau vào câu trước để tránh phát lại từ của câu trước.
-     * - Chỉ clamp endTime của câu trước khi nó chồng lấn với startTime của câu sau.
+     * - Chỉ clamp endTime của câu trước khi nó chồng lấn với startTime của câu sau, lùi về
+     *   trước startTime câu sau {@value #SENTENCE_BOUNDARY_SAFETY_GAP_SECONDS}s để tạo khoảng
+     *   lặng tự nhiên giữa 2 câu.
      */
     private void normalizeBoundaries(List<DictationSentenceRequest> sentences) {
         for (int i = 0; i < sentences.size() - 1; i++) {
             DictationSentenceRequest current = sentences.get(i);
             DictationSentenceRequest next = sentences.get(i + 1);
 
-            if (current.endTime() > next.startTime() - 0.05) {
-                double safeEnd = next.startTime() - 0.05;
+            if (current.endTime() > next.startTime() - SENTENCE_BOUNDARY_SAFETY_GAP_SECONDS) {
+                double safeEnd = next.startTime() - SENTENCE_BOUNDARY_SAFETY_GAP_SECONDS;
                 if (safeEnd > current.startTime() + MIN_TRIMMED_SENTENCE_DURATION) {
                     sentences.set(i, new DictationSentenceRequest(
                             current.orderIndex(),
@@ -808,6 +1217,83 @@ public class AudioProcessingImplement implements AudioProcessingService {
                 }
             }
         }
+    }
+
+    /**
+     * Giữ lại duy nhất các cue thực sự có lời nói; loại các cue chỉ có nhạc/hiệu ứng
+     * (sau {@link #cleanText} trở thành rỗng). Nhờ đó cue cuối cùng là cue có lời nói,
+     * và mốc endTime của câu cuối không bị kéo vào đoạn nhạc nền outro.
+     */
+    private List<SubtitleCue> speechCuesOnly(List<SubtitleCue> cues) {
+        List<SubtitleCue> filtered = new ArrayList<>();
+        for (SubtitleCue cue : cues) {
+            if (cue == null) continue;
+            if (cleanText(cue.text()).isBlank()) continue;
+            filtered.add(cue);
+        }
+        return filtered;
+    }
+
+    /**
+     * Cue đã tách theo dấu đổi người nói và có kèm cờ báo "đây là mở đầu một người nói
+     * mới". Cờ này buộc bộ gom câu phải đóng câu đang dở trước khi nối thêm nội dung.
+     */
+    private record CueSegment(SubtitleCue cue, boolean speakerBoundaryBefore) {}
+
+    /**
+     * Tách một cue chứa dấu đổi người nói ({@code >>}) thành các cue con theo từng người
+     * nói, LỌC SẠCH dấu {@code >>} khỏi nội dung. Thời gian của các cue con KHÔNG nội suy
+     * tuyến tính trên toàn bộ {@code cue.end - cue.start} (dễ bị YouTube kéo dài vào nhạc
+     * outro) mà dùng ước lượng tốc độ nói tiếng Anh; chỉ co lại khi khoảng thời gian thật
+     * ngắn hơn tổng thời lượng ước lượng.
+     *
+     * <p>Ranh giới giữa 2 cue con liên tiếp được đánh dấu để bảo đảm luôn ngắt câu.
+     */
+    private List<CueSegment> splitAtSpeakerChanges(List<SubtitleCue> cues) {
+        List<CueSegment> segments = new ArrayList<>();
+        for (SubtitleCue cue : cues) {
+            if (cue == null) continue;
+            String raw = cue.text();
+            if (raw == null || raw.isBlank() || !SPEAKER_CHANGE_PATTERN.matcher(raw).find()) {
+                segments.add(new CueSegment(cue, false));
+                continue;
+            }
+
+            List<String> parts = new ArrayList<>();
+            for (String part : SPEAKER_CHANGE_PATTERN.split(raw)) {
+                if (!part.isBlank()) parts.add(part.trim());
+            }
+            if (parts.isEmpty()) continue;
+            if (parts.size() == 1) {
+                segments.add(new CueSegment(
+                        new SubtitleCue(cue.startTime(), cue.endTime(), parts.get(0)), false));
+                continue;
+            }
+
+            double span = cue.endTime() - cue.startTime();
+            double totalSpeech = 0;
+            for (String part : parts) totalSpeech += estimateSpeechDuration(part);
+            double scale = totalSpeech > 0 ? Math.min(1.0, span / totalSpeech) : 1.0;
+            double totalDuration = totalSpeech * scale;
+
+            // Chèn khoảng đệm giữa các lượt nói của 2 người khác nhau, lấy từ phần thời
+            // gian còn dư của cue (span - totalDuration), tối đa SPEAKER_CHANGE_GAP_SECONDS.
+            int gapCount = parts.size() - 1;
+            double gap = gapCount > 0
+                    ? Math.min(SPEAKER_CHANGE_GAP_SECONDS, Math.max(0, span - totalDuration) / gapCount)
+                    : 0;
+
+            double cursor = cue.startTime();
+            for (int k = 0; k < parts.size(); k++) {
+                String part = parts.get(k);
+                double duration = estimateSpeechDuration(part) * scale;
+                double end = Math.min(cue.endTime(), cursor + duration);
+                if (end <= cursor) end = Math.min(cue.endTime(), cursor + MIN_CUE_DURATION_SECONDS);
+                segments.add(new CueSegment(new SubtitleCue(cursor, end, part), k > 0));
+                cursor = end + gap;
+            }
+        }
+        return segments;
     }
 
     private void addSentence(List<DictationSentenceRequest> result, StringBuilder buffer, double start, double end) {
