@@ -7,13 +7,9 @@ public final class RabbitMqConstants {
 
     public static final String DICTATION_EXCHANGE = "dictation.exchange";
 
-    public static final String DICTATION_VIDEO_DOWNLOAD_QUEUE = "dictation.video-download.queue";
-
-    public static final String DICTATION_VIDEO_DOWNLOAD_ROUTING_KEY = "dictation.video-download";
-
     /**
-     * Routing key dành cho media worker tách rời.
-     * Giữ routing key cũ để rollback về consumer trong monolith không cần đổi schema hay API.
+     * Queue/routing key của media worker tách rời — LUỒNG DUY NHẤT xử lý media.
+     * Api publish vào đây, worker (dictation-service) tiêu thụ.
      */
     public static final String DICTATION_EXTERNAL_VIDEO_DOWNLOAD_QUEUE =
             "dictation.video-download.external.queue";

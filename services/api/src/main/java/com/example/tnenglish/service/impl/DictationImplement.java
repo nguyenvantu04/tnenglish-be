@@ -34,6 +34,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -47,6 +50,7 @@ public class DictationImplement implements DictationService {
     AudioProcessingService audioProcessingService;
     DictationMapper dictationMapper;
     DictationScorer dictationScorer;
+    DictationWordTimingExpander wordTimingExpander;
     CurrentUserProvider currentUserProvider;
     DictationVideoDownloadPublisher videoDownloadPublisher;
     FileStorageService fileStorageService;
@@ -183,23 +187,59 @@ public class DictationImplement implements DictationService {
         }
 
         final String effectiveUserId = userId;
-        List<Long> submittedSentenceIds = (effectiveUserId == null)
-                ? List.of()
+        // Transcript chỉ mở khoá cho những câu user đã chấm ĐÚNG 100% VÀ không
+        // dùng gợi ý. Câu nộp nhưng chưa hoàn hảo vẫn bị ẩn (null) trong rail danh sách bên phải FE.
+        // Câu dùng gợi ý ("Hiện tất cả", chữ cái đầu, lộ từ) cũng bị ẩn để tránh
+        // việc bấm nút lộ đáp án rồi nộp lên để mở khoá vĩnh viễn mà không học được gì.
+        Set<Long> fullySolvedSentenceIds = (effectiveUserId == null)
+                ? Set.of()
                 : resultRepository.findByUserIdAndSentenceLessonId(effectiveUserId, lesson.getId())
                         .stream()
+                        .filter(r -> r.getAccuracy() != null && r.getAccuracy() >= 100.0 && !r.isAssisted())
                         .map(r -> r.getSentence().getId())
-                        .toList();
+                        .collect(Collectors.toSet());
 
         var originalSentences = response.sentences() != null
                 ? response.sentences()
                 : List.<com.example.tnenglish.dto.response.DictationSentenceResponse>of();
 
+        // Mốc thời gian cue thô theo từng câu (lấy từ entity để mở rộng lại theo từ).
+        Map<Long, String> rawWordTimings = lesson.getSentences().stream()
+                .filter(s -> s.getWordTimings() != null && !s.getWordTimings().isBlank())
+                .collect(Collectors.toMap(
+                        s -> s.getId(),
+                        s -> s.getWordTimings(),
+                        (a, b) -> a
+                ));
+
         List<com.example.tnenglish.dto.response.DictationSentenceResponse> maskedSentences =
                 originalSentences.stream()
-                                                                                .map(s -> new com.example.tnenglish.dto.response.DictationSentenceResponse(
-                                s.id(), s.orderIndex(), s.startTime(), s.endTime(),
-                                s.audioUrl(), s.transcript(), s.createdAt()
-                        ))
+                                                                                .map(s -> {
+                                                                                    boolean unlocked = fullySolvedSentenceIds.contains(s.id());
+                                                                                    // Mốc thời gian CHỈ trả về cho câu đã mở khoá — cùng điều kiện với
+                                                                                    // transcript, nên không làm lộ thêm thông tin nào.
+                                                                                    List<com.example.tnenglish.dto.response.WordTimingResponse> timings =
+                                                                                            unlocked
+                                                                                                    ? wordTimingExpander.expand(
+                                                                                                    s.transcript(),
+                                                                                                    wordTimingExpander.fromJson(rawWordTimings.get(s.id())))
+                                                                                                    : List.of();
+                                                                                    return new com.example.tnenglish.dto.response.DictationSentenceResponse(
+                                                                                            s.id(), s.orderIndex(), s.startTime(), s.endTime(),
+                                                                                            s.audioUrl(),
+                                                                                            unlocked ? s.transcript() : null,
+                                                                                            // wordCount tính từ transcript GỐC (trước khi mask) nên
+                                                                                            // vẫn có giá trị khi transcript đang bị ẩn: FE hiển thị
+                                                                                            // được "x/N từ" mà không lộ nội dung đáp án.
+                                                                                            DictationScorer.countWords(s.transcript()),
+                                                                                            // Độ dài từng từ cũng tính từ transcript GỐC để FE
+                                                                                            // vẽ được hàng chấm tiến độ khi câu còn bị ẩn.
+                                                                                            s.wordLengths(),
+                                                                                            s.answerWords(),
+                                                                                            timings,
+                                                                                            s.createdAt()
+                                                                                    );
+                                                                                })
                         .toList();
 
         return new DictationLessonResponse(
@@ -225,11 +265,24 @@ public class DictationImplement implements DictationService {
 
         DictationSubmitResponse result = dictationScorer.score(request.userAnswer(), sentence.getTranscript());
 
+        // Kèm mốc thời gian từng từ để giao diện cho phép bấm vào từ gõ sai
+        // để nghe đúng từ đó. Response này vốn đã chứa transcript đúng nên không
+        // rò rỉ thêm gì so với trước đây.
+        List<com.example.tnenglish.dto.response.WordTimingResponse> wordTimings =
+                wordTimingExpander.expand(
+                        sentence.getTranscript(),
+                        wordTimingExpander.fromJson(sentence.getWordTimings()));
+        result = result.withWordTimings(wordTimings);
+
+        // Client cũ không gửi trường `assisted` → coi như không dùng gợi ý.
+        boolean assisted = Boolean.TRUE.equals(request.assisted());
+
         var existing = resultRepository.findByUserIdAndSentenceId(user.getId(), sentenceId);
         if (existing.isPresent()) {
             var r = existing.get();
             r.setUserAnswer(request.userAnswer());
             r.setAccuracy(result.accuracy());
+            r.setAssisted(assisted);
             resultRepository.save(r);
         } else {
             com.example.tnenglish.entity.DictationResult newResult =
@@ -238,6 +291,7 @@ public class DictationImplement implements DictationService {
                             .sentence(sentence)
                             .userAnswer(request.userAnswer())
                             .accuracy(result.accuracy())
+                            .assisted(assisted)
                             .build();
             resultRepository.save(newResult);
         }

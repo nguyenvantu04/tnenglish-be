@@ -1,47 +1,18 @@
 package com.example.tnenglish.service.interfaces;
 
-import com.example.tnenglish.dto.request.DictationSentenceRequest;
-
-import java.nio.file.Path;
-import java.util.List;
-
+/**
+ * Tiện ích YouTube còn lại của api.
+ *
+ * <p>Mọi việc xử lý media (tải audio/thumbnail/phụ đề, Groq Whisper, phát hiện khoảng lặng,
+ * snap biên câu) đều nằm ở {@code dictation-service} — worker là CHỦ DUY NHẤT của thuật toán
+ * media, nên api không còn bản sao nào để lệch.
+ */
 public interface AudioProcessingService {
 
-
-    String downloadAudio(String youtubeUrl, Long lessonId);
-
-
-    String downloadThumbnail(String youtubeUrl, Long lessonId);
-
-
-
-    String downloadSubtitles(String youtubeUrl, Long lessonId);
-
-
-    String fetchYoutubeTitle(String youtubeUrl);
-
-
-    record SubtitleCue(double startTime, double endTime, String text) {}
-
-
-    List<SubtitleCue> parseSubtitles(String relativeSubPath);
-
-
-    List<DictationSentenceRequest> cuesToDictationSentences(List<SubtitleCue> cues);
-
-
     /**
-     * Transcribe file audio bằng Groq Cloud Whisper API.
+     * Lấy tiêu đề video YouTube để đặt tên bài dictation.
      *
-     * @return danh sách cue/câu từ Groq Whisper; {@code null} nếu chưa cấu hình API key,
-     * file không tồn tại hoặc gọi Groq thất bại (để caller fallback sang phụ đề YouTube).
+     * @return tiêu đề đã làm sạch; {@code null} nếu không lấy được (không ném lỗi).
      */
-    List<SubtitleCue> transcribeWithGroq(Path audioFile);
-
-
-    /**
-     * Transcribe file audio (đường dẫn tương đối trong thư mục uploads) bằng Groq Whisper.
-     * Tiện cho tầng orchestration đã có sẵn relative path từ {@link #downloadAudio}.
-     */
-    List<SubtitleCue> transcribeWithGroq(String relativeAudioPath);
+    String fetchYoutubeTitle(String youtubeUrl);
 }

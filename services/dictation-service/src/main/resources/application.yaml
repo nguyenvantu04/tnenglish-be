@@ -21,8 +21,11 @@ spring:
 
 app:
   dictation:
-    # Phải trỏ tới cùng volume/thư mục mà API monolith expose dưới /uploads.
-    upload-dir: ${DICTATION_UPLOAD_DIR:../uploads/dictation}
+    # PHẢI trỏ tới CÙNG thư mục mà API expose dưới /uploads,
+    # và dùng CÙNG biến môi trường với api (DICTATION_UPLOAD_ROOT).
+    # Đường dẫn TƯƠNG ĐỐI tính theo workdir của tiến trình nên
+    # file ghi ra chỗ khác ⇒ FE nhận 404 (lỗi đã gặp ở lesson 37).
+    upload-dir: ${DICTATION_UPLOAD_ROOT:C:/tnenglish/be-tnenglish/uploads}/dictation
     yt-dlp-path: ${YT_DLP_PATH:yt-dlp}
     ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
     # Groq Cloud Whisper. Sử dụng key mặc định hoặc ghi đè qua biến môi trường GROQ_API_KEY.

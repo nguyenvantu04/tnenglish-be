@@ -17,6 +17,24 @@ public record DictationSentenceRequest(
 
         @NotBlank(message = "Transcript không được để trống")
         @Size(max = 2000, message = "Transcript tối đa 2000 ký tự")
-        String transcript
+        String transcript,
+
+        /**
+         * Mốc thời gian từng CUE của câu, dạng JSON: {@code [{"text":"the","start":1.2,"end":1.5}]}.
+         * <p>NULL nếu nguồn không có mốc theo từ. Dùng để giao diện tua đến đúng từ
+         * mà người học bấm vào.
+         */
+        String wordTimings
 ) {
+    /**
+     * Constructor cho các nơi không có mốc thời gian theo từ.
+     */
+    public DictationSentenceRequest(
+            Integer orderIndex,
+            Double startTime,
+            Double endTime,
+            String transcript
+    ) {
+        this(orderIndex, startTime, endTime, transcript, null);
+    }
 }

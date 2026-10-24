@@ -34,5 +34,18 @@ public interface DictationMapper {
     @Mapping(target = "createdAt", ignore = true)
     DictationSentence toDictationSentence(DictationSentenceRequest request);
 
+    /**
+     * {@code wordCount} không phải cột trong DB mà là số từ suy ra từ transcript
+     * theo đúng quy tắc chấm điểm, nên được tính tại chỗ thay vì map tự động.
+     * <p>{@code wordTimings} cũng vậy — được tính ở tầng service (cần căn chỉnh
+     * theo thứ tự từ) nên mapper bỏ qua.
+     */
+    @Mapping(target = "wordCount",
+            expression = "java(com.example.tnenglish.service.impl.DictationScorer.countWords(sentence.getTranscript()))")
+    @Mapping(target = "wordLengths",
+            expression = "java(com.example.tnenglish.service.impl.DictationScorer.wordLengths(sentence.getTranscript()))")
+    @Mapping(target = "answerWords",
+            expression = "java(com.example.tnenglish.service.impl.DictationScorer.normalizeWords(sentence.getTranscript()))")
+    @Mapping(target = "wordTimings", ignore = true)
     DictationSentenceResponse toDictationSentenceResponse(DictationSentence sentence);
 }

@@ -3,27 +3,27 @@ package com.example.tnenglish.service.impl;
 import com.example.tnenglish.entity.DictationLesson;
 import com.example.tnenglish.entity.DictationSentence;
 import com.example.tnenglish.enums.DictationStatus;
-import com.example.tnenglish.mapper.DictationMapper;
 import com.example.tnenglish.rabbitmq.message.DictationProcessingCompletedMessage;
-import com.example.tnenglish.rabbitmq.message.DictationProcessingResult;
 import com.example.tnenglish.rabbitmq.message.DictationSentencePayload;
-import com.example.tnenglish.rabbitmq.message.DictationVideoDownloadMessage;
 import com.example.tnenglish.repository.DictationLessonRepository;
-import com.example.tnenglish.repository.DictationSentenceRepository;
-import com.example.tnenglish.service.interfaces.AudioProcessingService;
 import com.example.tnenglish.service.interfaces.DictationProcessingService;
+import com.example.tnenglish.service.support.DictationWindowQuality;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
-import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Nghiệp vụ dictation phía api — CHỈ QA gate rồi lưu kết quả do media worker trả về.
+ *
+ * <p>Toàn bộ việc tải media / Groq Whisper / cắt khoảng lặng (Silero VAD) nằm ở
+ * {@code dictation-service} (worker). Ở đây KHÔNG còn nhánh xử lý media, không còn
+ * yt-dlp/ffmpeg/VAD ⇒ một luồng duy nhất, không phụ thuộc mode.
+ */
 @Service
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -31,135 +31,15 @@ import java.util.List;
 public class DictationProcessingImplement implements DictationProcessingService {
 
     DictationLessonRepository lessonRepository;
-    DictationSentenceRepository sentenceRepository;
-    AudioProcessingService audioProcessingService;
-    DictationMapper dictationMapper;
-    PlatformTransactionManager transactionManager;
-
-    // ===== Non-transactional: chỉ xử lý file (yt-dlp / ffmpeg) =====
+    DictationWordTimingExpander wordTimingExpander;
 
     /**
-     * Tải audio, thumbnail, phụ đề, cắt từng câu.
-     * KHÔNG dùng @Transactional để không chiếm connection DB trong khi chờ subprocess.
-     * Trả về {@link DictationProcessingResult} chứa dữ liệu đã xử lý, hoặc null nếu thất bại.
+     * Dung sai QA: biên câu được phép lệch bao nhiêu so với mốc thời gian của từ.
+     * Trước đây lấy từ {@code SentenceBoundaryRefiner} (bản sao trong api) — nay thuật toán media
+     * chỉ còn MỘT bản duy nhất ở dictation-service, nên ngưỡng QA thuộc về chính api.
      */
-    public DictationProcessingResult processVideoDownloadFiles(DictationVideoDownloadMessage message) {
-        DictationLesson lesson = lessonRepository.findById(message.lessonId()).orElse(null);
-        if (lesson == null) {
-            log.warn("Lesson {} không tồn tại, bỏ qua tin tải video", message.lessonId());
-            return null;
-        }
-
-        try {
-            String audioRel = audioProcessingService.downloadAudio(message.youtubeUrl(), lesson.getId());
-            String thumbRel = audioProcessingService.downloadThumbnail(message.youtubeUrl(), lesson.getId());
-
-            List<DictationSentence> sentences = new ArrayList<>();
-            boolean subtitlesAvailable = false;
-
-            // Ưu tiên Groq Cloud Whisper (chuẩn xác, không bị đè sub, không mất từ).
-            // Nếu chưa cấu hình key hoặc gọi lỗi, transcribeWithGroq trả null và ta fallback
-            // sang pipeline tải phụ đề YouTube hiện tại.
-            List<AudioProcessingService.SubtitleCue> cues =
-                    audioProcessingService.transcribeWithGroq(audioRel);
-
-            if (cues != null && !cues.isEmpty()) {
-                subtitlesAvailable = true;
-                List<com.example.tnenglish.dto.request.DictationSentenceRequest> autoSents =
-                        audioProcessingService.cuesToDictationSentences(cues);
-                for (com.example.tnenglish.dto.request.DictationSentenceRequest sr : autoSents) {
-                    DictationSentence s = dictationMapper.toDictationSentence(sr);
-                    s.setLesson(lesson);
-                    s.setAudioUrl(null);
-                    sentences.add(s);
-                }
-                log.info("Groq Whisper cung cấp {} câu cho lesson {}", sentences.size(), lesson.getId());
-            } else {
-                String subRel = audioProcessingService.downloadSubtitles(message.youtubeUrl(), lesson.getId());
-                if (subRel != null) {
-                    subtitlesAvailable = true;
-                    List<AudioProcessingService.SubtitleCue> subCues = audioProcessingService.parseSubtitles(subRel);
-                    List<com.example.tnenglish.dto.request.DictationSentenceRequest> autoSents =
-                            audioProcessingService.cuesToDictationSentences(subCues);
-
-                    for (com.example.tnenglish.dto.request.DictationSentenceRequest sr : autoSents) {
-                        DictationSentence s = dictationMapper.toDictationSentence(sr);
-                        s.setLesson(lesson);
-                        s.setAudioUrl(null);
-                        sentences.add(s);
-                    }
-                } else {
-                    log.warn("Không có phụ đề cho lesson {}. Admin cần bổ sung thủ công.", lesson.getId());
-                }
-            }
-
-            log.info("Xử lý file lesson {} hoàn tất: {} câu", lesson.getId(), sentences.size());
-            return new DictationProcessingResult(lesson, audioRel, thumbRel, sentences, subtitlesAvailable);
-
-        } catch (Exception e) {
-            log.error("Tải/xử lý file lesson {} lỗi: {}", lesson.getId(), e.getMessage(), e);
-            return null;
-        }
-    }
-
-    // ===== Orchestrator entry-point (giữ nguyên signature cho consumer) =====
-
-    /**
-     * Orchestrator: gọi bước file (non-TX) trước, rồi bước DB (TX) sau.
-     * Consumer gọi method này; implementation tự tách transaction đúng cách.
-     */
-    @Override
-    public DictationStatus processVideoDownload(DictationVideoDownloadMessage message) {
-        DictationProcessingResult result = processVideoDownloadFiles(message);
-        if (result == null) {
-            markLessonFailed(message.lessonId());
-            return DictationStatus.FAILED;
-        }
-        return saveProcessedResults(result);
-    }
-
-    // ===== Transactional: chỉ persist DB =====
-
-    /**
-     * Chỉ làm việc với DB, không gọi subprocess bên ngoài.
-     * @Transactional riêng biệt để không chiếm connection trong lúc yt-dlp/ffmpeg chạy.
-     */
-    @Override
-    public DictationStatus saveProcessedResults(DictationProcessingResult result) {
-        TransactionTemplate tx = new TransactionTemplate(transactionManager);
-        return tx.execute(status -> {
-            try {
-                Long lessonId = result.lesson().getId();
-                DictationLesson lesson = lessonRepository.findByIdWithSentences(lessonId).orElse(null);
-                if (lesson == null) {
-                    log.warn("Lesson {} không tồn tại khi lưu kết quả", lessonId);
-                    return DictationStatus.FAILED;
-                }
-
-                lesson.setAudioUrl(result.audioUrl());
-                lesson.setThumbnailUrl(result.thumbnailUrl());
-
-                if (result.subtitlesAvailable()) {
-                    lesson.getSentences().clear();
-                    for (DictationSentence s : result.sentences()) {
-                        s.setLesson(lesson);
-                        lesson.getSentences().add(s);
-                    }
-                }
-
-                lesson.setStatus(DictationStatus.DRAFT);
-                lessonRepository.save(lesson);
-                log.info("Lưu DB lesson {} hoàn tất, chuyển sang DRAFT", lesson.getId());
-                return DictationStatus.DRAFT;
-
-            } catch (Exception e) {
-                log.error("Lưu DB lesson {} lỗi: {}", result.lesson().getId(), e.getMessage(), e);
-                status.setRollbackOnly();
-                markLessonFailed(result.lesson().getId());
-                return DictationStatus.FAILED;
-            }
-        });
-    }
+    private static final double MAX_PAD_BEFORE_SECONDS = 0.10;
+    private static final double MAX_PAD_AFTER_SECONDS = 0.40;
 
     /**
      * Persistence boundary cho worker tách rời. Chỉ nhận primitive/DTO và tạo
@@ -195,6 +75,23 @@ public class DictationProcessingImplement implements DictationProcessingService 
         lesson.setAudioUrl(message.audioUrl());
         lesson.setThumbnailUrl(message.thumbnailUrl());
 
+        // ===== QA GATE: chặn bài không đạt mốc thời gian =====
+        // KHÔNG gắn câu vào lesson, commit trạng thái FAILED để bài không kẹt ở PROCESSING
+        // và cũng không lọt tới học viên.
+        if (message.subtitlesAvailable() && message.sentences() != null && !message.sentences().isEmpty()) {
+            DictationWindowQuality.Report qa = DictationWindowQuality.validatePayloads(
+                    message.sentences(),
+                    MAX_PAD_BEFORE_SECONDS,
+                    MAX_PAD_AFTER_SECONDS);
+            log.info("Lesson {} (worker) - {}", lesson.getId(), qa.summary());
+            if (!qa.pass()) {
+                log.error("Lesson {} (worker) KHÔNG đạt QA gate mốc thời gian ⇒ chặn publish", lesson.getId());
+                lesson.setStatus(DictationStatus.FAILED);
+                lessonRepository.save(lesson);
+                return DictationStatus.FAILED;
+            }
+        }
+
         if (message.subtitlesAvailable()) {
             lesson.getSentences().clear();
             List<DictationSentencePayload> payloads = message.sentences() == null
@@ -208,6 +105,7 @@ public class DictationProcessingImplement implements DictationProcessingService 
                         .endTime(payload.endTime())
                         .audioUrl(payload.audioUrl())
                         .transcript(payload.transcript())
+                        .wordTimings(wordTimingExpander.toJson(payload.wordTimings()))
                         .build();
                 lesson.getSentences().add(sentence);
             }

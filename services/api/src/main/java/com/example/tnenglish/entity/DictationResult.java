@@ -47,6 +47,15 @@ public class DictationResult {
     @Column(nullable = false)
     Double accuracy;
 
+    /**
+     * Người học đã dùng gợi ý khi làm câu này hay chưa.
+     * <p>Câu có {@code assisted = true} KHÔNG được tính là "đã chinh phục":
+     * transcript chỉ mở khoá khi điểm tuyệt đối VÀ không dùng gợi ý, tránh
+     * việc bấm "Hiện tất cả" rồi nộp để mở khoá đáp án mà không học được gì.
+     */
+    @Column(name = "assisted", nullable = false)
+    boolean assisted;
+
     @CreationTimestamp
     @Column(name = "completed_at", updatable = false)
     Instant completedAt;

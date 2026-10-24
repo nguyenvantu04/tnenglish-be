@@ -23,24 +23,6 @@ public class RabbitMqConfig {
     }
 
     @Bean
-    Queue dictationVideoDownloadQueue() {
-        return QueueBuilder
-                .durable(RabbitMqConstants.DICTATION_VIDEO_DOWNLOAD_QUEUE)
-                // Route message bị reject (vd. hết retry) sang DLX — tránh mất message.
-                .withArgument("x-dead-letter-exchange", RabbitMqConstants.DICTATION_DLX)
-                .withArgument("x-dead-letter-routing-key", RabbitMqConstants.DICTATION_VIDEO_DOWNLOAD_DL_ROUTING_KEY)
-                .build();
-    }
-
-    @Bean
-    Binding dictationVideoDownloadBinding(Queue dictationVideoDownloadQueue, DirectExchange dictationExchange) {
-        return BindingBuilder
-                .bind(dictationVideoDownloadQueue)
-                .to(dictationExchange)
-                .with(RabbitMqConstants.DICTATION_VIDEO_DOWNLOAD_ROUTING_KEY);
-    }
-
-    @Bean
     Queue dictationExternalVideoDownloadQueue() {
         return QueueBuilder
                 .durable(RabbitMqConstants.DICTATION_EXTERNAL_VIDEO_DOWNLOAD_QUEUE)

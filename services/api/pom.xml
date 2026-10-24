@@ -31,6 +31,8 @@
 	<kotlin.version>2.3.10</kotlin.version>
 	</properties>
 	<dependencies>
+		<!-- Silero VAD (ONNX runtime): phat hien khoang lang bang model neural,
+		     chiu duoc NHAC NEN / tieng on — thu ma nguong bien do cua ffmpeg khong lam duoc. -->
 		<dependency>
 			<groupId>org.mapstruct</groupId>
 			<artifactId>mapstruct</artifactId>

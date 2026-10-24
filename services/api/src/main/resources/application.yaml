@@ -61,17 +61,16 @@ app:
   init-admin:
     enabled: true
   upload:
-    dir: ./uploads
+    dir: ${DICTATION_UPLOAD_ROOT:C:/tnenglish/be-tnenglish/uploads}
     allowed-types: image/jpeg,image/png,image/gif,image/webp,audio/mpeg,audio/wav,audio/ogg
   dictation:
     # legacy giữ behavior cũ; external chuyển media processing sang dictation-service.
-    worker-mode: ${DICTATION_WORKER_MODE:legacy}
-    upload-dir: ${DICTATION_UPLOAD_DIR:./uploads/dictation}
+    # CHỈ còn MỘT luồng: media do worker (dictation-service) xử lý. Api chỉ tạo lesson,
+    # publish job, nhận kết quả, QA gate và lưu. Không còn đường xử lý media trong api.
+    worker-mode: ${DICTATION_WORKER_MODE:external}
+    # Api chỉ còn dùng yt-dlp để lấy TIÊU ĐỀ video. Tải audio/thumbnail/phụ đề, Groq Whisper,
+    # phát hiện khoảng lặng (Silero VAD) và snap biên câu đều do dictation-service xử lý.
     yt-dlp-path: ${YT_DLP_PATH:yt-dlp}
-    ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
-    # Groq Cloud Whisper. Sử dụng key mặc định hoặc ghi đè qua biến môi trường GROQ_API_KEY.
-    groq-api-key: ${GROQ_API_KEY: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}
-    groq-model: ${GROQ_WHISPER_MODEL:whisper-large-v3-turbo}
 premium:
   packages:
     one-month-amount-vnd: 50000

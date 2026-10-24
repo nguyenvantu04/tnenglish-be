@@ -46,6 +46,14 @@ public class DictationSentence {
     @Column(nullable = false, length = 2000)
     String transcript;
 
+    /**
+     * Mốc thời gian từng CUE (JSON) tạo nên câu này.
+     * <p>NULL nếu nguồn caption không cung cấp mốc theo từ. Dùng để giao diện
+     * tua đến đúng từ khi người học bấm vào một từ gõ sai.
+     */
+    @Column(name = "word_timings", columnDefinition = "NVARCHAR(MAX)")
+    String wordTimings;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     Instant createdAt;

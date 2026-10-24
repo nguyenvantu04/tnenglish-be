@@ -457,6 +457,26 @@ class MediaProcessingServiceTest {
               ]
             }
             """;
+    private static final String GROQ_VERBOSE_JSON_WITH_WORDS = """
+            {
+              "task": "transcribe",
+              "language": "english",
+              "duration": 12.5,
+              "text": "Hello everyone. Welcome to our class.",
+              "segments": [
+                { "id": 0, "start": 0.0, "end": 2.4, "text": " Hello everyone.", "no_speech_prob": 0.01, "avg_logprob": -0.2 },
+                { "id": 1, "start": 2.5, "end": 5.9, "text": " Welcome to our class.", "no_speech_prob": 0.02, "avg_logprob": -0.25 }
+              ],
+              "words": [
+                { "word": "Hello", "start": 0.0, "end": 0.4 },
+                { "word": "everyone.", "start": 0.4, "end": 2.4 },
+                { "word": "Welcome", "start": 2.5, "end": 3.1 },
+                { "word": "to", "start": 3.1, "end": 3.3 },
+                { "word": "our", "start": 3.3, "end": 3.5 },
+                { "word": "class.", "start": 3.5, "end": 5.9 }
+              ]
+            }
+            """;
 
     private static MediaProcessingService newGroqService(Path uploadDir, String groqApiKey, String responseJson) {
         return new TestableMediaProcessingService(uploadDir, groqApiKey, responseJson, false);
@@ -540,5 +560,69 @@ class MediaProcessingServiceTest {
         MediaProcessingService service = newGroqService(tmp, "test-key", GROQ_VERBOSE_JSON);
 
         assertThat(service.transcribeWithGroq(tmp.resolve("missing.mp3"))).isNull();
+    }
+
+    @Test
+    void parsesGroqWordLevelTimestamps() {
+        MediaProcessingService service = new MediaProcessingService(
+                "target/test-uploads", "yt-dlp", "ffmpeg", "", "whisper-large-v3-turbo");
+
+        List<MediaProcessingService.SubtitleCue> wordCues =
+                service.parseGroqWordCues(GROQ_VERBOSE_JSON_WITH_WORDS);
+
+        assertThat(wordCues).extracting(MediaProcessingService.SubtitleCue::text)
+                .containsExactly("Hello", "everyone.", "Welcome", "to", "our", "class.");
+        assertThat(wordCues.get(0).startTime()).isEqualTo(0.0);
+        assertThat(wordCues.get(0).endTime()).isEqualTo(0.4);
+        assertThat(wordCues.get(5).endTime()).isEqualTo(5.9);
+    }
+
+    @Test
+    void groqWordCuesAreEmptyWhenApiDoesNotReturnWords() {
+        MediaProcessingService service = new MediaProcessingService(
+                "target/test-uploads", "yt-dlp", "ffmpeg", "", "whisper-large-v3-turbo");
+
+        assertThat(service.parseGroqWordCues(GROQ_VERBOSE_JSON)).isEmpty();
+        assertThat(service.parseGroqWordCues(null)).isEmpty();
+    }
+
+    @Test
+    void groqDetailedTranscriptionCarriesBothSegmentAndWordCues(@TempDir Path tmp) throws Exception {
+        Path audioFile = tmp.resolve("full.mp3");
+        Files.write(audioFile, new byte[]{1, 2, 3});
+
+        MediaProcessingService service = newGroqService(tmp, "test-key", GROQ_VERBOSE_JSON_WITH_WORDS);
+
+        MediaProcessingService.GroqTranscription result =
+                service.transcribeWithGroqDetailed(audioFile);
+
+        assertThat(result).isNotNull();
+        assertThat(result.segmentCues()).isNotEmpty();
+        assertThat(result.wordCues()).hasSize(6);
+    }
+
+    /**
+     * Request tới Groq phải xin CẢ {@code word} LẪN {@code segment}.
+     * Đã kiểm chứng bằng request thật: nếu chỉ xin {@code word} thì Groq trả về
+     * {@code segments = null} ⇒ {@code parseGroqResponse} rỗng ⇒
+     * {@code transcribeWithGroqDetailed} trả null ⇒ toàn bộ bài rơi về phụ đề
+     * YouTube (nguồn có độ lệch thời gian lớn hơn nhiều).
+     */
+    @Test
+    void groqRequestAsksForBothWordAndSegmentTimestamps() throws Exception {
+        MediaProcessingService service = new MediaProcessingService(
+                "target/test-uploads", "yt-dlp", "ffmpeg", "test-key", "whisper-large-v3-turbo");
+
+        java.lang.reflect.Method method = MediaProcessingService.class.getDeclaredMethod(
+                "buildGroqMultipartBody", String.class, String.class, byte[].class);
+        method.setAccessible(true);
+        byte[] body = (byte[]) method.invoke(service, "----Boundary", "audio.mp3", new byte[]{1, 2, 3});
+        String raw = new String(body, java.nio.charset.StandardCharsets.ISO_8859_1);
+
+        assertThat(raw).contains("name=\"timestamp_granularities[]\"");
+        assertThat(raw).contains("word");
+        assertThat(raw).contains("segment");
+        // Đúng 2 trường granularity: word + segment.
+        assertThat(raw.split("timestamp_granularities\\[\\]", -1)).hasSize(3);
     }
 }

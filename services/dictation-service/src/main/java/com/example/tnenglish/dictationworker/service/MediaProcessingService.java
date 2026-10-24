@@ -1,8 +1,13 @@
 package com.example.tnenglish.dictationworker.service;
 
+import com.example.tnenglish.dictationworker.service.support.SentenceBoundaryRefiner;
+import com.example.tnenglish.dictationworker.service.support.SentenceSilenceSnapper;
+import com.example.tnenglish.dictationworker.service.support.SileroVadDetector;
+
 import com.example.tnenglish.dictationworker.message.DictationProcessingCompletedMessage;
 import com.example.tnenglish.dictationworker.message.DictationSentencePayload;
 import com.example.tnenglish.dictationworker.message.DictationVideoDownloadMessage;
+import com.example.tnenglish.dictationworker.message.DictationWordTiming;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
@@ -42,6 +47,18 @@ import java.util.regex.Pattern;
 public class MediaProcessingService {
 
     private static final Logger log = LoggerFactory.getLogger(MediaProcessingService.class);
+
+    /** Ảo giác ở đuôi thường chỉ vài từ ("you", "Thank you", "Thanks for watching"). */
+    private static final int MAX_HALLUCINATION_WORDS = 6;
+
+    /** Khoảng lặng phải đủ DÀI mới coi là outro im lặng — câu nói thật thì VAD đã thấy tiếng. */
+    private static final double MIN_HALLUCINATION_SILENCE_SECONDS = 1.5;
+
+    /** Số lần gọi Groq tối đa. Lỗi mạng/TLS của Groq là CHẬP CHỜN (đã gặp thật: "Remote host
+     * terminated the handshake" dù cùng key + cùng host gọi lại thì HTTP 200) — nếu không
+     * thử lại thì cả bài bị đẩy sang phụ đề YouTube, tức là mất mốc thời gian THEO TỪ. */
+    private static final int GROQ_MAX_ATTEMPTS = 3;
+    private static final long GROQ_RETRY_BACKOFF_MILLIS = 1500;
 
     private static final Pattern YOUTUBE_URL_PATTERN = Pattern.compile(
             "^(https?://)?(www\\.)?(youtube\\.com/watch\\?v=|youtu\\.be/)[a-zA-Z0-9_-]{11}.*$"
@@ -128,7 +145,10 @@ public class MediaProcessingService {
     private final String groqApiKey;
     private final String groqModel;
     private final ExecutorService processOutputExecutor = Executors.newCachedThreadPool();
+    // HTTP/1.1: Java HttpClient mặc định dùng HTTP/2 và đã gặp lỗi bắt tay chập chờn với
+    // Groq/Cloudflare ("Remote host terminated the handshake") ⇒ hạ về HTTP/1.1 cho ổn định.
     private final HttpClient groqHttpClient = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
@@ -160,6 +180,159 @@ public class MediaProcessingService {
         processOutputExecutor.shutdownNow();
     }
 
+    /** VAD lỗi ⇒ coi như không có khoảng lặng; mọi bước sau tự bỏ qua (không đoán bừa). */
+    private List<SentenceSilenceSnapper.Silence> safeDetectSilences(Path audioFile) {
+        try {
+            return detectSilences(audioFile);
+        } catch (Exception e) {
+            log.warn("Phát hiện khoảng lặng thất bại, giữ nguyên biên: {}", e.getMessage());
+            return List.of();
+        }
+    }
+
+    /**
+     * Bỏ các câu ẢO GIÁC Ở ĐUÔI: cửa sổ nằm TRỌN trong một khoảng lặng ĐỦ DÀI.
+     *
+     * <p>Whisper hay sinh thêm một mẩu ngắn ("you", "Thank you", "Thanks for watching") ở
+     * đoạn outro im lặng. Chỉ xét các câu CUỐI LIÊN TIẾP nên không bao giờ làm mất nội dung
+     * giữa bài, và luôn giữ ít nhất câu #1 (intro) theo yêu cầu.
+     */
+    private List<DictationSentencePayload> dropHallucinatedTail(
+            List<DictationSentencePayload> sentences,
+            List<SentenceSilenceSnapper.Silence> silences) {
+        if (sentences == null || sentences.size() < 2 || silences.isEmpty()) {
+            return sentences;
+        }
+        int end = sentences.size();
+        while (end > 1) {
+            DictationSentencePayload last = sentences.get(end - 1);
+            if (!isHallucinationCandidate(last, silences)) {
+                break;
+            }
+            log.info("Bỏ câu cuối nghi ảo giác (nằm trọn trong khoảng lặng): \"{}\" [{}, {}]",
+                    last.transcript(), last.startTime(), last.endTime());
+            end--;
+        }
+        return end == sentences.size() ? sentences : new ArrayList<>(sentences.subList(0, end));
+    }
+
+    /**
+     * Ảo giác = câu NGẮN nằm trọn trong một khoảng lặng DÀI. Khoảng lặng dài (≥1.5s) loại trừ
+     * khả năng đây là câu nói thật (câu nói thật thì VAD đã thấy tiếng); độ dài text chỉ để
+     * thêm một lớp chặn nữa.
+     */
+    private static boolean isHallucinationCandidate(
+            DictationSentencePayload sentence, List<SentenceSilenceSnapper.Silence> silences) {
+        if (sentence.startTime() == null || sentence.endTime() == null) {
+            return false;
+        }
+        String text = sentence.transcript() == null ? "" : sentence.transcript().trim();
+        if (text.isEmpty() || text.split("\\s+").length > MAX_HALLUCINATION_WORDS) {
+            return false;
+        }
+        double start = sentence.startTime();
+        double end = sentence.endTime();
+        for (SentenceSilenceSnapper.Silence s : silences) {
+            if (s.end() - s.start() < MIN_HALLUCINATION_SILENCE_SECONDS) {
+                continue;
+            }
+            // +-0.05s: sau snap, biên câu có thể nhích vài ms vào đúng mép khoảng lặng.
+            if (s.start() <= start + 0.05 && s.end() >= end - 0.05) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Snap biên câu vào KHOẢNG LẶNG THẬT của audio (Silero VAD) — dùng chung luật với api
+     * ({@link SentenceSilenceSnapper}): overlap trên cửa sổ đã nới slack, khoảng lặng phải kết
+     * thúc sau biên, giới hạn dịch chuyển, giữ intro ở câu #1.
+     */
+    private List<DictationSentencePayload> snapToSilence(
+            List<DictationSentencePayload> sentences, List<SentenceSilenceSnapper.Silence> silences) {
+        if (sentences == null || sentences.size() < 2 || silences.isEmpty()) {
+            return sentences;
+        }
+        try {
+            List<SentenceSilenceSnapper.Bounds> input = new ArrayList<>(sentences.size());
+            for (DictationSentencePayload p : sentences) {
+                input.add(new SentenceSilenceSnapper.Bounds(
+                        p.startTime() == null ? 0.0 : p.startTime(),
+                        p.endTime() == null ? 0.0 : p.endTime()));
+            }
+            List<SentenceSilenceSnapper.Bounds> snapped =
+                    SentenceSilenceSnapper.snap(input, silences, true);
+            List<DictationSentencePayload> result = new ArrayList<>(sentences.size());
+            for (int i = 0; i < sentences.size(); i++) {
+                DictationSentencePayload p = sentences.get(i);
+                result.add(new DictationSentencePayload(
+                        p.orderIndex(), snapped.get(i).start(), snapped.get(i).end(),
+                        p.audioUrl(), p.transcript(), p.wordTimings()));
+            }
+            log.info("VAD snap: {} khoảng lặng cho {} câu", silences.size(), result.size());
+            return result;
+        } catch (Exception e) {
+            log.warn("VAD snap thất bại, giữ biên cũ: {}", e.getMessage());
+            return sentences;
+        }
+    }
+
+    /** Silero VAD: ffmpeg chỉ GIẢI MÃ mp3 → PCM 16 kHz mono, model neural quyết định im lặng. */
+    private List<SentenceSilenceSnapper.Silence> detectSilences(Path audioFile) throws Exception {
+        if (audioFile == null || !Files.exists(audioFile)) {
+            return List.of();
+        }
+        ProcessBuilder pb = new ProcessBuilder(
+                ffmpegPath, "-hide_banner", "-nostdin", "-v", "error",
+                "-i", audioFile.toString(), "-f", "s16le", "-ac", "1", "-ar", "16000", "-");
+        pb.redirectError(ProcessBuilder.Redirect.DISCARD);
+        Process process = pb.start();
+        byte[] raw = drainAndWait(process, 300, "ffmpeg giải mã");
+        if (raw.length < 4) {
+            return List.of();
+        }
+        int count = raw.length / 2;
+        float[] samples = new float[count];
+        for (int i = 0; i < count; i++) {
+            short s = (short) (((raw[2 * i + 1] & 0xFF) << 8) | (raw[2 * i] & 0xFF));
+            samples[i] = s / 32768f;
+        }
+        return SileroVadDetector.detect(samples);
+    }
+
+    /**
+     * Đọc hết stdout trên LUỒNG RIÊNG rồi mới {@code waitFor(timeout)} ⇒ timeout có hiệu lực
+     * THẬT (trước đây đọc hết trước khi waitFor nên ffmpeg treo là treo consumer), và luôn
+     * {@code destroyForcibly()} trong {@code finally} để không rò tiến trình con.
+     */
+    private static byte[] drainAndWait(Process process, long timeoutSeconds, String label) throws IOException {
+        ByteArrayOutputStream sink = new ByteArrayOutputStream();
+        Thread drainer = new Thread(() -> {
+            try (var in = process.getInputStream()) {
+                in.transferTo(sink);
+            } catch (IOException ignored) {
+                // Tiến trình bị kill ⇒ đọc lỗi là bình thường.
+            }
+        }, "media-drain");
+        drainer.setDaemon(true);
+        drainer.start();
+        try {
+            if (!process.waitFor(timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS)) {
+                throw new IOException(label + " quá thời gian " + timeoutSeconds + "s");
+            }
+            drainer.join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException(label + " bị ngắt");
+        } finally {
+            if (process.isAlive()) {
+                process.destroyForcibly();
+            }
+        }
+        return sink.toByteArray();
+    }
+
     public DictationProcessingCompletedMessage process(DictationVideoDownloadMessage message) {
         if (message == null || message.lessonId() == null) {
             return DictationProcessingCompletedMessage.failed(null, null, "Message thiếu lessonId");
@@ -174,20 +347,32 @@ public class MediaProcessingService {
             // Nếu chưa cấu hình key hoặc gọi lỗi, transcribeWithGroq trả null và ta fallback
             // sang pipeline tải phụ đề YouTube hiện tại.
             Path audioFile = lessonDirectory(message.lessonId()).resolve("full.mp3");
-            List<SubtitleCue> groqCues = transcribeWithGroq(audioFile);
+            GroqTranscription groq = transcribeWithGroqDetailed(audioFile);
 
             boolean subtitlesAvailable;
             List<DictationSentencePayload> sentences;
 
-            if (groqCues != null && !groqCues.isEmpty()) {
+            if (groq != null && !groq.segmentCues().isEmpty()) {
                 subtitlesAvailable = true;
-                sentences = buildSentencesFromCues(groqCues);
-                log.info("Groq Whisper cung cấp {} câu cho lesson {}", sentences.size(), message.lessonId());
+                // Transcript lấy từ segment cue; mốc thời gian theo từ lấy từ words[].
+                // Tách hai nguồn để transcript KHÔNG bị sai khoảng trắng trước dấu câu.
+                sentences = buildSentencesFromCues(groq.segmentCues(), groq.wordCues());
+                log.info("Groq Whisper cung cấp {} câu ({} mốc thời gian theo từ) cho lesson {}",
+                        sentences.size(), groq.wordCues().size(), message.lessonId());
             } else {
                 String subtitleUrl = downloadSubtitles(message.youtubeUrl(), message.lessonId());
                 subtitlesAvailable = subtitleUrl != null;
                 sentences = subtitlesAvailable ? buildSentences(subtitleUrl) : List.of();
             }
+
+            // VAD (Silero) phát hiện khoảng lặng THẬT đúng MỘT lần cho cả hai việc bên dưới:
+            //  1) snap biên câu vào trong khoảng lặng  → không cụt từ cuối, không lẫn câu kề
+            //  2) bỏ câu ảo giác ở đuôi             → Whisper hay sinh "you"/"Thank you"
+            //     ở đoạn outro im lặng (dữ liệu thật: lesson 37 câu #18 [85.52, 85.84] "you"
+            //     cách câu trước 9.9s). Lỗi VAD / không có khoảng lặng ⇒ giữ nguyên biên.
+            List<SentenceSilenceSnapper.Silence> silences = safeDetectSilences(audioFile);
+            sentences = snapToSilence(sentences, silences);
+            sentences = dropHallucinatedTail(sentences, silences);
 
             return DictationProcessingCompletedMessage.completed(
                     message.lessonId(),
@@ -212,18 +397,65 @@ public class MediaProcessingService {
     }
 
     private List<DictationSentencePayload> buildSentencesFromCues(List<SubtitleCue> cues) {
-        List<SentenceDraft> drafts = cuesToSentenceDrafts(cues);
-        List<DictationSentencePayload> result = new ArrayList<>();
+        return buildSentencesFromCues(cues, null);
+    }
 
-        for (SentenceDraft draft : drafts) {
+    /**
+     * @param cues     cue theo câu — nguồn của TRANSCRIPT.
+     * @param wordCues cue theo từ — nguồn của MỐC THỜI GIAN. Khi null/rỗng thì dùng
+     *                 chính {@code cues} (đúng với caption json3/vtt đã là word-level).
+     */
+    private List<DictationSentencePayload> buildSentencesFromCues(
+            List<SubtitleCue> cues,
+            List<SubtitleCue> wordCues
+    ) {
+        List<SentenceDraft> drafts = cuesToSentenceDrafts(cues);
+        if (drafts.isEmpty()) {
+            return List.of();
+        }
+        // Nguồn mốc thời gian theo từ: ưu tiên danh sách wordCues riêng (Groq words[]),
+        // nếu rỗng thì dùng chính cues (trường hợp caption đã là word-level).
+        List<SubtitleCue> timingSource = (wordCues != null && !wordCues.isEmpty()) ? wordCues : cues;
+
+        List<String> transcripts = drafts.stream().map(SentenceDraft::transcript).toList();
+        List<Double> fallbackStarts = drafts.stream().map(SentenceDraft::startTime).toList();
+        List<Double> fallbackEnds = drafts.stream().map(SentenceDraft::endTime).toList();
+
+        List<SentenceBoundaryRefiner.WordTiming> globalWords = new ArrayList<>();
+        for (SubtitleCue cue : timingSource) {
+            if (cue == null || cue.text() == null || cue.text().isBlank()) {
+                continue;
+            }
+            if (!(cue.endTime() > cue.startTime())) {
+                continue;
+            }
+            globalWords.add(new SentenceBoundaryRefiner.WordTiming(cue.text(), cue.startTime(), cue.endTime()));
+        }
+
+        // Siết biên câu về đúng biên lời nói: gán mốc từ theo THỨ TỰ TOKEN (không theo
+        // chồng lấn cửa sổ — vì cửa sổ segment chính là thứ đang sai), giữ intro ở câu đầu.
+        SentenceBoundaryRefiner.Result refined = SentenceBoundaryRefiner.refine(
+                transcripts, globalWords, fallbackStarts, fallbackEnds, true);
+
+        List<DictationSentencePayload> result = new ArrayList<>(drafts.size());
+        for (int i = 0; i < drafts.size(); i++) {
+            SentenceDraft draft = drafts.get(i);
+            SentenceBoundaryRefiner.Bounds bounds = refined.bounds().get(i);
             result.add(new DictationSentencePayload(
                     draft.orderIndex(),
-                    draft.startTime(),
-                    draft.endTime(),
+                    bounds.start(),
+                    bounds.end(),
                     null,
-                    draft.transcript()
+                    draft.transcript(),
+                    refined.wordTimingsPerSentence().get(i).stream()
+                            .map(w -> new DictationWordTiming(w.text(), w.start(), w.end()))
+                            .toList()
             ));
         }
+
+        log.info("Siết biên câu: gán {}/{} mốc từ, {} cặp chồng lấn mốc từ, {} câu thiếu mốc từ",
+                refined.assigned(), refined.totalWords(), refined.overlapPairs(),
+                refined.sentencesWithoutWords());
         return result;
     }
 
@@ -235,6 +467,16 @@ public class MediaProcessingService {
      * sang pipeline tải phụ đề YouTube hiện tại.
      */
     List<SubtitleCue> transcribeWithGroq(Path audioFile) {
+        GroqTranscription transcription = transcribeWithGroqDetailed(audioFile);
+        return transcription == null ? null : transcription.segmentCues();
+    }
+
+    /**
+     * Gọi Groq và trả về CẢ HAI nguồn: cue theo câu (dùng làm transcript) và cue theo
+     * từ (dùng làm mốc thời gian). Nhờ đó giao diện có mốc thời gian theo từ cho
+     * mọi bài dù nguồn caption không cung cấp.
+     */
+    GroqTranscription transcribeWithGroqDetailed(Path audioFile) {
         if (groqApiKey == null || groqApiKey.isBlank()) {
             log.info("Groq API key chưa cấu hình, bỏ qua Groq Whisper và dùng phụ đề YouTube");
             return null;
@@ -251,8 +493,10 @@ public class MediaProcessingService {
                 log.warn("Groq Whisper không trả về câu hợp lệ cho {}", audioFile.getFileName());
                 return null;
             }
-            log.info("Groq Whisper tạo {} câu từ {}", cues.size(), audioFile.getFileName());
-            return cues;
+            List<SubtitleCue> wordCues = parseGroqWordCues(responseJson);
+            log.info("Groq Whisper tạo {} câu + {} mốc thời gian theo từ từ {}",
+                    cues.size(), wordCues.size(), audioFile.getFileName());
+            return new GroqTranscription(cues, wordCues);
         } catch (Exception e) {
             log.warn("Groq Whisper thất bại ({}), fallback sang phụ đề YouTube", e.getMessage());
             return null;
@@ -268,6 +512,26 @@ public class MediaProcessingService {
         String boundary = "----TnEnglishGroqBoundary" + System.nanoTime();
         byte[] body = buildGroqMultipartBody(boundary, audioFile.getFileName().toString(), fileBytes);
 
+        IOException lastFailure = null;
+        for (int attempt = 1; attempt <= GROQ_MAX_ATTEMPTS; attempt++) {
+            try {
+                return sendGroqRequestOnce(body, boundary);
+            } catch (IOException e) {
+                lastFailure = e;
+                if (attempt == GROQ_MAX_ATTEMPTS || !isRetryableFailure(e)) {
+                    throw e;
+                }
+                long waitMillis = GROQ_RETRY_BACKOFF_MILLIS * attempt;
+                log.warn("Groq lần {}/{} thất bại ({}), thử lại sau {}ms",
+                        attempt, GROQ_MAX_ATTEMPTS, e.getMessage(), waitMillis);
+                Thread.sleep(waitMillis);
+            }
+        }
+        throw lastFailure;
+    }
+
+    private String sendGroqRequestOnce(byte[] body, String boundary)
+            throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(GROQ_TRANSCRIPTION_URL))
                 .timeout(Duration.ofSeconds(GROQ_TIMEOUT_SECONDS))
@@ -284,11 +548,31 @@ public class MediaProcessingService {
         return response.body();
     }
 
+    /**
+     * Lỗi TẠM THỜI (mạng, TLS, 5xx, 429) thì thử lại; 4xx là request/key sai nên thử lại vô ích.
+     */
+    private static boolean isRetryableFailure(IOException e) {
+        String message = e.getMessage() == null
+                ? ""
+                : e.getMessage().toLowerCase(java.util.Locale.ROOT);
+        return !message.contains("http 4");
+    }
+
     private byte[] buildGroqMultipartBody(String boundary, String fileName, byte[] fileBytes) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         writeGroqFormField(out, boundary, "model", groqModel);
         writeGroqFormField(out, boundary, "response_format", "verbose_json");
         writeGroqFormField(out, boundary, "language", "en");
+        // Yêu cầu mốc thời gian THEO TỪ: verbose_json sẽ trả thêm mảng words[]
+        // với start/end cho từng từ. Nhờ đó giao diện có thể tua đến đúng từ
+        // mà người học bấm vào (kể cả khi nguồn caption không có mốc theo từ).
+        writeGroqFormField(out, boundary, "timestamp_granularities[]", "word");
+        // BẮT BUỘC phải xin cả "segment" cùng lúc: nếu chỉ xin "word" thì Groq
+        // trả về segments = null và toàn bộ câu thoại biến mất (parseGroqResponse
+        // rỗng ⇒ transcribeWithGroqDetailed trả null ⇒ rơi về phụ đề YouTube).
+        // Đã kiểm chứng bằng request thật: chỉ "word" ⇒ segments=null; "word"+"segment"
+        // ⇒ vừa có segments[] (mốc câu, làm transcript) vừa có words[] (mốc từ).
+        writeGroqFormField(out, boundary, "timestamp_granularities[]", "segment");
 
         out.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
         out.write(("Content-Disposition: form-data; name=\"file\"; filename=\"" + fileName + "\"\r\n")
@@ -350,6 +634,45 @@ public class MediaProcessingService {
             double start = segment.path("start").asDouble(-1);
             double end = segment.path("end").asDouble(-1);
             String text = cleanText(segment.path("text").asText(""));
+            if (text.isBlank() || start < 0 || end <= start) {
+                continue;
+            }
+            cues.add(new SubtitleCue(start, end, text));
+        }
+        return cues;
+    }
+
+    /**
+     * Parse mảng {@code words[]} của Groq Whisper ({@code verbose_json}) thành danh
+     * sách cue THEO TỪ kèm mốc thời gian.
+     * <p>Mảng này chỉ có khi đã yêu cầu {@code timestamp_granularities[]=word}.
+     * Trả về danh sách rỗng nếu không có — giao diện sẽ fallback sang nghe lại cả câu.
+     * <p>KHÔNG dùng danh sách này làm nguồn transcript: transcript vẫn lấy từ
+     * {@code segments[]} để không bị sai khoảng trắng trước dấu câu.
+     */
+    List<SubtitleCue> parseGroqWordCues(String json) {
+        List<SubtitleCue> cues = new ArrayList<>();
+        if (json == null || json.isBlank()) {
+            return cues;
+        }
+
+        JsonNode root;
+        try {
+            root = OBJECT_MAPPER.readTree(json);
+        } catch (IOException e) {
+            log.warn("Không parse được JSON Groq Whisper: {}", e.getMessage());
+            return cues;
+        }
+
+        JsonNode words = root.path("words");
+        if (!words.isArray()) {
+            return cues;
+        }
+
+        for (JsonNode word : words) {
+            double start = word.path("start").asDouble(-1);
+            double end = word.path("end").asDouble(-1);
+            String text = word.path("word").asText("").trim();
             if (text.isBlank() || start < 0 || end <= start) {
                 continue;
             }
@@ -1126,6 +1449,7 @@ public class MediaProcessingService {
         return sentences;
     }
 
+
     /**
      * Chuẩn hoá biên giữa các câu liên tiếp: chỉ kéo lùi {@code endTime} câu trước (lead-out)
      * khi nó chồng lấn với {@code startTime} câu sau, sao cho hai câu cách nhau ít nhất
@@ -1402,9 +1726,30 @@ public class MediaProcessingService {
     private record Timing(double start, double end) {
     }
 
+    /**
+     * Kết quả Groq Whisper: cue theo CÂU (nguồn transcript) + cue theo TỪ (nguồn
+     * mốc thời gian để giao diện tua tới đúng từ).
+     */
+    record GroqTranscription(List<SubtitleCue> segmentCues, List<SubtitleCue> wordCues) {
+    }
+
     record SubtitleCue(double startTime, double endTime, String text) {
     }
 
-    record SentenceDraft(int orderIndex, double startTime, double endTime, String transcript) {
+    /**
+     * Mốc thời gian của MỘT cue (một từ hoặc một đoạn caption) kèm nội dung.
+     * <p>Với caption json3 của YouTube, mỗi cue là đúng MỘT TỪ kèm mốc bắt đầu/kết thúc
+     * — đây chính là nguồn dữ liệu để giao diện tua đến đúng một từ khi người học
+     * bấm vào từ mình gõ sai.
+     */
+    record WordTiming(String text, double start, double end) {
+    }
+
+    record SentenceDraft(int orderIndex, double startTime, double endTime, String transcript,
+                         List<WordTiming> words) {
+
+        SentenceDraft(int orderIndex, double startTime, double endTime, String transcript) {
+            this(orderIndex, startTime, endTime, transcript, List.of());
+        }
     }
 }
