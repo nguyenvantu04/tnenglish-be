@@ -6,8 +6,11 @@ import com.example.tnenglish.dto.request.DictationSubmitRequest;
 import com.example.tnenglish.dto.response.DictationLessonResponse;
 import com.example.tnenglish.dto.response.DictationSubmitResponse;
 import com.example.tnenglish.dto.response.PageResponse;
+import com.example.tnenglish.dto.response.RelatedDictationLessonResponse;
 import com.example.tnenglish.enums.DictationStatus;
 import org.springframework.data.domain.Pageable;
+
+import java.util.List;
 
 public interface DictationService {
 
@@ -30,4 +33,10 @@ public interface DictationService {
     DictationLessonResponse getById(Long id);
 
     DictationSubmitResponse submitSentence(Long sentenceId, DictationSubmitRequest request);
+
+    /**
+     * Các bài khác CÙNG CHỦ ĐỀ đã publish (tối đa 12) — cho tab "Gợi ý bài học".
+     * Trả rỗng nếu bài chưa gán chủ đề.
+     */
+    List<RelatedDictationLessonResponse> getRelatedLessons(Long lessonId);
 }

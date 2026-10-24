@@ -19,5 +19,10 @@ public record DictationLessonAutoCreateRequest(
         @Size(max = 255, message = "Tiêu đề tối đa 255 ký tự")
         String title,
 
-        Level level
+        Level level,
+
+        /**
+         * Chủ đề của bài (bảng categories). Có thể null.
+         */
+        Long categoryId
 ) {}

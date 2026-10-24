@@ -50,6 +50,14 @@ public class DictationLesson {
     @Builder.Default
     DictationStatus status = DictationStatus.DRAFT;
 
+    /**
+     * Chủ đề của bài — dùng chung bảng {@code categories} (entity Category đã có sẵn).
+     * Phục vụ tab "Gợi ý bài học": gợi ý các bài khác cùng chủ đề.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id")
+    Category category;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by")
     User createdBy;

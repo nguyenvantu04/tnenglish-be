@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -20,4 +21,10 @@ public interface DictationLessonRepository extends JpaRepository<DictationLesson
 
     @Query("SELECT l FROM DictationLesson l LEFT JOIN FETCH l.sentences WHERE l.id = :id")
     Optional<DictationLesson> findByIdWithSentences(@Param("id") Long id);
+
+    /**
+     * Các bài KHÁC cùng chủ đề đã publish, mới nhất trước — cho tab "Gợi ý bài học".
+     */
+    List<DictationLesson> findByCategoryIdAndStatusAndIdNotOrderByCreatedAtDesc(
+            Long categoryId, DictationStatus status, Long id, Pageable pageable);
 }

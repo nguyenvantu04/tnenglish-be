@@ -7,6 +7,7 @@ import com.example.tnenglish.dto.request.DictationSubmitRequest;
 import com.example.tnenglish.dto.response.DictationLessonResponse;
 import com.example.tnenglish.dto.response.DictationSubmitResponse;
 import com.example.tnenglish.dto.response.PageResponse;
+import com.example.tnenglish.dto.response.RelatedDictationLessonResponse;
 import com.example.tnenglish.entity.DictationLesson;
 import com.example.tnenglish.entity.DictationSentence;
 import com.example.tnenglish.entity.User;
@@ -16,6 +17,7 @@ import com.example.tnenglish.exception.AppException;
 import com.example.tnenglish.mapper.DictationMapper;
 import com.example.tnenglish.rabbitmq.message.DictationVideoDownloadMessage;
 import com.example.tnenglish.rabbitmq.publisher.DictationVideoDownloadPublisher;
+import com.example.tnenglish.repository.CategoryRepository;
 import com.example.tnenglish.repository.DictationLessonRepository;
 import com.example.tnenglish.repository.DictationResultRepository;
 import com.example.tnenglish.repository.DictationSentenceRepository;
@@ -28,6 +30,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +48,7 @@ import java.util.stream.Collectors;
 public class DictationImplement implements DictationService {
 
     DictationLessonRepository lessonRepository;
+    CategoryRepository categoryRepository;
     DictationSentenceRepository sentenceRepository;
     DictationResultRepository resultRepository;
     AudioProcessingService audioProcessingService;
@@ -67,6 +71,9 @@ public class DictationImplement implements DictationService {
         lesson.setDescription(null);
         lesson.setYoutubeUrl(request.youtubeUrl());
         lesson.setLevel(request.level());
+        if (request.categoryId() != null) {
+            categoryRepository.findById(request.categoryId()).ifPresent(lesson::setCategory);
+        }
         lesson.setStatus(DictationStatus.PROCESSING);
         lesson.setCreatedBy(currentUser);
 
@@ -99,6 +106,11 @@ public class DictationImplement implements DictationService {
         }
 
         dictationMapper.updateDictationLesson(request, lesson);
+
+        // Chủ đề (tuỳ chọn): null = giữ nguyên chủ đề cũ
+        if (request.categoryId() != null) {
+            categoryRepository.findById(request.categoryId()).ifPresent(lesson::setCategory);
+        }
 
         lesson.getSentences().clear();
 
@@ -187,15 +199,15 @@ public class DictationImplement implements DictationService {
         }
 
         final String effectiveUserId = userId;
-        // Transcript chỉ mở khoá cho những câu user đã chấm ĐÚNG 100% VÀ không
-        // dùng gợi ý. Câu nộp nhưng chưa hoàn hảo vẫn bị ẩn (null) trong rail danh sách bên phải FE.
-        // Câu dùng gợi ý ("Hiện tất cả", chữ cái đầu, lộ từ) cũng bị ẩn để tránh
-        // việc bấm nút lộ đáp án rồi nộp lên để mở khoá vĩnh viễn mà không học được gì.
+        // Transcript mở khoá cho những câu user đã chấm ĐÚNG 100%. Câu nộp nhưng chưa hoàn hảo
+        // vẫn bị ẩn (null) trong rail danh sách bên trái FE.
+        // Dùng gợi ý (chữ cái đầu, lộ từ) KHÔNG chặn việc mở khoá: đã qua câu thì người học cần
+        // đối chiếu lại đáp án đầy đủ. Cờ assisted vẫn lưu riêng để không tính là đã chinh phục.
         Set<Long> fullySolvedSentenceIds = (effectiveUserId == null)
                 ? Set.of()
                 : resultRepository.findByUserIdAndSentenceLessonId(effectiveUserId, lesson.getId())
                         .stream()
-                        .filter(r -> r.getAccuracy() != null && r.getAccuracy() >= 100.0 && !r.isAssisted())
+                        .filter(r -> r.getAccuracy() != null && r.getAccuracy() >= 100.0)
                         .map(r -> r.getSentence().getId())
                         .collect(Collectors.toSet());
 
@@ -331,6 +343,24 @@ public class DictationImplement implements DictationService {
 
         String youtubeTitle = normalizeTitle(audioProcessingService.fetchYoutubeTitle(request.youtubeUrl()));
         return youtubeTitle != null ? youtubeTitle : "Untitled YouTube Dictation";
+    }
+
+    /** Các bài khác CÙNG CHỦ ĐỀ đã publish — cho tab "Gợi ý bài học" ở panel phải. */
+    @Override
+    @Transactional(readOnly = true)
+    public List<RelatedDictationLessonResponse> getRelatedLessons(Long lessonId) {
+        DictationLesson lesson = lessonRepository.findById(lessonId).orElse(null);
+        if (lesson == null || lesson.getCategory() == null) {
+            return List.of();
+        }
+        Long categoryId = lesson.getCategory().getId();
+        return lessonRepository
+                .findByCategoryIdAndStatusAndIdNotOrderByCreatedAtDesc(
+                        categoryId, DictationStatus.PUBLISHED, lessonId, PageRequest.of(0, 12))
+                .stream()
+                .map(item -> new RelatedDictationLessonResponse(
+                        item.getId(), item.getTitle(), item.getLevel(), item.getThumbnailUrl()))
+                .toList();
     }
 
     private String normalizeTitle(String title) {

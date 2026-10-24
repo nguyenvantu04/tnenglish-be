@@ -5,6 +5,7 @@ import com.example.tnenglish.dto.response.ApiResponse;
 import com.example.tnenglish.dto.response.DictationLessonResponse;
 import com.example.tnenglish.dto.response.DictationSubmitResponse;
 import com.example.tnenglish.dto.response.PageResponse;
+import com.example.tnenglish.dto.response.RelatedDictationLessonResponse;
 import com.example.tnenglish.service.interfaces.DictationService;
 import jakarta.validation.Valid;
 import lombok.AccessLevel;
@@ -16,6 +17,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/dictation-lessons")
@@ -37,6 +40,12 @@ public class DictationController {
     public ResponseEntity<ApiResponse<DictationLessonResponse>> getById(@PathVariable Long id) {
         DictationLessonResponse data = dictationService.getById(id);
         return ResponseEntity.ok(ApiResponse.success("Lấy bài nghe thành công", data));
+    }
+
+    @GetMapping("/{id}/related")
+    public ResponseEntity<ApiResponse<List<RelatedDictationLessonResponse>>> getRelated(@PathVariable Long id) {
+        List<RelatedDictationLessonResponse> data = dictationService.getRelatedLessons(id);
+        return ResponseEntity.ok(ApiResponse.success("Lấy bài cùng chủ đề thành công", data));
     }
 
     @PostMapping("/sentences/{sentenceId}/submit")

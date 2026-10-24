@@ -19,6 +19,9 @@ public record DictationLessonUpdateRequest(
 
         Level level,
 
+        /** Chủ đề của bài (bảng categories). Null = giữ nguyên chủ đề cũ. */
+        Long categoryId,
+
         @NotEmpty(message = "Danh sách câu không được để trống")
         @Valid
         List<DictationSentenceRequest> sentences
