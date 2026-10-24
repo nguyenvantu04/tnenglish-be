@@ -10,7 +10,6 @@ import com.example.tnenglish.dto.request.PremiumRegisterRequest;
 import com.example.tnenglish.dto.response.PremiumPaymentResponse;
 import com.example.tnenglish.dto.response.PremiumPaymentReturnResponse;
 import com.example.tnenglish.entity.PremiumPayment;
-import com.example.tnenglish.entity.User;
 import com.example.tnenglish.enums.ErrorCode;
 import com.example.tnenglish.enums.PremiumPaymentStatus;
 import com.example.tnenglish.exception.AppException;
@@ -54,7 +53,7 @@ public class PremiumImplement implements PremiumService {
     CurrentUserProvider currentUserProvider;
     PremiumPaymentRepository premiumPaymentRepository;
     PremiumPackageProperties premiumPackageProperties;
-    PremiumGrantService premiumGrantService;
+    com.example.tnenglish.client.AuthApiClient authApiClient;
     PayosProperties payosProperties;
     PayosClient payosClient;
 
@@ -63,7 +62,7 @@ public class PremiumImplement implements PremiumService {
     public PremiumPaymentResponse registerPremium(PremiumRegisterRequest request, String ipAddress) {
         validatePayosConfig();
 
-        User user = currentUserProvider.getCurrentUser();
+        String userId = currentUserProvider.getCurrentUserId();
         long amountVnd = premiumPackageProperties.amountFor(request.packageType());
         if (amountVnd <= 0) {
             throw new AppException(ErrorCode.PREMIUM_PACKAGE_PRICE_INVALID);
@@ -71,7 +70,7 @@ public class PremiumImplement implements PremiumService {
 
         Instant now = Instant.now();
         Instant expiresAt = now.plusSeconds((long) payosProperties.getPaymentExpireMinutes() * 60);
-        PremiumPayment payment = createPendingPayment(user, request, amountVnd, expiresAt);
+        PremiumPayment payment = createPendingPayment(userId, request, amountVnd, expiresAt);
 
         PayosPaymentLinkData paymentLink = payosClient.createPaymentLink(
                 payment.getOrderCode(),
@@ -210,10 +209,10 @@ public class PremiumImplement implements PremiumService {
         return new PayosWebhookResponse("00", "Confirm Success", true);
     }
 
-    private PremiumPayment createPendingPayment(User user, PremiumRegisterRequest request, long amountVnd, Instant expiresAt) {
+    private PremiumPayment createPendingPayment(String userId, PremiumRegisterRequest request, long amountVnd, Instant expiresAt) {
         for (int attempt = 0; attempt < 5; attempt++) {
             PremiumPayment payment = PremiumPayment.builder()
-                    .user(user)
+                    .userId(userId)
                     .packageType(request.packageType())
                     .amountVnd(amountVnd)
                     .txnRef(generateTxnRef())
@@ -234,7 +233,7 @@ public class PremiumImplement implements PremiumService {
     }
 
     private void activatePremium(PremiumPayment payment, Instant paidAt) {
-        premiumGrantService.grantPremium(payment.getUser().getId(), payment.getPackageType(), paidAt);
+        authApiClient.grantPremium(payment.getUserId(), payment.getPackageType());
     }
 
     private boolean isWebhookSignatureValid(PayosWebhookRequest request) {

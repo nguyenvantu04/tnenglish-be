@@ -10,14 +10,12 @@ import com.example.tnenglish.dto.request.PremiumRegisterRequest;
 import com.example.tnenglish.dto.response.PremiumPaymentResponse;
 import com.example.tnenglish.dto.response.PremiumPaymentReturnResponse;
 import com.example.tnenglish.entity.PremiumPayment;
-import com.example.tnenglish.entity.User;
 import com.example.tnenglish.enums.Plan;
 import com.example.tnenglish.enums.PremiumPackage;
 import com.example.tnenglish.enums.PremiumPaymentStatus;
 import com.example.tnenglish.enums.Role;
 import com.example.tnenglish.repository.PremiumPaymentRepository;
-import com.example.tnenglish.repository.UserRepository;
-import com.example.tnenglish.service.impl.PremiumGrantService;
+import com.example.tnenglish.client.AuthApiClient;
 import com.example.tnenglish.service.impl.PremiumImplement;
 import com.example.tnenglish.util.CurrentUserProvider;
 import com.example.tnenglish.util.PayosSignatureUtil;
@@ -56,7 +54,7 @@ class PremiumImplementTest {
     @Mock
     PremiumPaymentRepository premiumPaymentRepository;
     @Mock
-    UserRepository userRepository;
+    AuthApiClient authApiClient;
     @Mock
     PayosClient payosClient;
 
@@ -75,20 +73,18 @@ class PremiumImplementTest {
         payosProperties.setPaymentExpireMinutes(15);
 
         PremiumPackageProperties premiumPackageProperties = new PremiumPackageProperties();
-        PremiumGrantService premiumGrantService = new PremiumGrantService(userRepository);
         premiumService = new PremiumImplement(
                 currentUserProvider,
                 premiumPaymentRepository,
                 premiumPackageProperties,
-                premiumGrantService,
+                authApiClient,
                 payosProperties,
                 payosClient
         );
 
         lenient().when(premiumPaymentRepository.save(any(PremiumPayment.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        lenient().when(userRepository.save(any(User.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        lenient().when(currentUserProvider.getCurrentUserId()).thenReturn("user-1");
         lenient().when(payosClient.createPaymentLink(anyLong(), anyLong(), anyString(), any(Instant.class)))
                 .thenReturn(new PayosPaymentLinkData(
                         null,
@@ -104,8 +100,6 @@ class PremiumImplementTest {
 
     @Test
     void registerPremiumCreatesPendingPaymentAndPayosCheckoutUrl() {
-        User user = user(Plan.FREE, null);
-        when(currentUserProvider.getCurrentUser()).thenReturn(user);
 
         PremiumPaymentResponse response = premiumService.registerPremium(
                 new PremiumRegisterRequest(PremiumPackage.ONE_MONTH),
@@ -122,8 +116,7 @@ class PremiumImplementTest {
 
     @Test
     void handlePayosWebhookMarksPaymentPaidAndActivatesPremium() {
-        User user = user(Plan.FREE, null);
-        PremiumPayment payment = pendingPayment(user, PremiumPackage.ONE_MONTH, 50_000L);
+        PremiumPayment payment = pendingPayment(PremiumPackage.ONE_MONTH, 50_000L);
         when(premiumPaymentRepository.findByOrderCodeForUpdate(ORDER_CODE)).thenReturn(Optional.of(payment));
 
         PayosWebhookResponse response = premiumService.handlePayosWebhook(successWebhook(ORDER_CODE, 50_000L));
@@ -135,11 +128,8 @@ class PremiumImplementTest {
         assertThat(payment.getStatus()).isEqualTo(PremiumPaymentStatus.PAID);
         assertThat(payment.getPaidAt()).isEqualTo(paidAt);
         assertThat(payment.getProviderStatus()).isEqualTo("PAID");
-        assertThat(user.getPlan()).isEqualTo(Plan.PREMIUM);
-        assertThat(user.getPremiumStartedAt()).isEqualTo(paidAt);
-        assertThat(user.getPremiumExpiresAt()).isEqualTo(
-                LocalDateTime.of(2026, 7, 8, 9, 0, 0).atZone(VIETNAM_ZONE).toInstant()
-        );
+        // Premium grant giờ thực hiện ở auth-service — api chỉ forward đúng user + gói.
+        verify(authApiClient).grantPremium("user-1", PremiumPackage.ONE_MONTH);
     }
 
     @Test
@@ -147,29 +137,24 @@ class PremiumImplementTest {
         Instant currentExpiry = LocalDateTime.of(2026, 7, 1, 0, 0, 0)
                 .atZone(VIETNAM_ZONE)
                 .toInstant();
-        User user = user(Plan.PREMIUM, currentExpiry);
-        user.setPremiumStartedAt(LocalDateTime.of(2026, 6, 1, 0, 0, 0).atZone(VIETNAM_ZONE).toInstant());
-        PremiumPayment payment = pendingPayment(user, PremiumPackage.THREE_MONTHS, 120_000L);
+        PremiumPayment payment = pendingPayment(PremiumPackage.THREE_MONTHS, 120_000L);
         when(premiumPaymentRepository.findByOrderCodeForUpdate(ORDER_CODE)).thenReturn(Optional.of(payment));
 
         premiumService.handlePayosWebhook(successWebhook(ORDER_CODE, 120_000L));
 
-        assertThat(user.getPremiumExpiresAt()).isEqualTo(
-                LocalDateTime.of(2026, 10, 1, 0, 0, 0).atZone(VIETNAM_ZONE).toInstant()
-        );
+        verify(authApiClient).grantPremium("user-1", PremiumPackage.THREE_MONTHS);
     }
 
     @Test
     void handlePayosWebhookIsIdempotentForPaidPayment() {
-        User user = user(Plan.PREMIUM, Instant.now().plusSeconds(3600));
-        PremiumPayment payment = pendingPayment(user, PremiumPackage.ONE_MONTH, 50_000L);
+        PremiumPayment payment = pendingPayment(PremiumPackage.ONE_MONTH, 50_000L);
         payment.setStatus(PremiumPaymentStatus.PAID);
         when(premiumPaymentRepository.findByOrderCodeForUpdate(ORDER_CODE)).thenReturn(Optional.of(payment));
 
         PayosWebhookResponse response = premiumService.handlePayosWebhook(successWebhook(ORDER_CODE, 50_000L));
 
         assertThat(response.code()).isEqualTo("00");
-        verify(userRepository, never()).save(any(User.class));
+        verify(authApiClient, never()).grantPremium(anyString(), any(PremiumPackage.class));
     }
 
     @Test
@@ -185,22 +170,19 @@ class PremiumImplementTest {
 
     @Test
     void handlePayosWebhookRejectsMismatchedAmountWithoutActivatingPremium() {
-        User user = user(Plan.FREE, null);
-        PremiumPayment payment = pendingPayment(user, PremiumPackage.ONE_MONTH, 50_000L);
+        PremiumPayment payment = pendingPayment(PremiumPackage.ONE_MONTH, 50_000L);
         when(premiumPaymentRepository.findByOrderCodeForUpdate(ORDER_CODE)).thenReturn(Optional.of(payment));
 
         PayosWebhookResponse response = premiumService.handlePayosWebhook(successWebhook(ORDER_CODE, 999_000L));
 
         assertThat(response.code()).isEqualTo("04");
         assertThat(payment.getStatus()).isEqualTo(PremiumPaymentStatus.FAILED);
-        assertThat(user.getPlan()).isEqualTo(Plan.FREE);
-        verify(userRepository, never()).save(any(User.class));
+        verify(authApiClient, never()).grantPremium(anyString(), any(PremiumPackage.class));
     }
 
     @Test
     void handlePayosWebhookDoesNotActivateExpiredPayment() {
-        User user = user(Plan.FREE, null);
-        PremiumPayment payment = pendingPayment(user, PremiumPackage.ONE_MONTH, 50_000L);
+        PremiumPayment payment = pendingPayment(PremiumPackage.ONE_MONTH, 50_000L);
         payment.setExpiresAt(LocalDateTime.of(2026, 6, 8, 8, 59, 59).atZone(VIETNAM_ZONE).toInstant());
         when(premiumPaymentRepository.findByOrderCodeForUpdate(ORDER_CODE)).thenReturn(Optional.of(payment));
 
@@ -209,28 +191,24 @@ class PremiumImplementTest {
         assertThat(response.code()).isEqualTo("00");
         assertThat(payment.getStatus()).isEqualTo(PremiumPaymentStatus.FAILED);
         assertThat(payment.getProviderStatus()).isEqualTo("EXPIRED");
-        assertThat(user.getPlan()).isEqualTo(Plan.FREE);
-        verify(userRepository, never()).save(any(User.class));
+        verify(authApiClient, never()).grantPremium(anyString(), any(PremiumPackage.class));
     }
 
     @Test
     void handlePayosWebhookDoesNotActivateNonSuccessProviderEvent() {
-        User user = user(Plan.FREE, null);
-        PremiumPayment payment = pendingPayment(user, PremiumPackage.ONE_MONTH, 50_000L);
+        PremiumPayment payment = pendingPayment(PremiumPackage.ONE_MONTH, 50_000L);
         when(premiumPaymentRepository.findByOrderCodeForUpdate(ORDER_CODE)).thenReturn(Optional.of(payment));
 
         PayosWebhookResponse response = premiumService.handlePayosWebhook(failedWebhook(ORDER_CODE, 50_000L));
 
         assertThat(response.code()).isEqualTo("00");
         assertThat(payment.getStatus()).isEqualTo(PremiumPaymentStatus.PENDING);
-        assertThat(user.getPlan()).isEqualTo(Plan.FREE);
-        verify(userRepository, never()).save(any(User.class));
+        verify(authApiClient, never()).grantPremium(anyString(), any(PremiumPackage.class));
     }
 
     @Test
     void handlePayosWebhookAllowsSuccessAfterEarlierNonSuccessProviderEvent() {
-        User user = user(Plan.FREE, null);
-        PremiumPayment payment = pendingPayment(user, PremiumPackage.ONE_MONTH, 50_000L);
+        PremiumPayment payment = pendingPayment(PremiumPackage.ONE_MONTH, 50_000L);
         when(premiumPaymentRepository.findByOrderCodeForUpdate(ORDER_CODE)).thenReturn(Optional.of(payment));
 
         premiumService.handlePayosWebhook(failedWebhook(ORDER_CODE, 50_000L));
@@ -238,13 +216,12 @@ class PremiumImplementTest {
 
         assertThat(response.code()).isEqualTo("00");
         assertThat(payment.getStatus()).isEqualTo(PremiumPaymentStatus.PAID);
-        assertThat(user.getPlan()).isEqualTo(Plan.PREMIUM);
+        verify(authApiClient).grantPremium("user-1", PremiumPackage.ONE_MONTH);
     }
 
     @Test
     void handlePayosWebhookRequiresProviderPaymentTimeForSuccess() {
-        User user = user(Plan.FREE, null);
-        PremiumPayment payment = pendingPayment(user, PremiumPackage.ONE_MONTH, 50_000L);
+        PremiumPayment payment = pendingPayment(PremiumPackage.ONE_MONTH, 50_000L);
         when(premiumPaymentRepository.findByOrderCodeForUpdate(ORDER_CODE)).thenReturn(Optional.of(payment));
         PayosWebhookRequest request = successWebhook(ORDER_CODE, 50_000L);
         request.data().remove("transactionDateTime");
@@ -255,14 +232,12 @@ class PremiumImplementTest {
 
         assertThat(response.code()).isEqualTo("98");
         assertThat(payment.getStatus()).isEqualTo(PremiumPaymentStatus.PENDING);
-        assertThat(user.getPlan()).isEqualTo(Plan.FREE);
-        verify(userRepository, never()).save(any(User.class));
+        verify(authApiClient, never()).grantPremium(anyString(), any(PremiumPackage.class));
     }
 
     @Test
     void handlePayosReturnShowsPendingBeforeWebhook() {
-        User user = user(Plan.FREE, null);
-        PremiumPayment payment = pendingPayment(user, PremiumPackage.ONE_MONTH, 50_000L);
+        PremiumPayment payment = pendingPayment(PremiumPackage.ONE_MONTH, 50_000L);
         when(premiumPaymentRepository.findByOrderCode(ORDER_CODE)).thenReturn(Optional.of(payment));
 
         PremiumPaymentReturnResponse response = premiumService.handlePayosReturn(returnParams(ORDER_CODE, false));
@@ -275,8 +250,7 @@ class PremiumImplementTest {
 
     @Test
     void handlePayosReturnShowsSuccessAfterWebhook() {
-        User user = user(Plan.PREMIUM, Instant.now().plusSeconds(3600));
-        PremiumPayment payment = pendingPayment(user, PremiumPackage.ONE_MONTH, 50_000L);
+        PremiumPayment payment = pendingPayment(PremiumPackage.ONE_MONTH, 50_000L);
         payment.setStatus(PremiumPaymentStatus.PAID);
         when(premiumPaymentRepository.findByOrderCode(ORDER_CODE)).thenReturn(Optional.of(payment));
 
@@ -287,10 +261,9 @@ class PremiumImplementTest {
         assertThat(response.paymentStatus()).isEqualTo("PAID");
     }
 
-    private PremiumPayment pendingPayment(User user, PremiumPackage packageType, long amountVnd) {
-        lenient().when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+    private PremiumPayment pendingPayment(PremiumPackage packageType, long amountVnd) {
         return PremiumPayment.builder()
-                .user(user)
+                .userId("user-1")
                 .packageType(packageType)
                 .amountVnd(amountVnd)
                 .status(PremiumPaymentStatus.PENDING)
@@ -300,15 +273,6 @@ class PremiumImplementTest {
                 .provider("PAYOS")
                 .expiresAt(Instant.now().plusSeconds(900))
                 .build();
-    }
-
-    private User user(Plan plan, Instant premiumExpiresAt) {
-        User user = new User();
-        user.setId("user-1");
-        user.setRole(Role.USER);
-        user.setPlan(plan);
-        user.setPremiumExpiresAt(premiumExpiresAt);
-        return user;
     }
 
     private PayosWebhookRequest successWebhook(Long orderCode, Long amount) {

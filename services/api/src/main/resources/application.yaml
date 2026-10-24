@@ -15,36 +15,10 @@ spring:
       hibernate:
         use_nationalized_character_data: true
     show-sql: false
-  security:
-    oauth2:
-      client:
-        registration:
-          google:
-            client-id: 774170638991-nbr82a8200mfaq6g00700icvo895b9cn.apps.googleusercontent.com
-            client-secret: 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
-            scope:
-              - email
-              - profile
-            redirect-uri: http://localhost:8080/login/oauth2/code/google
   servlet:
     multipart:
       max-file-size: 10MB
       max-request-size: 10MB
-  rabbitmq:
-    host: localhost
-    port: 5672
-    username: guest
-    password: guest
-    listener:
-      simple:
-        acknowledge-mode: auto
-        retry:
-          enabled: true
-          max-attempts: 3
-          initial-interval: 2000
-          multiplier: 2
-          max-interval: 10000
-        default-requeue-rejected: false
   data:
     redis:
       host: localhost
@@ -55,6 +29,9 @@ jwt:
   expiration: 86400000
   refresh-expiration: 604800000
 app:
+  auth-service:
+    base-url: ${AUTH_SERVICE_URL:http://localhost:8083}
+    internal-token: ${INTERNAL_API_TOKEN:dev-internal-token-change-me}
   admin:
     email: admin@tnenglish.com
     password: Admin123456@
@@ -63,14 +40,6 @@ app:
   upload:
     dir: ${DICTATION_UPLOAD_ROOT:C:/tnenglish/be-tnenglish/uploads}
     allowed-types: image/jpeg,image/png,image/gif,image/webp,audio/mpeg,audio/wav,audio/ogg
-  dictation:
-    # legacy giữ behavior cũ; external chuyển media processing sang dictation-service.
-    # CHỈ còn MỘT luồng: media do worker (dictation-service) xử lý. Api chỉ tạo lesson,
-    # publish job, nhận kết quả, QA gate và lưu. Không còn đường xử lý media trong api.
-    worker-mode: ${DICTATION_WORKER_MODE:external}
-    # Api chỉ còn dùng yt-dlp để lấy TIÊU ĐỀ video. Tải audio/thumbnail/phụ đề, Groq Whisper,
-    # phát hiện khoảng lặng (Silero VAD) và snap biên câu đều do dictation-service xử lý.
-    yt-dlp-path: ${YT_DLP_PATH:yt-dlp}
 premium:
   packages:
     one-month-amount-vnd: 50000

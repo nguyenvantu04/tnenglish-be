@@ -6,7 +6,6 @@ import com.example.tnenglish.dto.response.PageResponse;
 import com.example.tnenglish.dto.response.ProgressStatsResponse;
 import com.example.tnenglish.dto.response.UserVocabularyProgressResponse;
 import com.example.tnenglish.dto.response.WordSetProgressStatsResponse;
-import com.example.tnenglish.entity.User;
 import com.example.tnenglish.entity.UserVocabularyProgress;
 import com.example.tnenglish.entity.Vocabulary;
 import com.example.tnenglish.enums.ErrorCode;
@@ -54,15 +53,15 @@ public class UserVocabularyProgressImplement implements UserVocabularyProgressSe
     @Override
     @Transactional
     public UserVocabularyProgressResponse review(Long vocabularyId, ReviewRequest request) {
-        User user = currentUserProvider.getCurrentUser();
+        String userId = currentUserProvider.getCurrentUserId();
         Vocabulary vocabulary = vocabularyRepository.findById(vocabularyId)
                 .orElseThrow(() -> new AppException(ErrorCode.VOCABULARY_NOT_FOUND));
         vocabularyAccessService.assertCanAccessVocabulary(vocabulary);
 
         UserVocabularyProgress progress = progressRepository
-                .findByUserIdAndVocabularyId(user.getId(), vocabularyId)
+                .findByUserIdAndVocabularyId(userId, vocabularyId)
                 .orElseGet(() -> UserVocabularyProgress.builder()
-                        .user(user)
+                        .userId(userId)
                         .vocabulary(vocabulary)
                         .build());
 
@@ -90,7 +89,7 @@ public class UserVocabularyProgressImplement implements UserVocabularyProgressSe
 
         progress = progressRepository.save(progress);
 
-        userDailyActivityService.recordReview(user, newlyLearned);
+        userDailyActivityService.recordReview(userId, newlyLearned);
 
         return progressMapper.toProgressResponse(progress);
     }

@@ -1,0 +1,148 @@
+package com.example.tnenglish.common.autoconfigure;
+
+import com.example.tnenglish.common.config.TnEnglishJwtProperties;
+import com.example.tnenglish.common.config.TnEnglishWebSocketProperties;
+import com.example.tnenglish.common.security.SharedJwtValidator;
+import com.example.tnenglish.common.websocket.JwtHandshakeInterceptor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.messaging.Message;
+import org.springframework.messaging.MessageChannel;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.messaging.simp.config.ChannelRegistration;
+import org.springframework.messaging.simp.config.MessageBrokerRegistry;
+import org.springframework.messaging.simp.stomp.StompCommand;
+import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
+import org.springframework.messaging.support.ChannelInterceptor;
+import org.springframework.messaging.support.MessageHeaderAccessor;
+import org.springframework.util.StringUtils;
+import org.springframework.web.socket.WebSocketHandler;
+import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
+import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
+import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+import org.springframework.web.socket.server.support.DefaultHandshakeHandler;
+
+import java.security.Principal;
+import java.util.Map;
+
+/**
+ * STOMP broker CHUẨN cho mọi service: endpoint cấu hình được
+ * ({@code tnenglish.websocket.endpoint}), xác thực JWT ở handshake
+ * (query token/Authorization) VÀ ở STOMP CONNECT, user prefix /user.
+ *
+ * <p>Service chỉ cần yaml:
+ * <pre>
+ * tnenglish:
+ *   websocket:
+ *     enabled: true
+ *     endpoint: /ws-shadow
+ * </pre>
+ * Service push notification qua {@code SimpMessagingTemplate.convertAndSendToUser(userId, "/queue/...", payload)}.
+ */
+@AutoConfiguration
+@ConditionalOnClass(SimpMessagingTemplate.class)
+@ConditionalOnProperty(prefix = "tnenglish.websocket", name = "enabled", havingValue = "true")
+@EnableConfigurationProperties({TnEnglishJwtProperties.class, TnEnglishWebSocketProperties.class})
+@EnableWebSocketMessageBroker
+@Slf4j
+public class TnEnglishWebSocketAutoConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean
+    SharedJwtValidator sharedJwtValidator(TnEnglishJwtProperties jwtProperties) {
+        return new SharedJwtValidator(jwtProperties.getSecretKey());
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    JwtHandshakeInterceptor jwtHandshakeInterceptor(SharedJwtValidator jwtValidator) {
+        return new JwtHandshakeInterceptor(jwtValidator);
+    }
+
+    @Bean
+    TnEnglishStompConfigurer tnEnglishStompConfigurer(
+            TnEnglishWebSocketProperties properties,
+            JwtHandshakeInterceptor handshakeInterceptor,
+            SharedJwtValidator jwtValidator) {
+        return new TnEnglishStompConfigurer(properties, handshakeInterceptor, jwtValidator);
+    }
+
+    /**
+     * Configurer thật — đăng ký endpoint + broker + xác thực CONNECT.
+     * Package-private static để giữ mọi chi tiết trong thư viện.
+     */
+    static class TnEnglishStompConfigurer implements WebSocketMessageBrokerConfigurer {
+
+        private final TnEnglishWebSocketProperties properties;
+        private final JwtHandshakeInterceptor handshakeInterceptor;
+        private final SharedJwtValidator jwtValidator;
+
+        TnEnglishStompConfigurer(
+                TnEnglishWebSocketProperties properties,
+                JwtHandshakeInterceptor handshakeInterceptor,
+                SharedJwtValidator jwtValidator) {
+            this.properties = properties;
+            this.handshakeInterceptor = handshakeInterceptor;
+            this.jwtValidator = jwtValidator;
+        }
+
+        @Override
+        public void registerStompEndpoints(StompEndpointRegistry registry) {
+            registry.addEndpoint(properties.getEndpoint())
+                    .addInterceptors(handshakeInterceptor)
+                    .setHandshakeHandler(new DefaultHandshakeHandler() {
+                        @Override
+                        protected Principal determineUser(
+                                org.springframework.http.server.ServerHttpRequest request,
+                                WebSocketHandler wsHandler,
+                                Map<String, Object> attributes) {
+                            Object userId = attributes.get(JwtHandshakeInterceptor.USER_ID_ATTRIBUTE);
+                            return userId == null ? null : () -> userId.toString();
+                        }
+                    })
+                    .setAllowedOriginPatterns("*");
+        }
+
+        @Override
+        public void configureMessageBroker(MessageBrokerRegistry config) {
+            config.enableSimpleBroker("/topic", "/queue");
+            config.setApplicationDestinationPrefixes("/app");
+            config.setUserDestinationPrefix("/user");
+        }
+
+        @Override
+        public void configureClientInboundChannel(ChannelRegistration registration) {
+            registration.interceptors(new ChannelInterceptor() {
+                @Override
+                public Message<?> preSend(Message<?> message, MessageChannel channel) {
+                    StompHeaderAccessor accessor =
+                            MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
+                    if (accessor != null && StompCommand.CONNECT.equals(accessor.getCommand())
+                            && accessor.getUser() == null) {
+                        String authHeader = accessor.getFirstNativeHeader("Authorization");
+                        String token = null;
+                        if (StringUtils.hasText(authHeader) && authHeader.startsWith("Bearer ")) {
+                            token = authHeader.substring(7).trim();
+                        } else {
+                            token = accessor.getFirstNativeHeader("token");
+                        }
+                        if (StringUtils.hasText(token) && jwtValidator.validateAccessToken(token)) {
+                            String userId = jwtValidator.getUserId(token);
+                            if (userId != null) {
+                                accessor.setUser(() -> userId);
+                            }
+                        } else {
+                            log.warn("STOMP CONNECT không có token hợp lệ");
+                        }
+                    }
+                    return message;
+                }
+            });
+        }
+    }
+}

@@ -1,7 +1,6 @@
 package com.example.tnenglish.service.interfaces;
 
 import com.example.tnenglish.dto.response.DailyActivityResponse;
-import com.example.tnenglish.entity.User;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -9,7 +8,7 @@ import java.util.List;
 public interface UserDailyActivityService {
 
 
-    DailyActivityResponse recordReview(User user, boolean newlyLearned);
+    DailyActivityResponse recordReview(String userId, boolean newlyLearned);
 
     DailyActivityResponse addStudyMinutes(int minutes);
 

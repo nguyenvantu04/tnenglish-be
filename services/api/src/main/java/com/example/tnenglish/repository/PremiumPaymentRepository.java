@@ -33,15 +33,15 @@ public interface PremiumPaymentRepository extends JpaRepository<PremiumPayment, 
             @Param("status") PremiumPaymentStatus status,
             @Param("after") Instant after);
 
-    @Query("SELECT p FROM PremiumPayment p JOIN FETCH p.user " +
+    @Query("SELECT p FROM PremiumPayment p " +
             "WHERE p.createdAt >= :from AND p.createdAt < :to ORDER BY p.createdAt DESC")
     List<PremiumPayment> findAllPaymentsInRange(@Param("from") Instant from, @Param("to") Instant to);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT p FROM PremiumPayment p JOIN FETCH p.user WHERE p.txnRef = :txnRef")
+    @Query("SELECT p FROM PremiumPayment p WHERE p.txnRef = :txnRef")
     Optional<PremiumPayment> findByTxnRefForUpdate(@Param("txnRef") String txnRef);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT p FROM PremiumPayment p JOIN FETCH p.user WHERE p.orderCode = :orderCode")
+    @Query("SELECT p FROM PremiumPayment p WHERE p.orderCode = :orderCode")
     Optional<PremiumPayment> findByOrderCodeForUpdate(@Param("orderCode") Long orderCode);
 }

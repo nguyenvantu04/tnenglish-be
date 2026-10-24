@@ -1,7 +1,7 @@
 package com.example.tnenglish;
 
-import com.example.tnenglish.entity.User;
-import com.example.tnenglish.enums.Plan;
+import com.example.tnenglish.client.AuthApiClient;
+import com.example.tnenglish.dto.response.InternalUserSummaryView;
 import com.example.tnenglish.enums.Role;
 import com.example.tnenglish.repository.VocabularyRepository;
 import com.example.tnenglish.repository.VocabularySetRepository;
@@ -14,11 +14,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.Instant;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
+/** Sau tách auth: role từ JWT claim, premium từ AuthApiClient (mock). */
 @ExtendWith(MockitoExtension.class)
 class VocabularyAccessServiceTest {
     @Mock
@@ -29,6 +30,8 @@ class VocabularyAccessServiceTest {
     VocabularyRepository vocabularyRepository;
     @Mock
     CurrentUserProvider currentUserProvider;
+    @Mock
+    AuthApiClient authApiClient;
 
     VocabularyAccessService vocabularyAccessService;
 
@@ -38,34 +41,35 @@ class VocabularyAccessServiceTest {
                 vocabularySetRepository,
                 wordSetRepository,
                 vocabularyRepository,
-                currentUserProvider
+                currentUserProvider,
+                authApiClient
         );
+        lenient().when(currentUserProvider.getCurrentUserId()).thenReturn("user-1");
     }
 
     @Test
-    void currentUserHasPremiumAccessChecksRolePlanAndExpiry() {
-        User activePremiumUser = user(Role.USER, Plan.PREMIUM, Instant.now().plusSeconds(3600));
-        when(currentUserProvider.getCurrentUser()).thenReturn(activePremiumUser);
+    void premiumAccessChecksRoleClaimAndPremiumSummary() {
+        // ADMIN theo claim role trong token → true, không cần hỏi auth-service.
+        when(currentUserProvider.getCurrentRole()).thenReturn(Role.ADMIN.name());
         assertThat(vocabularyAccessService.currentUserHasPremiumAccess()).isTrue();
 
-        User expiredPremiumUser = user(Role.USER, Plan.PREMIUM, Instant.now().minusSeconds(3600));
-        when(currentUserProvider.getCurrentUser()).thenReturn(expiredPremiumUser);
-        assertThat(vocabularyAccessService.currentUserHasPremiumAccess()).isFalse();
-
-        User freeUser = user(Role.USER, Plan.FREE, null);
-        when(currentUserProvider.getCurrentUser()).thenReturn(freeUser);
-        assertThat(vocabularyAccessService.currentUserHasPremiumAccess()).isFalse();
-
-        User adminUser = user(Role.ADMIN, Plan.FREE, null);
-        when(currentUserProvider.getCurrentUser()).thenReturn(adminUser);
+        // USER thường + premium còn hạn (auth trả premiumActive=true).
+        when(currentUserProvider.getCurrentRole()).thenReturn(Role.USER.name());
+        when(authApiClient.getSummary("user-1")).thenReturn(summary(true));
         assertThat(vocabularyAccessService.currentUserHasPremiumAccess()).isTrue();
+
+        // USER thường, premium hết hạn.
+        when(authApiClient.getSummary("user-1")).thenReturn(summary(false));
+        assertThat(vocabularyAccessService.currentUserHasPremiumAccess()).isFalse();
+
+        // auth-service không phản hồi → từ chối an toàn.
+        when(authApiClient.getSummary(anyString())).thenReturn(null);
+        assertThat(vocabularyAccessService.currentUserHasPremiumAccess()).isFalse();
     }
 
-    private User user(Role role, Plan plan, Instant premiumExpiresAt) {
-        User user = new User();
-        user.setRole(role);
-        user.setPlan(plan);
-        user.setPremiumExpiresAt(premiumExpiresAt);
-        return user;
+    private InternalUserSummaryView summary(boolean premiumActive) {
+        return new InternalUserSummaryView(
+                "user-1", "a@b.c", "tester", null, Role.USER.name(), 15,
+                "FREE", null, premiumActive, false);
     }
 }

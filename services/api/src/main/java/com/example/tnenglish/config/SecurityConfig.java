@@ -1,6 +1,5 @@
 package com.example.tnenglish.config;
 
-import com.example.tnenglish.service.impl.CustomOAuth2UserImplement;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -25,16 +24,8 @@ import javax.crypto.spec.SecretKeySpec;
 @EnableMethodSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
-    private final OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
-    private final CustomOAuth2UserImplement oAuth2UserService;
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
     private final CustomAccessDeniedHandler customAccessDeniedHandler;
-    public static final String[] PUBLIC_ENDPOINTS = {
-            "/auth/register",
-            "/auth/login",
-            "/auth/refresh",
-            "/auth/logout"
-    };
     @Value("${jwt.secret-key}")
     private String secretKey;
 
@@ -44,8 +35,7 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
-                        .requestMatchers(
+                                .requestMatchers(
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui.html")
@@ -65,10 +55,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/categories/**",
                                 "/vocabulary-sets/**",
-                                "/dictation-lessons/**",
                                 "/uploads/**")
                         .permitAll()
-                        .requestMatchers("/ws", "/ws/**").permitAll()
 
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
@@ -77,12 +65,7 @@ public class SecurityConfig {
                                 .jwtAuthenticationConverter(
                                         jwtAuthenticationConverter()))
                         .authenticationEntryPoint(jwtAuthenticationEntryPoint)
-                        .accessDeniedHandler(customAccessDeniedHandler))
-                .oauth2Login(oauth2 -> oauth2
-                        .userInfoEndpoint(userInfo -> userInfo
-                                .userService(oAuth2UserService))
-                        .successHandler(oAuth2LoginSuccessHandler))
-                .build();
+                        .accessDeniedHandler(customAccessDeniedHandler))                .build();
 
     }
 

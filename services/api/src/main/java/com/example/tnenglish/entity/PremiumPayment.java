@@ -39,9 +39,9 @@ public class PremiumPayment {
     @GeneratedValue(strategy = GenerationType.UUID)
     String id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
-    User user;
+    /** ID người dùng (khớp users.id bên auth-service) — tham chiếu thuần, không FK. */
+    @Column(name = "user_id", nullable = false, length = 36)
+    String userId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "package_type", nullable = false, length = 30)

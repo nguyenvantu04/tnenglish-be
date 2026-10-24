@@ -47,12 +47,9 @@ public class UserVocabularyProgress {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(
-            name = "user_id",
-            nullable = false,
-            foreignKey = @ForeignKey(name = "fk_uvp_user"))
-    User user;
+    /** ID người dùng (khớp users.id bên auth-service) — tham chiếu thuần, không FK. */
+    @Column(name = "user_id", nullable = false, length = 36)
+    String userId;
 
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

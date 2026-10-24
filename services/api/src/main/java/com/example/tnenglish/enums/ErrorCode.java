@@ -4,7 +4,7 @@ import lombok.Getter;
 import org.springframework.http.HttpStatus;
 
 @Getter
-public enum ErrorCode {
+public enum ErrorCode implements com.example.tnenglish.common.exception.ErrorCodeContract {
     USER_ALREADY_EXISTS(1001, "Nguời dùng đã tồn tại", HttpStatus.CONFLICT),
     INVALID_CREDENTIALS(1003, "Thông tin tài khoản hoặc mật khẩu không chính xác", HttpStatus.UNAUTHORIZED),
     INVALID_TOKEN(1004, "Token không hợp lệ", HttpStatus.BAD_REQUEST),
@@ -71,4 +71,14 @@ public enum ErrorCode {
     }
 
 
+
+    @Override
+    public int httpStatus() {
+        return httpStatus.value();
+    }
+
+    @Override
+    public String message() {
+        return message;
+    }
 }

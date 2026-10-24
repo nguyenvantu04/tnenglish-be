@@ -1,0 +1,192 @@
+package com.example.tnenglish.shadowingservice.service;
+
+import com.example.tnenglish.shadowingservice.dto.DictationSentenceClientDto;
+import com.example.tnenglish.shadowingservice.dto.ShadowingAttemptResponse;
+import com.example.tnenglish.shadowingservice.dto.ShadowingWordDetails;
+import com.example.tnenglish.shadowingservice.entity.ShadowingAttempt;
+import com.example.tnenglish.common.exception.AppException;
+import com.example.tnenglish.shadowingservice.exception.ShadowingErrorCode;
+import com.example.tnenglish.shadowingservice.rabbitmq.ShadowingScoringMessage;
+import com.example.tnenglish.shadowingservice.rabbitmq.ShadowingScoringPublisher;
+import com.example.tnenglish.shadowingservice.repository.ShadowingAttemptRepository;
+import com.example.tnenglish.shadowingservice.storage.ShadowingFileStorage;
+import com.example.tnenglish.shadowingservice.util.CurrentUserIdProvider;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Vòng đời một attempt: validate → lưu file → row PENDING → publish job chấm.
+ * Transcript luôn lấy từ api (không tin client), job publish SAU commit.
+ */
+@Service
+@Slf4j
+public class ShadowingAttemptService {
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    private final ShadowingAttemptRepository attemptRepository;
+    private final ShadowingFileStorage storage;
+    private final DictationApiClient dictationApiClient;
+    private final ShadowingScoringPublisher scoringPublisher;
+    private final CurrentUserIdProvider currentUserProvider;
+    private final int maxDurationSeconds;
+    private final int dailyAttemptCap;
+
+    public ShadowingAttemptService(
+            ShadowingAttemptRepository attemptRepository,
+            ShadowingFileStorage storage,
+            DictationApiClient dictationApiClient,
+            ShadowingScoringPublisher scoringPublisher,
+            CurrentUserIdProvider currentUserProvider,
+            @Value("${app.shadowing.max-duration-seconds:120}") int maxDurationSeconds,
+            @Value("${app.shadowing.daily-attempt-cap:100}") int dailyAttemptCap) {
+        this.attemptRepository = attemptRepository;
+        this.storage = storage;
+        this.dictationApiClient = dictationApiClient;
+        this.scoringPublisher = scoringPublisher;
+        this.currentUserProvider = currentUserProvider;
+        this.maxDurationSeconds = maxDurationSeconds;
+        this.dailyAttemptCap = dailyAttemptCap;
+    }
+
+    @Transactional
+    public ShadowingAttemptResponse submit(
+            Long sentenceId, Long lessonId, MultipartFile audio, Integer durationMs) {
+        String userId = currentUserProvider.getCurrentUserId();
+
+        // 1. Đề bài từ api — nguồn sự thật duy nhất về transcript + trạng thái publish.
+        DictationSentenceClientDto sentence = dictationApiClient.fetchSentence(sentenceId);
+        if (sentence.transcript() == null || sentence.transcript().isBlank()) {
+            throw new AppException(ShadowingErrorCode.SENTENCE_NOT_FOUND);
+        }
+        if (!"PUBLISHED".equalsIgnoreCase(
+                sentence.lessonStatus() == null ? "" : sentence.lessonStatus())) {
+            throw new AppException(ShadowingErrorCode.LESSON_NOT_PUBLISHED);
+        }
+
+        // 2. Giới hạn thời lượng + số lượt/người dùng (bảo vệ quota AI free tier).
+        if (durationMs != null && durationMs > maxDurationSeconds * 1000L) {
+            throw new AppException(ShadowingErrorCode.RECORDING_TOO_LONG);
+        }
+        if (attemptRepository.countByUserIdAndCreatedAtAfter(userId, Instant.now().minusSeconds(24 * 3600))
+                >= dailyAttemptCap) {
+            throw new AppException(ShadowingErrorCode.DAILY_LIMIT_REACHED);
+        }
+
+        // 3. Lưu file (validate mime đã normalize bên trong storage).
+        ShadowingFileStorage.StoredAudio stored;
+        try {
+            stored = storage.store(audio);
+        } catch (IllegalArgumentException e) {
+            throw new AppException(ShadowingErrorCode.RECORDING_FILE_INVALID, e.getMessage());
+        }
+
+        // 4. Row PENDING + publish job sau commit (consumer chỉ thấy row đã commit).
+        Long effectiveLessonId = lessonId != null ? lessonId : sentence.lessonId();
+        ShadowingAttempt attempt = attemptRepository.save(ShadowingAttempt.builder()
+                .userId(userId)
+                .lessonId(effectiveLessonId != null ? effectiveLessonId : sentenceId)
+                .sentenceId(sentenceId)
+                .audioUrl(ShadowingFileStorage.audioUrl(stored.fileName()))
+                .mimeType(stored.contentType())
+                .durationMs(durationMs)
+                .status(ShadowingAttempt.STATUS_PENDING)
+                .build());
+
+        scoringPublisher.publish(new ShadowingScoringMessage(
+                attempt.getId(),
+                userId,
+                attempt.getLessonId(),
+                sentenceId,
+                sentence.transcript(),
+                stored.fileName(),
+                stored.contentType()));
+
+        log.info("User {} submit shadowing attempt {} cho câu {}", userId, attempt.getId(), sentenceId);
+        return toResponse(attempt);
+    }
+
+    @Transactional(readOnly = true)
+    public ShadowingAttemptResponse getAttempt(long id) {
+        String userId = currentUserProvider.getCurrentUserId();
+        ShadowingAttempt attempt = attemptRepository.findByIdAndUserId(id, userId)
+                .orElseThrow(() -> new AppException(ShadowingErrorCode.ATTEMPT_NOT_FOUND));
+        return toResponse(attempt);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ShadowingAttemptResponse> getHistory(long sentenceId, int limit) {
+        String userId = currentUserProvider.getCurrentUserId();
+        int safeLimit = Math.min(Math.max(limit, 1), 50);
+        return attemptRepository
+                .findByUserIdAndSentenceIdOrderByCreatedAtDesc(userId, sentenceId, PageRequest.of(0, safeLimit))
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public void deleteAttempt(long id) {
+        String userId = currentUserProvider.getCurrentUserId();
+        ShadowingAttempt attempt = attemptRepository.findByIdAndUserId(id, userId)
+                .orElseThrow(() -> new AppException(ShadowingErrorCode.ATTEMPT_NOT_FOUND));
+        attemptRepository.delete(attempt);
+        // Xóa cả 2 biến thể file (gốc + mp3 transcode) nếu có.
+        deleteFilesQuietly(attempt.getAudioUrl());
+    }
+
+    private void deleteFilesQuietly(String audioUrl) {
+        if (audioUrl == null || audioUrl.isBlank()) {
+            return;
+        }
+        String name = audioUrl.substring(audioUrl.lastIndexOf('/') + 1);
+        java.util.Set<String> names = new java.util.HashSet<>();
+        names.add(name);
+        int dot = name.lastIndexOf('.');
+        if (dot > 0) {
+            String base = name.substring(0, dot);
+            names.add(base + ".mp3");
+            names.add(base + ".webm");
+            names.add(base + ".m4a");
+        }
+        names.forEach(storage::delete);
+    }
+
+    private ShadowingAttemptResponse toResponse(ShadowingAttempt attempt) {
+        ShadowingWordDetails details = null;
+        if (attempt.getWordDetails() != null && !attempt.getWordDetails().isBlank()) {
+            try {
+                details = MAPPER.readValue(attempt.getWordDetails(), ShadowingWordDetails.class);
+            } catch (Exception e) {
+                log.warn("word_details của attempt {} hỏng JSON: {}", attempt.getId(), e.getMessage());
+            }
+        }
+        return new ShadowingAttemptResponse(
+                attempt.getId(),
+                attempt.getLessonId(),
+                attempt.getSentenceId(),
+                attempt.getAudioUrl(),
+                attempt.getMimeType(),
+                attempt.getDurationMs(),
+                attempt.getStatus() == null ? null : attempt.getStatus().toUpperCase(Locale.ROOT),
+                attempt.getScorer(),
+                attempt.getAccuracyScore(),
+                attempt.getFluencyScore(),
+                attempt.getCompletenessScore(),
+                attempt.getProsodyScore(),
+                attempt.getTranscribedText(),
+                details,
+                attempt.getErrorMessage(),
+                attempt.getCreatedAt(),
+                attempt.getScoredAt());
+    }
+}

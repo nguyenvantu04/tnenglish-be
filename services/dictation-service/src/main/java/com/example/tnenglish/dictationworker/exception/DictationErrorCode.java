@@ -1,0 +1,44 @@
+package com.example.tnenglish.dictationworker.exception;
+
+import com.example.tnenglish.common.exception.ErrorCodeContract;
+import org.springframework.http.HttpStatus;
+
+/** Mã lỗi domain dictation — giữ nguyên code số + message của api cũ. */
+public enum DictationErrorCode implements ErrorCodeContract {
+    DICTATION_LESSON_NOT_FOUND(10001, "Không tìm thấy bài nghe", HttpStatus.NOT_FOUND),
+    DICTATION_SENTENCE_NOT_FOUND(10002, "Không tìm thấy câu nghe", HttpStatus.NOT_FOUND),
+    DICTATION_INVALID_YOUTUBE_URL(10003, "YouTube URL không hợp lệ", HttpStatus.BAD_REQUEST),
+    DICTATION_DOWNLOAD_FAILED(10004, "Tải audio từ YouTube thất bại", HttpStatus.INTERNAL_SERVER_ERROR),
+    DICTATION_SPLIT_FAILED(10005, "Cắt audio thất bại", HttpStatus.INTERNAL_SERVER_ERROR),
+    DICTATION_AUDIO_NOT_FOUND(10006, "File audio không tồn tại", HttpStatus.NOT_FOUND),
+    DICTATION_PROCESS_TIMEOUT(10007, "Xử lý audio quá thời gian cho phép", HttpStatus.INTERNAL_SERVER_ERROR),
+    DICTATION_SUBTITLE_PARSE_FAILED(10008, "Parse phụ đề thất bại", HttpStatus.INTERNAL_SERVER_ERROR),
+    DICTATION_LESSON_HAS_SUBMISSIONS(10009, "Bài nghe đã có học sinh làm, không thể sửa hoặc xóa vĩnh viễn", HttpStatus.CONFLICT),
+    DICTATION_LESSON_PROCESSING(10010, "Bài nghe đang được xử lý, không thể sửa lúc này", HttpStatus.CONFLICT),
+    UNAUTHENTICATED(9001, "Bạn cần đăng nhập để thực hiện thao tác này", HttpStatus.UNAUTHORIZED),
+    FORBIDDEN(9002, "Bạn không có quyền truy cập tài nguyên này", HttpStatus.FORBIDDEN);
+
+    private final int code;
+    private final String message;
+    private final HttpStatus httpStatus;
+
+    DictationErrorCode(int code, String message, HttpStatus httpStatus) {
+        this.code = code;
+        this.message = message;
+        this.httpStatus = httpStatus;
+    }
+
+    @Override
+    public int httpStatus() {
+        return httpStatus.value();
+    }
+
+    @Override
+    public String message() {
+        return message;
+    }
+
+    public int getCode() {
+        return code;
+    }
+}

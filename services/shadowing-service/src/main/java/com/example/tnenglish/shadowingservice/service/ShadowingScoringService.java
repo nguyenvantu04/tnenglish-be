@@ -1,0 +1,164 @@
+package com.example.tnenglish.shadowingservice.service;
+
+import com.example.tnenglish.shadowingservice.dto.ShadowingNotification;
+import com.example.tnenglish.shadowingservice.dto.ShadowingWordDetails;
+import com.example.tnenglish.shadowingservice.entity.ShadowingAttempt;
+import com.example.tnenglish.shadowingservice.rabbitmq.ShadowingScoringMessage;
+import com.example.tnenglish.shadowingservice.repository.ShadowingAttemptRepository;
+import com.example.tnenglish.shadowingservice.storage.ShadowingFileStorage;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.Optional;
+
+/**
+ * Orchestrator pipeline chấm điểm một attempt (chạy trong RabbitMQ consumer):
+ *
+ * <pre>
+ *   file gốc (webm/mp4)
+ *     → ffmpeg → mp3 (FE phát universal) + wav 16kHz mono (Azure yêu cầu)
+ *     → azure (nếu có key) HOẶC groq whisper + LCS (fallback)
+ *     → update row (COMPLETED/FAILED) → STOMP notify user
+ * </pre>
+ *
+ * Nguyên tắc xử lý lỗi: lỗi AI/ffmpeg KHÔNG ném ra ngoài — attempt chuyển FAILED
+ * kèm error message, user nhận thông báo và có thể thử lại. Chỉ lỗi hạ tầng
+ * không lường trước (mất DB...) mới ném để RabbitMQ retry/DLQ.
+ */
+@Service
+@Slf4j
+public class ShadowingScoringService {
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    private final ShadowingAttemptRepository attemptRepository;
+    private final ShadowingFileStorage storage;
+    private final AudioTranscoder transcoder;
+    private final AzurePronunciationAssessor azureAssessor;
+    private final GroqWhisperClient groqWhisperClient;
+    private final LcsWordScorer lcsWordScorer;
+
+    public ShadowingScoringService(
+            ShadowingAttemptRepository attemptRepository,
+            ShadowingFileStorage storage,
+            AudioTranscoder transcoder,
+            AzurePronunciationAssessor azureAssessor,
+            GroqWhisperClient groqWhisperClient,
+            LcsWordScorer lcsWordScorer) {
+        this.attemptRepository = attemptRepository;
+        this.storage = storage;
+        this.transcoder = transcoder;
+        this.azureAssessor = azureAssessor;
+        this.groqWhisperClient = groqWhisperClient;
+        this.lcsWordScorer = lcsWordScorer;
+    }
+
+    /** Xử lý 1 job — idempotent: attempt đã COMPLETED thì bỏ qua (replay/DLQ an toàn). */
+    public Optional<ShadowingNotification> process(ShadowingScoringMessage message) {
+        Optional<ShadowingAttempt> existing = attemptRepository.findById(message.attemptId());
+        if (existing.isEmpty()) {
+            log.error("Attempt {} không tồn tại — bỏ job (có thể bị xóa bởi cleanup)", message.attemptId());
+            return Optional.empty();
+        }
+        ShadowingAttempt attempt = existing.get();
+        if (ShadowingAttempt.STATUS_COMPLETED.equals(attempt.getStatus())) {
+            log.info("Attempt {} đã COMPLETED — bỏ qua job trùng", attempt.getId());
+            return Optional.empty();
+        }
+
+        try {
+            scoreAttempt(attempt, message);
+        } catch (Exception e) {
+            log.warn("Chấm attempt {} thất bại: {}", attempt.getId(), e.getMessage(), e);
+            attempt.setStatus(ShadowingAttempt.STATUS_FAILED);
+            attempt.setErrorMessage(abbreviate(e.getMessage()));
+        }
+
+        attempt.setScoredAt(Instant.now());
+        attemptRepository.save(attempt);
+        return Optional.of(new ShadowingNotification(
+                attempt.getId(),
+                attempt.getSentenceId(),
+                ShadowingAttempt.STATUS_COMPLETED.equals(attempt.getStatus())
+                        ? ShadowingNotification.STATUS_COMPLETED
+                        : ShadowingNotification.STATUS_FAILED,
+                attempt.getErrorMessage()));
+    }
+
+    /** Toàn bộ bước chấm — mọi exception ở đây đều quy về FAILED. */
+    private void scoreAttempt(ShadowingAttempt attempt, ShadowingScoringMessage message) throws Exception {
+        Path original = storage.resolve(message.audioFileName());
+
+        // 1. Transcode mp3 để FE phát được trên mọi trình duyệt. Nếu ffmpeg lỗi thì
+        //    vẫn tiếp tục chấm bằng file gốc (Groq đọc được webm/mp4) — chỉ FE Safari
+        //    có thể không phát lại được webm của Chrome.
+        Path playable;
+        try {
+            playable = transcoder.toMp3(original);
+            attempt.setAudioUrl(ShadowingFileStorage.audioUrl(playable.getFileName().toString()));
+        } catch (Exception transcodeEx) {
+            log.warn("Transcode mp3 thất bại cho attempt {} (dùng file gốc): {}",
+                    attempt.getId(), transcodeEx.getMessage());
+            playable = original;
+        }
+
+        // 2. Chấm bằng engine khả dụng.
+        ShadowingWordDetails details;
+        if (azureAssessor.isConfigured()) {
+            details = assessWithAzure(attempt, message, original);
+        } else {
+            details = assessWithWhisper(attempt, message, playable);
+        }
+        attempt.setWordDetails(MAPPER.writeValueAsString(details));
+        attempt.setStatus(ShadowingAttempt.STATUS_COMPLETED);
+        attempt.setErrorMessage(null);
+    }
+
+    private ShadowingWordDetails assessWithAzure(
+            ShadowingAttempt attempt, ShadowingScoringMessage message, Path original) throws Exception {
+        Path wav = AudioTranscoder.tempWav(original);
+        try {
+            transcoder.toWav16kMono(original, wav);
+            AzurePronunciationAssessor.Assessment assessment =
+                    azureAssessor.assess(wav, message.transcript());
+
+            attempt.setScorer(ShadowingAttempt.SCORER_AZURE);
+            attempt.setAccuracyScore(assessment.accuracyScore());
+            attempt.setFluencyScore(assessment.fluencyScore());
+            attempt.setCompletenessScore(assessment.completenessScore());
+            attempt.setProsodyScore(assessment.prosodyScore());
+            return new ShadowingWordDetails(
+                    ShadowingAttempt.SCORER_AZURE, assessment.words());
+        } finally {
+            Files.deleteIfExists(wav);
+        }
+    }
+
+    private ShadowingWordDetails assessWithWhisper(
+            ShadowingAttempt attempt, ShadowingScoringMessage message, Path playable) throws Exception {
+        String mimeType = message.mimeType() != null ? message.mimeType() : "audio/mpeg";
+        String spokenText = groqWhisperClient.transcribe(playable, mimeType);
+
+        LcsWordScorer.ScoreResult score = lcsWordScorer.score(spokenText, message.transcript());
+
+        attempt.setScorer(ShadowingAttempt.SCORER_WHISPER);
+        attempt.setAccuracyScore(score.accuracy());
+        attempt.setFluencyScore(null);
+        attempt.setCompletenessScore(null);
+        attempt.setProsodyScore(null);
+        attempt.setTranscribedText(abbreviate(spokenText));
+        return new ShadowingWordDetails(
+                ShadowingAttempt.SCORER_WHISPER, lcsWordScorer.toWordDetails(score.diffs()));
+    }
+
+    private static String abbreviate(String s) {
+        if (s == null) {
+            return null;
+        }
+        return s.length() > 450 ? s.substring(0, 450) : s;
+    }
+}

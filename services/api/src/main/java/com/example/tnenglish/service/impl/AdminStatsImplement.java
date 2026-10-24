@@ -1,13 +1,12 @@
 package com.example.tnenglish.service.impl;
 
 import com.example.tnenglish.dto.response.AdminDashboardStatsResponse;
-import com.example.tnenglish.enums.Plan;
+import com.example.tnenglish.dto.response.InternalUserStatsView;
 import com.example.tnenglish.enums.PremiumPaymentStatus;
 import com.example.tnenglish.enums.VocabularyStatus;
 import com.example.tnenglish.repository.CategoryRepository;
 import com.example.tnenglish.repository.PremiumPaymentRepository;
 import com.example.tnenglish.repository.UserDailyActivityRepository;
-import com.example.tnenglish.repository.UserRepository;
 import com.example.tnenglish.repository.UserVocabularyProgressRepository;
 import com.example.tnenglish.repository.VocabularyRepository;
 import com.example.tnenglish.repository.VocabularySetRepository;
@@ -31,7 +30,7 @@ public class AdminStatsImplement implements AdminStatsService {
 
     private static final ZoneId VN_ZONE = ZoneId.of("Asia/Saigon");
 
-    UserRepository userRepository;
+    com.example.tnenglish.client.AuthApiClient authApiClient;
     CategoryRepository categoryRepository;
     VocabularySetRepository vocabularySetRepository;
     WordSetRepository wordSetRepository;
@@ -43,16 +42,15 @@ public class AdminStatsImplement implements AdminStatsService {
     @Override
     @Transactional(readOnly = true)
     public AdminDashboardStatsResponse getDashboardStats() {
-        Instant now = Instant.now();
         Instant startOfDay = LocalDate.now(VN_ZONE).atStartOfDay(VN_ZONE).toInstant();
         Instant startOfWeek = startOfDay.minus(
                 LocalDate.now(VN_ZONE).getDayOfWeek().getValue() - 1, ChronoUnit.DAYS);
         Instant startOfMonth = LocalDate.now(VN_ZONE).withDayOfMonth(1)
                 .atStartOfDay(VN_ZONE).toInstant();
 
-        long activePremiumUsers = userRepository
-                .countByPlanAndPremiumExpiresAtAfterAndDeactivatedAtIsNull(Plan.PREMIUM, now);
-        long expiredPremiumUsers = userRepository.countExpiredOrInvalidPremiumUsers(Plan.PREMIUM, now);
+        InternalUserStatsView userStats = authApiClient.getStats();
+        long activePremiumUsers = userStats == null ? 0 : userStats.activePremiumUsers();
+        long expiredPremiumUsers = userStats == null ? 0 : userStats.expiredPremiumUsers();
         long premiumPayments = premiumPaymentRepository.countByStatus(PremiumPaymentStatus.PAID);
         long premiumRevenueTotalVnd = safeLong(
                 premiumPaymentRepository.sumAmountVndByStatus(PremiumPaymentStatus.PAID));
@@ -62,11 +60,11 @@ public class AdminStatsImplement implements AdminStatsService {
                 premiumPaymentRepository.sumAmountVndByStatusAndPaidAtAfter(PremiumPaymentStatus.PAID, startOfMonth));
 
         return new AdminDashboardStatsResponse(
-                userRepository.count(),
-                userRepository.countByDeactivatedAtIsNull(),
-                userRepository.countByCreatedAtAfter(startOfDay),
-                userRepository.countByCreatedAtAfter(startOfWeek),
-                userRepository.countByCreatedAtAfter(startOfMonth),
+                userStats == null ? 0 : userStats.totalUsers(),
+                userStats == null ? 0 : userStats.activeUsers(),
+                userStats == null ? 0 : userStats.newUsersToday(),
+                userStats == null ? 0 : userStats.newUsersThisWeek(),
+                userStats == null ? 0 : userStats.newUsersThisMonth(),
                 userDailyActivityRepository.countDistinctUsersByActivityDate(LocalDate.now(VN_ZONE)),
                 categoryRepository.count(),
                 vocabularySetRepository.count(),

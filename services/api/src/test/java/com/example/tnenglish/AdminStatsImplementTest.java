@@ -1,13 +1,13 @@
 package com.example.tnenglish;
 
 import com.example.tnenglish.dto.response.AdminDashboardStatsResponse;
-import com.example.tnenglish.enums.Plan;
 import com.example.tnenglish.enums.PremiumPaymentStatus;
 import com.example.tnenglish.enums.VocabularyStatus;
 import com.example.tnenglish.repository.CategoryRepository;
 import com.example.tnenglish.repository.PremiumPaymentRepository;
 import com.example.tnenglish.repository.UserDailyActivityRepository;
-import com.example.tnenglish.repository.UserRepository;
+import com.example.tnenglish.client.AuthApiClient;
+import com.example.tnenglish.dto.response.InternalUserStatsView;
 import com.example.tnenglish.repository.UserVocabularyProgressRepository;
 import com.example.tnenglish.repository.VocabularyRepository;
 import com.example.tnenglish.repository.VocabularySetRepository;
@@ -31,7 +31,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class AdminStatsImplementTest {
     @Mock
-    UserRepository userRepository;
+    AuthApiClient authApiClient;
     @Mock
     CategoryRepository categoryRepository;
     @Mock
@@ -52,7 +52,7 @@ class AdminStatsImplementTest {
     @BeforeEach
     void setUp() {
         adminStatsService = new AdminStatsImplement(
-                userRepository,
+                authApiClient,
                 categoryRepository,
                 vocabularySetRepository,
                 wordSetRepository,
@@ -65,13 +65,9 @@ class AdminStatsImplementTest {
 
     @Test
     void getDashboardStatsIncludesPremiumUsersAndPaidRevenue() {
-        when(userRepository.count()).thenReturn(120L);
-        when(userRepository.countByDeactivatedAtIsNull()).thenReturn(110L);
-        when(userRepository.countByCreatedAtAfter(any(Instant.class))).thenReturn(2L, 9L, 25L);
-        when(userRepository.countByPlanAndPremiumExpiresAtAfterAndDeactivatedAtIsNull(eq(Plan.PREMIUM), any(Instant.class)))
-                .thenReturn(18L);
-        when(userRepository.countExpiredOrInvalidPremiumUsers(eq(Plan.PREMIUM), any(Instant.class)))
-                .thenReturn(4L);
+        // Số liệu user giờ đến từ auth-service (internal stats, mock ở đây).
+        when(authApiClient.getStats()).thenReturn(new InternalUserStatsView(
+                120L, 110L, 2L, 9L, 25L, 18L, 4L));
         when(userDailyActivityRepository.countDistinctUsersByActivityDate(any(LocalDate.class))).thenReturn(32L);
         when(categoryRepository.count()).thenReturn(6L);
         when(vocabularySetRepository.count()).thenReturn(14L);

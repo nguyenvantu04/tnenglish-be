@@ -9,14 +9,35 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class GatewayRoutes {
 
+    /**
+     * Thứ tự route = độ ưu tiên: shadowing phải đứng TRƯỚC catch-all /** của api
+     * thì /shadowing/** và /ws-shadow/** mới tới được microservice shadowing-service.
+     */
     @Bean
     RouteLocator backendRoutes(
             RouteLocatorBuilder builder,
-            @Value("${services.api.url:http://localhost:8081}") String apiUrl) {
+            @Value("${services.api.url:http://localhost:8081}") String apiUrl,
+            @Value("${services.shadowing.url:http://localhost:8082}") String shadowingUrl,
+            @Value("${services.auth.url:http://localhost:8083}") String authUrl,
+            @Value("${services.dictation.url:http://localhost:8084}") String dictationUrl) {
         return builder.routes()
-                .route("api-websocket", route -> route
+                .route("dictation-websocket", route -> route
                         .path("/ws", "/ws/**")
-                        .uri(apiUrl.replaceFirst("^http", "ws")))
+                        .uri(dictationUrl.replaceFirst("^http", "ws")))
+                .route("dictation-service", route -> route
+                        .path("/dictation-lessons/**", "/admin/dictation-lessons/**")
+                        .uri(dictationUrl))
+                .route("shadowing-websocket", route -> route
+                        .path("/ws-shadow", "/ws-shadow/**")
+                        .uri(shadowingUrl.replaceFirst("^http", "ws")))
+                // Identity: /admin/users phải đứng TRƯỚC route /shadowing và catch-all.
+                .route("auth-service", route -> route
+                        .path("/auth/**", "/oauth2/**", "/login/oauth2/**",
+                                "/users/**", "/admin/users/**")
+                        .uri(authUrl))
+                .route("shadowing-service", route -> route
+                        .path("/shadowing/**")
+                        .uri(shadowingUrl))
                 .route("api-service", route -> route
                         .path("/**")
                         .uri(apiUrl))

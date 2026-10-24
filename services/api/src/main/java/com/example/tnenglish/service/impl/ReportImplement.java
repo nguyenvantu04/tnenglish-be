@@ -1,6 +1,7 @@
 package com.example.tnenglish.service.impl;
 
 import com.example.tnenglish.dto.response.PremiumRevenueReportItemDTO;
+import com.example.tnenglish.dto.response.InternalUserSummaryView;
 import com.example.tnenglish.entity.PremiumPayment;
 import com.example.tnenglish.enums.ErrorCode;
 import com.example.tnenglish.enums.PremiumPaymentStatus;
@@ -55,6 +56,7 @@ public class ReportImplement implements ReportService {
     private static final ConcurrentHashMap<String, JasperReport> REPORT_CACHE = new ConcurrentHashMap<>();
 
     PremiumPaymentRepository premiumPaymentRepository;
+    com.example.tnenglish.client.AuthApiClient authApiClient;
 
     @Override
     @Transactional(readOnly = true)
@@ -98,9 +100,10 @@ public class ReportImplement implements ReportService {
 
 
     private PremiumRevenueReportItemDTO mapToReportItem(PremiumPayment p) {
+        InternalUserSummaryView payer = authApiClient.getSummary(p.getUserId());
         return PremiumRevenueReportItemDTO.builder()
-                .userName(p.getUser().getUserName())
-                .userEmail(p.getUser().getEmail())
+                .userName(payer == null ? p.getUserId() : payer.userName())
+                .userEmail(payer == null ? "" : payer.email())
                 .packageType(p.getPackageType().name())
                 .packageLabel(mapPackageLabel(p.getPackageType().name()))
                 .amountVnd(p.getAmountVnd())

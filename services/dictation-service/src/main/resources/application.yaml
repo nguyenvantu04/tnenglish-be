@@ -1,8 +1,21 @@
+server:
+  # Full service: web (REST dictation + STOMP /ws) + worker (RabbitMQ consumer) chung JVM.
+  port: ${SERVER_PORT:8084}
 spring:
   application:
     name: tnenglish-dictation-service
-  main:
-    web-application-type: none
+  datasource:
+    # DB RIÊNG của dictation (dbchangelog/012): lessons/sentences/results.
+    url: jdbc:sqlserver://localhost:1433;databaseName=tnenglish_dictation;encrypt=false;trustServerCertificate=true
+    username: ${DICTATION_DB_USERNAME:sa}
+    password: ${DICTATION_DB_PASSWORD:123456a@}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        use_nationalized_character_data: true
+    show-sql: false
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
@@ -19,15 +32,29 @@ spring:
           max-interval: 10000
         default-requeue-rejected: false
 
+# Thư viện dùng chung: security (JWT HS512), websocket /ws (FE video-notification), exception handler.
+tnenglish:
+  jwt:
+    secret-key: ${JWT_SECRET_KEY:your-256-bit-secret-key-at-least-64-characters-long-for-hs512-signing}
+  security:
+    enabled: true
+    permit-all: /error,/ws,/ws/**
+    permit-get: /dictation-lessons/**
+  websocket:
+    enabled: true
+    endpoint: /ws
+  exception-handler:
+    enabled: true
+
 app:
   dictation:
-    # PHẢI trỏ tới CÙNG thư mục mà API expose dưới /uploads,
-    # và dùng CÙNG biến môi trường với api (DICTATION_UPLOAD_ROOT).
-    # Đường dẫn TƯƠNG ĐỐI tính theo workdir của tiến trình nên
-    # file ghi ra chỗ khác ⇒ FE nhận 404 (lỗi đã gặp ở lesson 37).
+    # PHẢI trỏ tới CÙNG thư mục api đang expose /uploads (FE phát audio từ đây qua gateway).
     upload-dir: ${DICTATION_UPLOAD_ROOT:C:/tnenglish/be-tnenglish/uploads}/dictation
     yt-dlp-path: ${YT_DLP_PATH:yt-dlp}
     ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
-    # Groq Cloud Whisper. Sử dụng key mặc định hoặc ghi đè qua biến môi trường GROQ_API_KEY.
     groq-api-key: ${GROQ_API_KEY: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}
     groq-model: ${GROQ_WHISPER_MODEL:whisper-large-v3-turbo}
+
+logging:
+  level:
+    com.example.tnenglish.dictationworker: INFO

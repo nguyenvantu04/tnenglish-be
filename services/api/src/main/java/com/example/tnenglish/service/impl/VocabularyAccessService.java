@@ -1,6 +1,7 @@
 package com.example.tnenglish.service.impl;
 
-import com.example.tnenglish.entity.User;
+import com.example.tnenglish.client.AuthApiClient;
+import com.example.tnenglish.dto.response.InternalUserSummaryView;
 import com.example.tnenglish.entity.Vocabulary;
 import com.example.tnenglish.entity.VocabularySet;
 import com.example.tnenglish.entity.WordSet;
@@ -31,6 +32,7 @@ public class VocabularyAccessService {
     WordSetRepository wordSetRepository;
     VocabularyRepository vocabularyRepository;
     CurrentUserProvider currentUserProvider;
+    AuthApiClient authApiClient;
 
     public void assertCanAccessVocabularySetId(Long vocabularySetId) {
         VocabularySet vocabularySet = vocabularySetRepository.findById(vocabularySetId)
@@ -79,7 +81,11 @@ public class VocabularyAccessService {
     }
 
     public boolean currentUserHasPremiumAccess() {
-        User user = currentUserProvider.getCurrentUser();
-        return user.getRole() == Role.ADMIN || user.hasActivePremium(Instant.now());
+        // Role đọc thẳng từ JWT claim; premium (dữ liệu động) hỏi auth-service qua cache 30s.
+        if (Role.ADMIN.name().equals(currentUserProvider.getCurrentRole())) {
+            return true;
+        }
+        InternalUserSummaryView summary = authApiClient.getSummary(currentUserProvider.getCurrentUserId());
+        return summary != null && summary.hasPremium();
     }
 }

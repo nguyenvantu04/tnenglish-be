@@ -19,17 +19,19 @@ public interface UserDailyActivityRepository extends JpaRepository<UserDailyActi
     List<UserDailyActivity> findByUserIdAndActivityDateBetweenOrderByActivityDateAsc(
             String userId, LocalDate from, LocalDate to);
 
-    @Query("SELECT COUNT(DISTINCT a.user.id) FROM UserDailyActivity a WHERE a.activityDate = :date")
+    @Query("SELECT COUNT(DISTINCT a.userId) FROM UserDailyActivity a WHERE a.activityDate = :date")
     long countDistinctUsersByActivityDate(@Param("date") LocalDate date);
 
-    @Query("SELECT a.user.id AS userId, a.user.userName AS userName, a.user.avatarUrl AS avatarUrl, " +
-            "SUM(a.studyMinutes) AS totalStudyMinutes " +
+    /**
+     * Sau tách auth-service, api không còn join users — JPQL chỉ nhóm theo userId;
+     * userName/avatarUrl lấy enrich qua AuthApiClient (đồng thời lọc user deactivated).
+     */
+    @Query("SELECT a.userId AS userId, SUM(a.studyMinutes) AS totalStudyMinutes " +
             "FROM UserDailyActivity a " +
             "WHERE a.activityDate BETWEEN :from AND :to " +
-            "AND a.user.deactivatedAt IS NULL " +
-            "GROUP BY a.user.id, a.user.userName, a.user.avatarUrl " +
+            "GROUP BY a.userId " +
             "HAVING SUM(a.studyMinutes) > 0 " +
-            "ORDER BY SUM(a.studyMinutes) DESC, a.user.userName ASC, a.user.id ASC")
+            "ORDER BY SUM(a.studyMinutes) DESC, a.userId ASC")
     List<WeeklyStudyMinutesLeaderboardRow> findWeeklyStudyMinutesLeaderboardRows(
             @Param("from") LocalDate from,
             @Param("to") LocalDate to

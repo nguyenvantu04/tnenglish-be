@@ -1,0 +1,86 @@
+server:
+  # Port nội bộ — gateway :8080 route /shadowing/** và /ws-shadow/** sang đây.
+  port: ${SERVER_PORT:8082}
+spring:
+  application:
+    name: tnenglish-shadowing-service
+  datasource:
+    url: jdbc:sqlserver://localhost:1433;databaseName=tnenglish;encrypt=false;trustServerCertificate=true
+    username: sa
+    password: 123456a@
+  jpa:
+    hibernate:
+      # Bảng shadowing_attempts đã được tạo bằng dbchangelog/010; ddl-auto chỉ bổ khuyết.
+      ddl-auto: update
+    properties:
+      hibernate:
+        use_nationalized_character_data: true
+    show-sql: false
+  servlet:
+    multipart:
+      # Bản ghi shadowing ngắn (≤120s, opus/aac nén tốt) — 10MB dư sức, khớp giới hạn của Groq free tier 25MB.
+      max-file-size: 10MB
+      max-request-size: 10MB
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        # Tự consume queue scoring của chính service: tách HTTP request khỏi AI,
+        # lỗi Groq/Azure không ảnh hưởng request path. Retry 3 lần rồi DLQ (pattern dictation).
+        acknowledge-mode: auto
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 2000
+          multiplier: 2
+          max-interval: 10000
+        default-requeue-rejected: false
+
+# Cấu hình thư viện dùng chung tnenglish-common:
+#   security  → stateless JWT HS512 (không cần viết SecurityConfig nữa)
+#   websocket → STOMP broker /ws-shadow + xác thực JWT handshake + CONNECT
+#   exception-handler → GlobalExceptionHandler chuẩn (AppException/validation/catch-all)
+tnenglish:
+  jwt:
+    # PHẢI trùng secret với api để đọc được cùng loại JWT FE gửi kèm Authorization.
+    secret-key: ${JWT_SECRET_KEY:your-256-bit-secret-key-at-least-64-characters-long-for-hs512-signing}
+  security:
+    enabled: true
+    # Handshake WS tự xác thực bằng token trong interceptor; file ghi âm public theo UUID.
+    permit-all: /error,/ws-shadow,/ws-shadow/**
+    permit-get: /shadowing/audio/**
+  websocket:
+    enabled: true
+    endpoint: /ws-shadow
+  exception-handler:
+    enabled: true
+
+app:
+  shadowing:
+    # Thư mục riêng của service (không dùng chung layout với api). Service tự serve qua /shadowing/audio/**.
+    upload-dir: ${SHADOWING_UPLOAD_ROOT:C:/tnenglish/be-tnenglish/uploads}/shadowing
+    # Content-Type sau khi normalize (bỏ phần ;codecs=... của MediaRecorder) phải nằm trong danh sách này.
+    allowed-audio-types: audio/webm,audio/mp4,audio/x-m4a,audio/m4a,audio/wav,audio/x-wav,audio/mpeg,audio/ogg
+    # Giới hạn thời lượng bản ghi — chống lạm dụng + giữ file nhỏ.
+    max-duration-seconds: 120
+    # Giới hạn số lần ghi âm mỗi ngày cho một user — bảo vệ quota Groq/Azure free tier.
+    daily-attempt-cap: 100
+    # Job dọn dẹp hằng ngày: xóa bản ghi cũ, giữ K bản mới nhất mỗi câu.
+    retention-days: 30
+    keep-per-sentence: 10
+    ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
+    # Azure Speech Pronunciation Assessment. Key rỗng → tự fallback sang Groq Whisper.
+    azure-region: ${AZURE_SPEECH_REGION:southeastasia}
+    azure-speech-key: ${AZURE_SPEECH_KEY:}
+    groq-api-key: ${GROQ_API_KEY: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}
+    groq-model: ${GROQ_WHISPER_MODEL:whisper-large-v3-turbo}
+  dictation:
+    # Gọi dictation-service TRỰC TIẾP (không qua gateway) để lấy transcript câu khi submit.
+    base-url: ${DICTATION_SERVICE_URL:http://localhost:8084}
+
+logging:
+  level:
+    com.example.tnenglish.shadowingservice: INFO

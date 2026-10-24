@@ -13,7 +13,10 @@
 
     <modules>
         <module>gateway</module>
+        <module>common</module>
         <module>services/api</module>
         <module>services/dictation-service</module>
+        <module>services/shadowing-service</module>
+        <module>services/auth-service</module>
     </modules>
 </project>

@@ -1,0 +1,55 @@
+server:
+  # Port nội bộ — gateway :8080 route /auth/**, /users/**, /admin/users/**, /oauth2/** sang đây.
+  port: ${SERVER_PORT:8083}
+spring:
+  application:
+    name: tnenglish-auth-service
+  datasource:
+    # DATABASE RIÊNG của identity: users + refresh_token (đã dời bằng dbchangelog/011).
+    url: jdbc:sqlserver://localhost:1433;databaseName=tnenglish_auth;encrypt=false;trustServerCertificate=true
+    username: ${AUTH_DB_USERNAME:sa}
+    password: ${AUTH_DB_PASSWORD:123456a@}
+  jpa:
+    hibernate:
+      # Bảng đã tạo bằng changelog 011; ddl-auto chỉ hiệu chỉnh lệch nhỏ khi cần.
+      ddl-auto: update
+    properties:
+      hibernate:
+        use_nationalized_character_data: true
+    show-sql: false
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID:774170638991-nbr82a8200mfaq6g00700icvo895b9cn.apps.googleusercontent.com}
+            client-secret: ${GOOGLE_CLIENT_SECRET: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}
+            scope:
+              - email
+              - profile
+            # Qua gateway :8080 (FE redirect tới /oauth2/authorization/google trên gateway).
+            redirect-uri: http://localhost:8080/login/oauth2/code/google
+
+tnenglish:
+  jwt:
+    # Secret HS512 dùng chung toàn hệ thống — token cấp ở đây được mọi service verify qua common.
+    secret-key: ${JWT_SECRET_KEY:your-256-bit-secret-key-at-least-64-characters-long-for-hs512-signing}
+  exception-handler:
+    enabled: true
+
+app:
+  admin:
+    email: ${ADMIN_EMAIL:admin@tnenglish.com}
+    password: ${ADMIN_PASSWORD:Admin123456@}
+  init-admin:
+    enabled: true
+  oauth:
+    # Trang FE nhận kết quả OAuth (cookie access/refresh) sau khi login Google thành công.
+    frontend-redirect-url: ${OAUTH_FRONTEND_REDIRECT_URL:http://localhost:4200/auth/callback}
+  internal:
+    # Shared secret cho api gọi /internal/** (header X-Internal-Token) — đổi khi deploy!
+    token: ${INTERNAL_API_TOKEN:dev-internal-token-change-me}
+
+logging:
+  level:
+    com.example.tnenglish.authservice: INFO
