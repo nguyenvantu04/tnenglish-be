@@ -38,7 +38,7 @@ app:
   init-admin:
     enabled: true
   upload:
-    dir: ${DICTATION_UPLOAD_ROOT:C:/tnenglish/be-tnenglish/uploads}
+    dir: ${DICTATION_UPLOAD_ROOT:./uploads}
     allowed-types: image/jpeg,image/png,image/gif,image/webp,audio/mpeg,audio/wav,audio/ogg
 premium:
   packages:

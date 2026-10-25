@@ -61,7 +61,7 @@ tnenglish:
 app:
   shadowing:
     # Thư mục riêng của service (không dùng chung layout với api). Service tự serve qua /shadowing/audio/**.
-    upload-dir: ${SHADOWING_UPLOAD_ROOT:C:/tnenglish/be-tnenglish/uploads}/shadowing
+    upload-dir: ${SHADOWING_UPLOAD_ROOT:./uploads}/shadowing
     # Content-Type sau khi normalize (bỏ phần ;codecs=... của MediaRecorder) phải nằm trong danh sách này.
     allowed-audio-types: audio/webm,audio/mp4,audio/x-m4a,audio/m4a,audio/wav,audio/x-wav,audio/mpeg,audio/ogg
     # Giới hạn thời lượng bản ghi — chống lạm dụng + giữ file nhỏ.

@@ -1,7 +1,7 @@
 package com.example.tnenglish.dictationworker.config;
 
-import com.example.tnenglish.dictationworker.message.DictationProcessingCompletedMessage;
-import com.example.tnenglish.dictationworker.message.DictationVideoDownloadMessage;
+import com.example.tnenglish.dictationworker.rabbitmq.message.DictationProcessingCompletedMessage;
+import com.example.tnenglish.dictationworker.rabbitmq.message.DictationVideoDownloadMessage;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.DirectExchange;

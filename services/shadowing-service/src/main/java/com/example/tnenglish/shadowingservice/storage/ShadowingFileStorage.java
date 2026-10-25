@@ -35,7 +35,7 @@ public class ShadowingFileStorage {
     private final Set<String> allowedTypes;
 
     public ShadowingFileStorage(
-            @Value("${app.shadowing.upload-dir}") String uploadDir,
+            @Value("${app.shadowing.upload-dir:./uploads/shadowing}") String uploadDir,
             @Value("${app.shadowing.allowed-audio-types}") String allowedTypesStr) {
         this.rootDir = Paths.get(uploadDir).toAbsolutePath().normalize();
         this.allowedTypes = Set.of(allowedTypesStr.split(","));

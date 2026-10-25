@@ -28,7 +28,7 @@ shadowing-service: RabbitMQ exchange shadowing.exchange (tự publish → tự c
 | `AZURE_SPEECH_KEY` | (rỗng) | Key Azure Speech. **Có key** → chấm chuẩn pronunciation assessment (điểm từng từ + từng phoneme, fluency/completeness/prosody). **Rỗng** → tự fallback Groq Whisper (chỉ so khớp từ). Tạo free: portal.azure.com → Create resource → Speech → tier F0 (5h audio/tháng free). |
 | `AZURE_SPEECH_REGION` | `southeastasia` | Region của resource Azure Speech. |
 | `GROQ_API_KEY` | key hiện có | Whisper fallback (dùng chung key dictation). |
-| `SHADOWING_UPLOAD_ROOT` | `C:/tnenglish/be-tnenglish/uploads` | Gốc thư mục lưu ghi âm (service ghi vào `{root}/shadowing`). |
+| `SHADOWING_UPLOAD_ROOT` | `./uploads` (tương đối thư mục `be-tnenglish/`) | Gốc thư mục lưu ghi âm (service ghi vào `{root}/shadowing`). Chạy các service từ thư mục `be-tnenglish/` để path tương đối luôn đúng — set biến này thành path tuyệt đối nếu cần vị trí khác. |
 | `JWT_SECRET_KEY` | giống api | Secret HS512 — phải trùng api thì FE mới gọi được. |
 
 ## 3.1. Code dùng chung từ module `common`

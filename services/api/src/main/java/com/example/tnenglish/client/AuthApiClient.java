@@ -6,6 +6,7 @@ import com.example.tnenglish.enums.PremiumPackage;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
@@ -31,6 +32,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public class AuthApiClient {
 
     private static final ObjectMapper MAPPER = new ObjectMapper()
+            // Cần JavaTimeModule để (de)serialize java.time.Instant (premiumExpiresAt...) của auth-service.
+            .registerModule(new JavaTimeModule())
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
     private static final long CACHE_TTL_SECONDS = 30;
 

@@ -23,6 +23,7 @@ import java.time.Instant;
 public class RefreshToken {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(length = 36)
     String id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

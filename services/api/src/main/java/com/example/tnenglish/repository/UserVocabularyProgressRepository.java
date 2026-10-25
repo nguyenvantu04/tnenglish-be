@@ -28,7 +28,7 @@ public interface UserVocabularyProgressRepository extends JpaRepository<UserVoca
                         "JOIN vocabularies v ON v.id = p.vocabulary_id " +
                         "JOIN word_sets ws ON ws.id = v.word_set_id " +
                         "JOIN vocabulary_sets vs ON vs.id = ws.vocabulary_set_id " +
-                        "WHERE p.userId = :userId AND p.status <> :status " +
+                        "WHERE p.user_id = :userId AND p.status <> :status " +
                         "AND vs.is_published = 1 " +
                         "AND (:includePremium = 1 OR vs.access_level = 'FREE')",
                         nativeQuery = true)
@@ -40,7 +40,7 @@ public interface UserVocabularyProgressRepository extends JpaRepository<UserVoca
                         "JOIN vocabularies v ON v.id = p.vocabulary_id " +
                         "JOIN word_sets ws ON ws.id = v.word_set_id " +
                         "JOIN vocabulary_sets vs ON vs.id = ws.vocabulary_set_id " +
-                        "WHERE p.userId = :userId AND p.status = :status " +
+                        "WHERE p.user_id = :userId AND p.status = :status " +
                         "AND vs.is_published = 1 " +
                         "AND (:includePremium = 1 OR vs.access_level = 'FREE')",
                         nativeQuery = true)
@@ -50,7 +50,7 @@ public interface UserVocabularyProgressRepository extends JpaRepository<UserVoca
 
         /** Due Today: tới hạn ôn và chưa MASTERED. */
         @Query(value = "SELECT COUNT(*) FROM user_vocabulary_progress p " +
-                        "WHERE p.userId = :userId " +
+                        "WHERE p.user_id = :userId " +
                         "AND p.status <> 'MASTERED' " +
                         "AND p.next_review_at IS NOT NULL AND p.next_review_at < :now",
                         nativeQuery = true)
@@ -60,7 +60,7 @@ public interface UserVocabularyProgressRepository extends JpaRepository<UserVoca
                         "JOIN vocabularies v ON v.id = p.vocabulary_id " +
                         "JOIN word_sets ws ON ws.id = v.word_set_id " +
                         "JOIN vocabulary_sets vs ON vs.id = ws.vocabulary_set_id " +
-                        "WHERE p.userId = :userId " +
+                        "WHERE p.user_id = :userId " +
                         "AND p.status <> 'MASTERED' " +
                         "AND p.next_review_at IS NOT NULL AND p.next_review_at < :now " +
                         "AND vs.is_published = 1 " +
@@ -71,11 +71,11 @@ public interface UserVocabularyProgressRepository extends JpaRepository<UserVoca
                         @Param("includePremium") boolean includePremium);
 
         @Query(value = "SELECT p.* FROM user_vocabulary_progress p " +
-                        "WHERE p.userId = :userId AND p.status <> 'MASTERED' " +
+                        "WHERE p.user_id = :userId AND p.status <> 'MASTERED' " +
                         "AND p.next_review_at IS NOT NULL AND p.next_review_at < :now " +
                         "ORDER BY p.next_review_at ASC",
                         countQuery = "SELECT COUNT(*) FROM user_vocabulary_progress p " +
-                                        "WHERE p.userId = :userId AND p.status <> 'MASTERED' " +
+                                        "WHERE p.user_id = :userId AND p.status <> 'MASTERED' " +
                                         "AND p.next_review_at IS NOT NULL AND p.next_review_at < :now",
                         nativeQuery = true)
         Page<UserVocabularyProgress> findDue(@Param("userId") String userId,
@@ -86,7 +86,7 @@ public interface UserVocabularyProgressRepository extends JpaRepository<UserVoca
                         "JOIN vocabularies v ON v.id = p.vocabulary_id " +
                         "JOIN word_sets ws ON ws.id = v.word_set_id " +
                         "JOIN vocabulary_sets vs ON vs.id = ws.vocabulary_set_id " +
-                        "WHERE p.userId = :userId " +
+                        "WHERE p.user_id = :userId " +
                         "AND p.status <> 'MASTERED' " +
                         "AND p.next_review_at IS NOT NULL AND p.next_review_at < :now " +
                         "AND vs.is_published = 1 " +
@@ -96,7 +96,7 @@ public interface UserVocabularyProgressRepository extends JpaRepository<UserVoca
                                         "JOIN vocabularies v ON v.id = p.vocabulary_id " +
                                         "JOIN word_sets ws ON ws.id = v.word_set_id " +
                                         "JOIN vocabulary_sets vs ON vs.id = ws.vocabulary_set_id " +
-                                        "WHERE p.userId = :userId " +
+                                        "WHERE p.user_id = :userId " +
                                         "AND p.status <> 'MASTERED' " +
                                         "AND p.next_review_at IS NOT NULL AND p.next_review_at < :now " +
                                         "AND vs.is_published = 1 " +
@@ -111,7 +111,7 @@ public interface UserVocabularyProgressRepository extends JpaRepository<UserVoca
         @Query(value = "SELECT COUNT(*) FROM user_vocabulary_progress p " +
                         "JOIN vocabularies v ON v.id = p.vocabulary_id " +
                         "JOIN word_sets ws ON ws.id = v.word_set_id " +
-                        "WHERE p.userId = :userId " +
+                        "WHERE p.user_id = :userId " +
                         "AND p.status = 'MASTERED' " +
                         "AND ws.vocabulary_set_id = :vocabularySetId",
                         nativeQuery = true)
@@ -125,7 +125,7 @@ public interface UserVocabularyProgressRepository extends JpaRepository<UserVoca
 
         @Query(value = "SELECT COUNT(*) FROM user_vocabulary_progress p " +
                         "JOIN vocabularies v ON v.id = p.vocabulary_id " +
-                        "WHERE p.userId = :userId AND v.word_set_id = :wordSetId " +
+                        "WHERE p.user_id = :userId AND v.word_set_id = :wordSetId " +
                         "AND p.status = :status",
                         nativeQuery = true)
         long countByUserIdAndWordSetIdAndStatus(@Param("userId") String userId,
@@ -134,7 +134,7 @@ public interface UserVocabularyProgressRepository extends JpaRepository<UserVoca
 
         @Query(value = "SELECT COUNT(*) FROM user_vocabulary_progress p " +
                         "JOIN vocabularies v ON v.id = p.vocabulary_id " +
-                        "WHERE p.userId = :userId AND v.word_set_id = :wordSetId " +
+                        "WHERE p.user_id = :userId AND v.word_set_id = :wordSetId " +
                         "AND p.status IN (:statuses)",
                         nativeQuery = true)
         long countByUserIdAndWordSetIdAndStatusIn(@Param("userId") String userId,
@@ -143,7 +143,7 @@ public interface UserVocabularyProgressRepository extends JpaRepository<UserVoca
 
         @Query(value = "SELECT COUNT(*) FROM user_vocabulary_progress p " +
                         "JOIN vocabularies v ON v.id = p.vocabulary_id " +
-                        "WHERE p.userId = :userId AND v.word_set_id = :wordSetId " +
+                        "WHERE p.user_id = :userId AND v.word_set_id = :wordSetId " +
                         "AND p.status <> 'MASTERED' " +
                         "AND p.next_review_at IS NOT NULL AND p.next_review_at < :now",
                         nativeQuery = true)
@@ -153,13 +153,13 @@ public interface UserVocabularyProgressRepository extends JpaRepository<UserVoca
 
         @Query(value = "SELECT p.* FROM user_vocabulary_progress p " +
                         "JOIN vocabularies v ON v.id = p.vocabulary_id " +
-                        "WHERE p.userId = :userId AND v.word_set_id = :wordSetId " +
+                        "WHERE p.user_id = :userId AND v.word_set_id = :wordSetId " +
                         "AND p.status <> 'MASTERED' " +
                         "AND p.next_review_at IS NOT NULL AND p.next_review_at < :now " +
                         "ORDER BY p.next_review_at ASC", countQuery = "SELECT COUNT(*) FROM user_vocabulary_progress p "
                                         +
                                         "JOIN vocabularies v ON v.id = p.vocabulary_id " +
-                                        "WHERE p.userId = :userId AND v.word_set_id = :wordSetId " +
+                                        "WHERE p.user_id = :userId AND v.word_set_id = :wordSetId " +
                                         "AND p.status <> 'MASTERED' " +
                                         "AND p.next_review_at IS NOT NULL AND p.next_review_at < :now", nativeQuery = true)
         Page<UserVocabularyProgress> findDueByWordSet(@Param("userId") String userId,
@@ -169,7 +169,7 @@ public interface UserVocabularyProgressRepository extends JpaRepository<UserVoca
 
         @Query(value = "SELECT p.* FROM user_vocabulary_progress p " +
                         "JOIN vocabularies v ON v.id = p.vocabulary_id " +
-                        "WHERE p.userId = :userId AND v.word_set_id = :wordSetId", nativeQuery = true)
+                        "WHERE p.user_id = :userId AND v.word_set_id = :wordSetId", nativeQuery = true)
         List<UserVocabularyProgress> findAllByUserIdAndWordSetId(@Param("userId") String userId,
                         @Param("wordSetId") Long wordSetId);
 

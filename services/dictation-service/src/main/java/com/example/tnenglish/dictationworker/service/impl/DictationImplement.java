@@ -366,6 +366,13 @@ public class DictationImplement implements DictationService {
     }
 
 //HELPER
+    @Override
+    @Transactional
+    public void resetProgress(Long lessonId) {
+        String userId = currentUserProvider.getCurrentUserId();
+        resultRepository.deleteByUserIdAndSentenceLessonId(userId, lessonId);
+    }
+
     private void deleteStoredFile(String url) {
         if (!StringUtils.hasText(url) || url.startsWith("http://") || url.startsWith("https://")) {
             return;

@@ -37,6 +37,7 @@ import java.time.Instant;
 public class PremiumPayment {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(length = 36)
     String id;
 
     /** ID người dùng (khớp users.id bên auth-service) — tham chiếu thuần, không FK. */

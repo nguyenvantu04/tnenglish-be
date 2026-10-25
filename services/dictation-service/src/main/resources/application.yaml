@@ -49,7 +49,7 @@ tnenglish:
 app:
   dictation:
     # PHẢI trỏ tới CÙNG thư mục api đang expose /uploads (FE phát audio từ đây qua gateway).
-    upload-dir: ${DICTATION_UPLOAD_ROOT:C:/tnenglish/be-tnenglish/uploads}/dictation
+    upload-dir: ${DICTATION_UPLOAD_ROOT:./uploads}/dictation
     yt-dlp-path: ${YT_DLP_PATH:yt-dlp}
     ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
     groq-api-key: ${GROQ_API_KEY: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}

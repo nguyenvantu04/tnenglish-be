@@ -17,4 +17,6 @@ public interface DictationResultRepository extends JpaRepository<DictationResult
     long countByUserIdAndSentenceLessonId(String userId, Long lessonId);
 
     long countBySentenceLessonId(Long lessonId);
+
+    void deleteByUserIdAndSentenceLessonId(String userId, Long lessonId);
 }

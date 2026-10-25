@@ -4,10 +4,10 @@ import com.example.tnenglish.dictationworker.service.support.SentenceBoundaryRef
 import com.example.tnenglish.dictationworker.service.support.SentenceSilenceSnapper;
 import com.example.tnenglish.dictationworker.service.support.SileroVadDetector;
 
-import com.example.tnenglish.dictationworker.message.DictationProcessingCompletedMessage;
-import com.example.tnenglish.dictationworker.message.DictationSentencePayload;
-import com.example.tnenglish.dictationworker.message.DictationVideoDownloadMessage;
-import com.example.tnenglish.dictationworker.message.DictationWordTiming;
+import com.example.tnenglish.dictationworker.rabbitmq.message.DictationProcessingCompletedMessage;
+import com.example.tnenglish.dictationworker.rabbitmq.message.DictationSentencePayload;
+import com.example.tnenglish.dictationworker.rabbitmq.message.DictationVideoDownloadMessage;
+import com.example.tnenglish.dictationworker.rabbitmq.message.DictationWordTiming;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
@@ -153,7 +153,7 @@ public class MediaProcessingService {
             .build();
 
     public MediaProcessingService(
-            @Value("${app.dictation.upload-dir:../uploads/dictation}") String uploadDir,
+            @Value("${app.dictation.upload-dir:./uploads/dictation}") String uploadDir,
             @Value("${app.dictation.yt-dlp-path:yt-dlp}") String ytDlpPath,
             @Value("${app.dictation.ffmpeg-path:ffmpeg}") String ffmpegPath,
             @Value("${app.dictation.groq-api-key:}") String groqApiKey,

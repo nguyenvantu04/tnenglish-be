@@ -57,7 +57,7 @@ public class ShadowingAttempt {
     Long id;
 
     /** ID người dùng (khớp users.id của api) — tham chiếu thuần giữa service. */
-    @Column(name = "user_id", nullable = false, length = 255)
+    @Column(name = "user_id", nullable = false, length = 36)
     String userId;
 
     /** ID bài học dictation chứa câu (khớp dictation_lessons.id). */

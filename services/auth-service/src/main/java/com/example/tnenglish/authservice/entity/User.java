@@ -29,6 +29,7 @@ import java.time.Instant;
 public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(length = 36)
     String id;
     @Column(nullable = false, unique = true)
     String email;

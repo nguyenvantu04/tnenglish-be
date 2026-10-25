@@ -1,8 +1,8 @@
 package com.example.tnenglish.dictationworker.consumer;
 
 import com.example.tnenglish.dictationworker.config.RabbitMqConfig;
-import com.example.tnenglish.dictationworker.message.DictationProcessingCompletedMessage;
-import com.example.tnenglish.dictationworker.message.DictationVideoDownloadMessage;
+import com.example.tnenglish.dictationworker.rabbitmq.message.DictationProcessingCompletedMessage;
+import com.example.tnenglish.dictationworker.rabbitmq.message.DictationVideoDownloadMessage;
 import com.example.tnenglish.dictationworker.service.MediaProcessingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

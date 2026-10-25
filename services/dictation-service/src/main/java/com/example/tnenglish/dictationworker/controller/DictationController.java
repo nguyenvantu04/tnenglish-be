@@ -72,4 +72,10 @@ public class DictationController {
         DictationSubmitResponse data = dictationService.submitSentence(sentenceId, request);
         return ResponseEntity.ok(ApiResponse.success("Chấm điểm thành công", data));
     }
+
+    @PostMapping("/{id}/reset")
+    public ResponseEntity<ApiResponse<Void>> resetProgress(@PathVariable Long id) {
+        dictationService.resetProgress(id);
+        return ResponseEntity.ok(ApiResponse.success("Đặt lại tiến độ thành công"));
+    }
 }

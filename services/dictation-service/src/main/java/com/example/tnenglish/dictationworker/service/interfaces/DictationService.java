@@ -36,6 +36,11 @@ public interface DictationService {
     DictationSubmitResponse submitSentence(Long sentenceId, DictationSubmitRequest request);
 
     /**
+     * Đặt lại tiến độ: xóa sạch kết quả dictation_results của user hiện tại cho bài học này.
+     */
+    void resetProgress(Long lessonId);
+
+    /**
      * Các bài khác CÙNG CHỦ ĐỀ đã publish (tối đa 12) — cho tab "Gợi ý bài học".
      * Trả rỗng nếu bài chưa gán chủ đề.
      */
