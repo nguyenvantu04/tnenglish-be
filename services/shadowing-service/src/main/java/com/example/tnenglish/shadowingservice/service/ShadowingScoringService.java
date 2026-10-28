@@ -76,6 +76,10 @@ public class ShadowingScoringService {
             log.warn("Chấm attempt {} thất bại: {}", attempt.getId(), e.getMessage(), e);
             attempt.setStatus(ShadowingAttempt.STATUS_FAILED);
             attempt.setErrorMessage(abbreviate(e.getMessage()));
+        } finally {
+            // Người dùng nghe lại bản ghi ngay trên trình duyệt (phát từ Blob local) —
+            // server không giữ file sau khi chấm: xóa gốc + mp3 dù chấm thành công hay thất bại.
+            deleteStoredAudioQuietly(attempt, message.audioFileName());
         }
 
         attempt.setScoredAt(Instant.now());
@@ -87,6 +91,20 @@ public class ShadowingScoringService {
                         ? ShadowingNotification.STATUS_COMPLETED
                         : ShadowingNotification.STATUS_FAILED,
                 attempt.getErrorMessage()));
+    }
+
+    /** Xóa mọi biến thể file của attempt (gốc + mp3) và gỡ audioUrl — history chỉ còn điểm. */
+    private void deleteStoredAudioQuietly(ShadowingAttempt attempt, String originalFileName) {
+        java.util.Set<String> names = new java.util.HashSet<>();
+        if (originalFileName != null && !originalFileName.isBlank()) {
+            names.add(originalFileName);
+        }
+        String currentUrl = attempt.getAudioUrl();
+        if (currentUrl != null && !currentUrl.isBlank()) {
+            names.add(currentUrl.substring(currentUrl.lastIndexOf('/') + 1));
+        }
+        names.forEach(storage::delete);
+        attempt.setAudioUrl(null);
     }
 
     /** Toàn bộ bước chấm — mọi exception ở đây đều quy về FAILED. */
@@ -140,7 +158,9 @@ public class ShadowingScoringService {
 
     private ShadowingWordDetails assessWithWhisper(
             ShadowingAttempt attempt, ShadowingScoringMessage message, Path playable) throws Exception {
-        String mimeType = message.mimeType() != null ? message.mimeType() : "audio/mpeg";
+        // Mime phải khớp FILE THỰC TẾ gửi đi (mp3 sau transcode, hoặc gốc khi transcode lỗi) —
+        // message.mimeType() là mime bản gốc nên sai khi playable đã là mp3.
+        String mimeType = mimeForAudioFile(playable);
         String spokenText = groqWhisperClient.transcribe(playable, mimeType);
 
         LcsWordScorer.ScoreResult score = lcsWordScorer.score(spokenText, message.transcript());
@@ -153,6 +173,16 @@ public class ShadowingScoringService {
         attempt.setTranscribedText(abbreviate(spokenText));
         return new ShadowingWordDetails(
                 ShadowingAttempt.SCORER_WHISPER, lcsWordScorer.toWordDetails(score.diffs()));
+    }
+
+    /** Content-Type suy từ đuôi file thực tế — dùng cho multipart gửi lên Groq. */
+    private static String mimeForAudioFile(Path file) {
+        String name = file.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+        if (name.endsWith(".mp3")) return "audio/mpeg";
+        if (name.endsWith(".wav")) return "audio/wav";
+        if (name.endsWith(".m4a") || name.endsWith(".mp4")) return "audio/mp4";
+        if (name.endsWith(".ogg")) return "audio/ogg";
+        return "audio/webm";
     }
 
     private static String abbreviate(String s) {

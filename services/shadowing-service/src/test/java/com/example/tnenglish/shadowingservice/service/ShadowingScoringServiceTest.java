@@ -79,7 +79,10 @@ class ShadowingScoringServiceTest {
         assertThat(saved.getScorer()).isEqualTo("azure");
         assertThat(saved.getAccuracyScore()).isEqualTo(88.0);
         assertThat(saved.getFluencyScore()).isEqualTo(90.0);
-        assertThat(saved.getAudioUrl()).isEqualTo("/shadowing/audio/uuid-1.mp3");
+        // Không lưu audio: file gốc + mp3 đã bị xóa ngay sau khi chấm.
+        assertThat(saved.getAudioUrl()).isNull();
+        verify(storage).delete("uuid-1.webm");
+        verify(storage).delete("uuid-1.mp3");
         assertThat(saved.getWordDetails()).contains("\"scorer\":\"azure\"");
     }
 
@@ -104,6 +107,12 @@ class ShadowingScoringServiceTest {
         assertThat(saved.getAccuracyScore()).isEqualTo(100.0);
         assertThat(saved.getTranscribedText()).isEqualTo("the cat sat on the mat");
         assertThat(saved.getFluencyScore()).isNull();
+        // Mime gửi Groq phải khớp file mp3 thực tế (không phải audio/webm của bản gốc).
+        verify(groqWhisperClient).transcribe(Path.of("uploads/uuid-1.mp3"), "audio/mpeg");
+        // Không lưu audio: xóa file ngay sau khi chấm.
+        assertThat(saved.getAudioUrl()).isNull();
+        verify(storage).delete("uuid-1.webm");
+        verify(storage).delete("uuid-1.mp3");
         // Whisper path không đụng wav/Azure.
         verify(transcoder, never()).toWav16kMono(any(), any());
         verify(azureAssessor, never()).assess(any(), anyString());
@@ -127,6 +136,9 @@ class ShadowingScoringServiceTest {
         verify(repository).save(captor.capture());
         assertThat(captor.getValue().getStatus()).isEqualTo("FAILED");
         assertThat(captor.getValue().getErrorMessage()).contains("429");
+        // Chấm thất bại cũng không giữ file bản ghi.
+        assertThat(captor.getValue().getAudioUrl()).isNull();
+        verify(storage).delete("uuid-1.webm");
     }
 
     @Test
