@@ -16,10 +16,10 @@ shadowing-service: RabbitMQ exchange shadowing.exchange (tự publish → tự c
 
 ## 2. Yêu cầu sẵn có
 
-- SQL Server (tnenglish), Redis, RabbitMQ đang chạy (như khi chạy api).
+- SQL Server, Redis, RabbitMQ đang chạy (như khi chạy api).
 - `ffmpeg` có trên PATH (hoặc set `FFMPEG_PATH`). Dùng chung ffmpeg với dictation-service.
-- Chạy script CSDL: `dbchangelog/010_create_shadowing_attempts.sql` (idempotent, chạy nhiều lần được).
-  > Thực ra `ddl-auto: update` cũng tự tạo bảng, nhưng theo chính sách DB của repo thì bảng PHẢI được tạo bằng script changelog.
+- Chạy script CSDL: `dbchangelog/010_create_shadowing_attempts.sql` rồi `dbchangelog/017_extract_shadowing_service.sql` (idempotent, chạy nhiều lần được). 017 tạo DB riêng `tnenglish_shadowing`, copy dữ liệu và rename bảng cũ trong `tnenglish` thành `zz_migrated_shadowing_attempts_backup`.
+  > `ddl-auto: update` cũng tự tạo bảng, nhưng theo chính sách DB của repo thì bảng PHẢI được tạo bằng script changelog.
 
 ## 3. Biến môi trường (tùy chọn)
 
@@ -192,7 +192,7 @@ MAVEN_OPTS="-Xmx448m" ./mvnw spring-boot:run -pl services/dictation-service
 FE :4200 → Gateway :8080
   ├─ /auth/** /oauth2/** /users/** /admin/users/** ....... → auth-service :8083 (DB tnenglish_auth)
   ├─ /dictation-lessons/** /admin/dictation-lessons/** /ws → dictation-service :8084 (DB tnenglish_dictation)
-  ├─ /shadowing/** /ws-shadow/** ........................ → shadowing-service :8082 (bảng riêng trong tnenglish)
+  ├─ /shadowing/** /ws-shadow/** ........................ → shadowing-service :8082 (DB tnenglish_shadowing)
   └─ /** (vocab, premium, categories, activity, admin...) → api :8081 (DB tnenglish)
 Service↔Service: api →auth (internal REST + X-Internal-Token); shadowing →dictation (REST public);
              dictation tự publish/consume RabbitMQ; mọi service verify JWT HS512 dùng chung.
@@ -206,3 +206,27 @@ POST /sentences/337/submit + token → 200 "Chấm điểm thành công" (LCS di
 
 > **Lưu ý RAM**: chạy đủ 6 tiến trình backend rất chật trên 8GB — chỉ boot service đang test
 > (mục 8). api giờ nhẹ hơn nhiều sau 2 lần tách (không còn users + dictation).
+
+
+## 10. SHADOWING-SERVICE tách DB riêng (port 8082, DB tnenglish_shadowing)
+
+Hoàn tất bước cuối đã tuyên bố trong `010_create_shadowing_attempts.sql` (dbchangelog `017_extract_shadowing_service.sql`, BREAKING):
+- DB riêng `tnenglish_shadowing`, chỉ chứa `shadowing_attempts` (không FK chéo service như trước).
+- Bảng cũ trong `tnenglish` đã rename `zz_migrated_shadowing_attempts_backup`, giữ 1 bản để đối chiếu/rollback.
+- `application.yaml` của shadowing-service trỏ `databaseName=tnenglish_shadowing`; gateway/route không đổi.
+- Sau khi tách: 4 service / 4 DB (api, auth, dictation, shadowing); gateway không có datasource.
+
+### Chạy / kiểm tra
+
+```bash
+MAVEN_OPTS="-Xmx384m" ./mvnw spring-boot:run -pl services/shadowing-service
+```
+
+- UI shadowing: mở `/home/shadowing`, ghi âm, chấm điểm → ghi vào `tnenglish_shadowing`.
+- SQL kiểm tra nhanh:
+  ```sql
+  SELECT COUNT(*) FROM tnenglish_shadowing.dbo.shadowing_attempts;
+  SELECT COUNT(*) FROM tnenglish.dbo.zz_migrated_shadowing_attempts_backup;
+  ```
+- Rollback: dừng shadowing-service → chạy khối rollback ở cuối file `017`, trả `databaseName` về `tnenglish`.
+

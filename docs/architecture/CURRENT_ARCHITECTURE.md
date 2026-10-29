@@ -1,85 +1,73 @@
 # Current BE architecture
 
-The backend is currently a modular monorepo with two independently runnable
-Spring Boot applications:
+The backend is a Spring Boot multi-module monorepo (`be-tnenglish/`) with
+five independently runnable applications:
 
 ```text
 be-tnenglish/
-├── gateway/
-│   └── src/
+├── common/                    shared technical library (JWT, security, WS, errors)
+├── gateway/                   public edge, port 8080
 ├── services/
-│   ├── api/
-│   │   └── src/
-│   └── dictation-service/
-│       └── src/
+│   ├── api/                   core REST API, port 8081
+│   ├── shadowing-service/     pronunciation practice, port 8082
+│   ├── auth-service/          identity / OAuth2 / users, port 8083
+│   └── dictation-service/     dictation REST + media worker, port 8084
 ├── docs/
+├── dbchangelog/
 ├── pom.xml
 ├── mvnw
 └── mvnw.cmd
 ```
 
-## Request and service communication
+## Request routing
 
-The gateway owns public port `8080`, which keeps the existing frontend API
-base URL unchanged. It forwards HTTP requests and the `/ws` WebSocket endpoint
-to the API service on internal port `8081`.
+The gateway owns public port `8080` so the frontend base URL stays unchanged.
+It forwards HTTP and the WebSocket endpoints to the service that owns each
+domain.
 
 ```text
-Frontend :8080
+Frontend :4200
     |
     v
 Gateway :8080
-    |
-    v
-API service :8081
+    ├── /auth/**, /oauth2/**, /users/**, /admin/users/** .... auth-service :8083
+    ├── /dictation-lessons/**, /admin/dictation-lessons/**, /ws
+    │                                                        dictation-service :8084
+    ├── /shadowing/**, /ws-shadow/** ........................ shadowing-service :8082
+    └── /** (vocabulary, premium, categories, activity, admin) api :8081
 ```
 
-The API and dictation worker communicate asynchronously through RabbitMQ:
+Services never call each other through the gateway; they use direct internal
+REST calls (`api → auth` with `X-Internal-Token`, `shadowing → dictation`) and
+RabbitMQ for asynchronous jobs.
 
-```text
-API service
-    └── dictation.exchange
-          └── dictation.video-download.external.queue
-                    |
-                    v
-             Dictation worker
-                    |
-                    v
-          dictation.processing.completed
-                    |
-                    v
-API service completion consumer
-```
+## Database ownership
 
-There are currently no other backend services. Therefore auth, learning,
-premium, and notification are still modules of the API service rather than
-independent network services.
+Each service owns its database. There are no cross-database foreign keys;
+identifiers are plain references.
 
-## API service
+| Service | Database | Notes |
+| --- | --- | --- |
+| `api` | `tnenglish` | vocabulary, categories, premium, activity, uploads |
+| `auth-service` | `tnenglish_auth` | users, refresh tokens (dbchangelog 011) |
+| `dictation-service` | `tnenglish_dictation` | lessons, sentences, results (dbchangelog 012/013) |
+| `shadowing-service` | `tnenglish_shadowing` | `shadowing_attempts` (dbchangelog 017) |
+| `gateway` | — | no datasource, routing only |
 
-`services/api` is the current application-facing service. It owns the
-existing REST API, authentication, users, vocabulary, learning progress,
-dictation domain data, premium payments, administration, uploads, and
-WebSocket endpoints. It remains one deployable application for now so the
-frontend API contract and local development flow stay unchanged.
+Old tables left in `tnenglish` are kept as `zz_migrated_*_backup` for
+comparison/rollback.
 
-The code is intentionally kept in its current packages during this structural
-step. Future domain extraction should first create a bounded context inside
-this application, then move that context to its own service only when its
-ownership and integration contract are stable.
+## api service
 
-## Dictation service
+`services/api` is the compatibility boundary. It keeps the remaining
+application-facing domains (vocabulary, learning progress, premium payments,
+administration, uploads, WebSocket) and does not own users or dictation data
+anymore. It enriches user-facing responses with calls to auth-service.
 
-`services/dictation-service` is the existing standalone media worker. It
-consumes and publishes RabbitMQ messages and does not own the API database.
-The API service remains the owner of dictation lessons, sentences, results,
-and user-facing notifications.
-
-## Extraction rules
+## Working agreements
 
 - Do not share JPA entities between services.
-- Share only versioned integration contracts and small technical libraries.
+- Share only versioned integration contracts and the `common` technical library.
 - A service owns its entities, repositories, migrations, and business rules.
-- Cross-service references use identifiers and messages/API contracts.
-- Keep the API service as the compatibility boundary until a domain has been
-  extracted and verified independently.
+- Cross-service references use identifiers, REST contracts, or messages.
+- Every schema change goes into `dbchangelog/` as a new numbered `.sql` file.

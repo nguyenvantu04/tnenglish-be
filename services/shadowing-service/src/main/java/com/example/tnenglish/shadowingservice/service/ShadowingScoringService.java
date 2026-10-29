@@ -21,7 +21,8 @@ import java.util.Optional;
  * <pre>
  *   file gốc (webm/mp4)
  *     → ffmpeg → mp3 (FE phát universal) + wav 16kHz mono (Azure yêu cầu)
- *     → azure (nếu có key) HOẶC groq whisper + LCS (fallback)
+ *     → engine đã chọn (Premium: Azure/Whisper; thường: Whisper)
+ *     → nếu engine lỗi: chỉ Premium được fallback, metadata ghi rõ engine thay thế
  *     → update row (COMPLETED/FAILED) → STOMP notify user
  * </pre>
  *
@@ -124,16 +125,54 @@ public class ShadowingScoringService {
             playable = original;
         }
 
-        // 2. Chấm bằng engine khả dụng.
-        ShadowingWordDetails details;
-        if (azureAssessor.isConfigured()) {
-            details = assessWithAzure(attempt, message, original);
-        } else {
-            details = assessWithWhisper(attempt, message, playable);
+        // 2. Tôn trọng lựa chọn; chỉ Premium mới được chuyển engine khi lỗi.
+        String requested = message.requestedScorer() == null ? ShadowingAttempt.SCORER_WHISPER
+                : message.requestedScorer();
+        if (!ShadowingAttempt.SCORER_WHISPER.equals(requested) && !ShadowingAttempt.SCORER_AZURE.equals(requested)) {
+            throw new IllegalArgumentException("Invalid scoring engine");
         }
-        attempt.setWordDetails(MAPPER.writeValueAsString(details));
+        if (ShadowingAttempt.SCORER_AZURE.equals(requested) && !message.allowFallback()) {
+            throw new IllegalArgumentException("Azure requires Premium authorization");
+        }
+        ShadowingWordDetails details;
+        String fallbackReason = null;
+        try {
+            details = assessWithEngine(requested, attempt, message, original, playable);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw e;
+        } catch (Exception primaryFailure) {
+            if (!message.allowFallback()) throw primaryFailure;
+            String alternative = ShadowingAttempt.SCORER_AZURE.equals(requested)
+                    ? ShadowingAttempt.SCORER_WHISPER : ShadowingAttempt.SCORER_AZURE;
+            fallbackReason = engineConfigured(requested) ? "ENGINE_ERROR" : "ENGINE_UNAVAILABLE";
+            // Không để điểm/transcript của lần chấm hỏng lẫn vào kết quả thay thế.
+            attempt.setAccuracyScore(null);
+            attempt.setFluencyScore(null);
+            attempt.setCompletenessScore(null);
+            attempt.setProsodyScore(null);
+            attempt.setTranscribedText(null);
+            details = assessWithEngine(alternative, attempt, message, original, playable);
+        }
+        attempt.setWordDetails(MAPPER.writeValueAsString(new ShadowingWordDetails(
+                details.scorer(), details.words(), requested, fallbackReason)));
         attempt.setStatus(ShadowingAttempt.STATUS_COMPLETED);
         attempt.setErrorMessage(null);
+    }
+
+    private boolean engineConfigured(String engine) {
+        return ShadowingAttempt.SCORER_AZURE.equals(engine)
+                ? azureAssessor.isConfigured() : groqWhisperClient.isConfigured();
+    }
+
+    private ShadowingWordDetails assessWithEngine(String engine, ShadowingAttempt attempt,
+            ShadowingScoringMessage message, Path original, Path playable) throws Exception {
+        if (!engineConfigured(engine)) {
+            throw new java.io.IOException("Scoring engine unavailable: " + engine);
+        }
+        return ShadowingAttempt.SCORER_AZURE.equals(engine)
+                ? assessWithAzure(attempt, message, original)
+                : assessWithWhisper(attempt, message, playable);
     }
 
     private ShadowingWordDetails assessWithAzure(

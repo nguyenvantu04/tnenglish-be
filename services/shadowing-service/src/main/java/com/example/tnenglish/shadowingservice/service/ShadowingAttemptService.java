@@ -40,6 +40,7 @@ public class ShadowingAttemptService {
     private final CurrentUserIdProvider currentUserProvider;
     private final int maxDurationSeconds;
     private final int dailyAttemptCap;
+    private final ShadowingScoringAccessService scoringAccess;
 
     public ShadowingAttemptService(
             ShadowingAttemptRepository attemptRepository,
@@ -47,6 +48,7 @@ public class ShadowingAttemptService {
             DictationApiClient dictationApiClient,
             ShadowingScoringPublisher scoringPublisher,
             CurrentUserIdProvider currentUserProvider,
+            ShadowingScoringAccessService scoringAccess,
             @Value("${app.shadowing.max-duration-seconds:120}") int maxDurationSeconds,
             @Value("${app.shadowing.daily-attempt-cap:100}") int dailyAttemptCap) {
         this.attemptRepository = attemptRepository;
@@ -54,6 +56,7 @@ public class ShadowingAttemptService {
         this.dictationApiClient = dictationApiClient;
         this.scoringPublisher = scoringPublisher;
         this.currentUserProvider = currentUserProvider;
+        this.scoringAccess = scoringAccess;
         this.maxDurationSeconds = maxDurationSeconds;
         this.dailyAttemptCap = dailyAttemptCap;
     }
@@ -61,7 +64,20 @@ public class ShadowingAttemptService {
     @Transactional
     public ShadowingAttemptResponse submit(
             Long sentenceId, Long lessonId, MultipartFile audio, Integer durationMs) {
+        return submit(sentenceId, lessonId, audio, durationMs, ShadowingAttempt.SCORER_WHISPER);
+    }
+
+    @Transactional
+    public ShadowingAttemptResponse submit(
+            Long sentenceId, Long lessonId, MultipartFile audio, Integer durationMs, String scorer) {
         String userId = currentUserProvider.getCurrentUserId();
+        if (!ShadowingAttempt.SCORER_WHISPER.equals(scorer) && !ShadowingAttempt.SCORER_AZURE.equals(scorer)) {
+            throw new AppException(ShadowingErrorCode.INVALID_SCORER);
+        }
+        boolean premium = scoringAccess.hasPremium();
+        if (ShadowingAttempt.SCORER_AZURE.equals(scorer) && !premium) {
+            throw new AppException(ShadowingErrorCode.PREMIUM_REQUIRED);
+        }
 
         // 1. Đề bài từ api — nguồn sự thật duy nhất về transcript + trạng thái publish.
         DictationSentenceClientDto sentence = dictationApiClient.fetchSentence(sentenceId);
@@ -100,6 +116,7 @@ public class ShadowingAttemptService {
                 .mimeType(stored.contentType())
                 .durationMs(durationMs)
                 .status(ShadowingAttempt.STATUS_PENDING)
+                .scorer(scorer)
                 .build());
 
         scoringPublisher.publish(new ShadowingScoringMessage(
@@ -109,7 +126,9 @@ public class ShadowingAttemptService {
                 sentenceId,
                 sentence.transcript(),
                 stored.fileName(),
-                stored.contentType()));
+                stored.contentType(),
+                scorer,
+                premium));
 
         log.info("User {} submit shadowing attempt {} cho câu {}", userId, attempt.getId(), sentenceId);
         return toResponse(attempt);

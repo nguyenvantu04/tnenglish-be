@@ -15,5 +15,9 @@ public record ShadowingScoringMessage(
         /** Tên file bản ghi đã lưu trong thư mục upload của service. */
         String audioFileName,
         /** Content-Type bản ghi gốc (để gửi đúng cho Groq khi không transcode được). */
-        String mimeType) {
+        String mimeType,
+        /** Engine người dùng chọn, mặc định whisper cho message cũ. */
+        String requestedScorer,
+        /** Snapshot quyền Premium đã kiểm tra tại lúc submit, không nhận từ client. */
+        boolean allowFallback) {
 }

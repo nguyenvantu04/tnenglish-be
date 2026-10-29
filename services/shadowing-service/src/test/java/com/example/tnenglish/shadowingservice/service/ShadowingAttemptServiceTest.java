@@ -40,6 +40,7 @@ class ShadowingAttemptServiceTest {
     @Mock DictationApiClient dictationApiClient;
     @Mock ShadowingScoringPublisher publisher;
     @Mock CurrentUserIdProvider currentUserProvider;
+    @Mock ShadowingScoringAccessService scoringAccess;
 
     ShadowingAttemptService service;
 
@@ -48,7 +49,7 @@ class ShadowingAttemptServiceTest {
     @BeforeEach
     void setUp() {
         service = new ShadowingAttemptService(
-                repository, storage, dictationApiClient, publisher, currentUserProvider, 120, 100);
+                repository, storage, dictationApiClient, publisher, currentUserProvider, scoringAccess, 120, 100);
         lenient().when(currentUserProvider.getCurrentUserId()).thenReturn(USER);
         lenient().when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }
@@ -81,6 +82,51 @@ class ShadowingAttemptServiceTest {
         assertThat(captor.getValue().transcript()).isEqualTo("The cat sat on the mat");
         assertThat(captor.getValue().userId()).isEqualTo(USER);
         assertThat(captor.getValue().audioFileName()).isEqualTo("uuid-1.webm");
+        assertThat(captor.getValue().requestedScorer()).isEqualTo("whisper");
+        assertThat(captor.getValue().allowFallback()).isFalse();
+    }
+
+    @Test
+    void freeCannotRequestAzure() {
+        assertThatThrownBy(() -> service.submit(7L, 3L, webmAudio(), 3500, "azure"))
+                .isInstanceOf(AppException.class)
+                .extracting(e -> ((AppException) e).getErrorCode())
+                .isEqualTo(ShadowingErrorCode.PREMIUM_REQUIRED);
+        verify(storage, never()).store(any());
+        verify(publisher, never()).publish(any());
+    }
+
+    @Test
+    void premiumCanChooseAzureAndFallbackIsAuthorizedByServer() {
+        when(scoringAccess.hasPremium()).thenReturn(true);
+        when(dictationApiClient.fetchSentence(7L)).thenReturn(publishedSentence());
+        when(storage.store(any())).thenReturn(
+                new ShadowingFileStorage.StoredAudio("uuid-1.webm", "audio/webm"));
+        var response = service.submit(7L, 3L, webmAudio(), 3500, "azure");
+        assertThat(response.scorer()).isEqualTo("azure");
+        ArgumentCaptor<ShadowingScoringMessage> job = ArgumentCaptor.forClass(ShadowingScoringMessage.class);
+        verify(publisher).publish(job.capture());
+        assertThat(job.getValue().requestedScorer()).isEqualTo("azure");
+        assertThat(job.getValue().allowFallback()).isTrue();
+    }
+
+    @Test
+    void invalidScorerIsRejectedBeforeUpload() {
+        assertThatThrownBy(() -> service.submit(7L, 3L, webmAudio(), 3500, "auto"))
+                .isInstanceOf(AppException.class)
+                .extracting(e -> ((AppException) e).getErrorCode())
+                .isEqualTo(ShadowingErrorCode.INVALID_SCORER);
+        verify(storage, never()).store(any());
+    }
+
+    @Test
+    void authFailureDoesNotSilentlyDowngradePremium() {
+        when(scoringAccess.hasPremium()).thenThrow(new AppException(ShadowingErrorCode.AUTH_UNAVAILABLE));
+        assertThatThrownBy(() -> service.submit(7L, 3L, webmAudio(), 3500, "azure"))
+                .isInstanceOf(AppException.class)
+                .extracting(e -> ((AppException) e).getErrorCode())
+                .isEqualTo(ShadowingErrorCode.AUTH_UNAVAILABLE);
+        verify(storage, never()).store(any());
     }
 
     @Test

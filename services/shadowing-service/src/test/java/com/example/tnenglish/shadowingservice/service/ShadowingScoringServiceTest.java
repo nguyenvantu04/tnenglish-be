@@ -1,182 +1,173 @@
 package com.example.tnenglish.shadowingservice.service;
 
-import com.example.tnenglish.shadowingservice.dto.ShadowingNotification;
 import com.example.tnenglish.shadowingservice.entity.ShadowingAttempt;
 import com.example.tnenglish.shadowingservice.rabbitmq.ShadowingScoringMessage;
 import com.example.tnenglish.shadowingservice.repository.ShadowingAttemptRepository;
 import com.example.tnenglish.shadowingservice.storage.ShadowingFileStorage;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
-/** Kiểm tra pipeline chấm: chọn engine, idempotent, quy lỗi về FAILED. */
+/** Chọn engine tường minh, quyền fallback và metadata minh bạch. Không gọi AI thật. */
 @ExtendWith(MockitoExtension.class)
 class ShadowingScoringServiceTest {
-
     @Mock ShadowingAttemptRepository repository;
     @Mock ShadowingFileStorage storage;
     @Mock AudioTranscoder transcoder;
-    @Mock AzurePronunciationAssessor azureAssessor;
-    @Mock GroqWhisperClient groqWhisperClient;
-
+    @Mock AzurePronunciationAssessor azure;
+    @Mock GroqWhisperClient whisper;
     ShadowingScoringService service;
-
-    private static final ShadowingScoringMessage MESSAGE = new ShadowingScoringMessage(
-            9L, "user-42", 3L, 7L, "the cat sat on the mat", "uuid-1.webm", "audio/webm");
+    ShadowingAttempt attempt;
 
     @BeforeEach
-    void setUp() {
-        service = new ShadowingScoringService(
-                repository, storage, transcoder, azureAssessor, groqWhisperClient,
-                new LcsWordScorer());
-        lenient().when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    void setUp() throws Exception {
+        service = new ShadowingScoringService(repository, storage, transcoder, azure, whisper, new LcsWordScorer());
+        attempt = ShadowingAttempt.builder().id(9L).userId("user-42").lessonId(3L).sentenceId(7L)
+                .audioUrl("/shadowing/audio/uuid-1.webm").status("PENDING").build();
+        lenient().when(repository.findById(9L)).thenReturn(Optional.of(attempt));
         lenient().when(storage.resolve(anyString())).thenReturn(Path.of("uploads/uuid-1.webm"));
+        lenient().when(transcoder.toMp3(any())).thenReturn(Path.of("uploads/uuid-1.mp3"));
+        lenient().when(whisper.isConfigured()).thenReturn(true);
+        lenient().when(whisper.transcribe(any(), anyString())).thenReturn("the cat sat on the mat");
     }
 
-    private ShadowingAttempt pendingAttempt() {
-        return ShadowingAttempt.builder()
-                .id(9L).userId("user-42").lessonId(3L).sentenceId(7L)
-                .audioUrl("/shadowing/audio/uuid-1.webm")
-                .mimeType("audio/webm").status(ShadowingAttempt.STATUS_PENDING).build();
+    private ShadowingScoringMessage message(String engine, boolean premium) {
+        return new ShadowingScoringMessage(9L, "user-42", 3L, 7L,
+                "the cat sat on the mat", "uuid-1.webm", "audio/webm", engine, premium);
+    }
+
+    private void configureAzure() throws Exception {
+        when(azure.isConfigured()).thenReturn(true);
+        when(azure.assess(any(), anyString())).thenReturn(new AzurePronunciationAssessor.Assessment(
+                88.0, 90.0, 95.0, 80.0, List.of()));
     }
 
     @Test
-    @DisplayName("Azure path: transcode wav + chấm phoneme, lưu đủ 4 điểm")
-    void azurePathScoresWithFourDimensions() throws Exception {
-        when(repository.findById(9L)).thenReturn(Optional.of(pendingAttempt()));
-        when(azureAssessor.isConfigured()).thenReturn(true);
-        when(transcoder.toMp3(any())).thenReturn(Path.of("uploads/uuid-1.mp3"));
-        when(transcoder.toWav16kMono(any(), any())).thenReturn(Path.of("uploads/tmp.wav"));
-        when(azureAssessor.assess(any(), eq("the cat sat on the mat")))
-                .thenReturn(new AzurePronunciationAssessor.Assessment(
-                        88.0, 90.0, 95.0, 80.0, java.util.List.of()));
-
-        Optional<ShadowingNotification> notification = service.process(MESSAGE);
-
-        assertThat(notification).isPresent();
-        assertThat(notification.get().status()).isEqualTo("COMPLETED");
-
-        ArgumentCaptor<ShadowingAttempt> captor = ArgumentCaptor.forClass(ShadowingAttempt.class);
-        verify(repository).save(captor.capture());
-        ShadowingAttempt saved = captor.getValue();
-        assertThat(saved.getStatus()).isEqualTo("COMPLETED");
-        assertThat(saved.getScorer()).isEqualTo("azure");
-        assertThat(saved.getAccuracyScore()).isEqualTo(88.0);
-        assertThat(saved.getFluencyScore()).isEqualTo(90.0);
-        // Không lưu audio: file gốc + mp3 đã bị xóa ngay sau khi chấm.
-        assertThat(saved.getAudioUrl()).isNull();
+    void explicitAzureSavesFourDimensionsAndDeletesAudio() throws Exception {
+        configureAzure();
+        var result = service.process(message("azure", true));
+        assertThat(result.orElseThrow().status()).isEqualTo("COMPLETED");
+        assertThat(attempt.getScorer()).isEqualTo("azure");
+        assertThat(attempt.getAccuracyScore()).isEqualTo(88.0);
+        assertThat(attempt.getFluencyScore()).isEqualTo(90.0);
+        assertThat(attempt.getCompletenessScore()).isEqualTo(95.0);
+        assertThat(attempt.getProsodyScore()).isEqualTo(80.0);
+        assertThat(attempt.getWordDetails()).contains("\"requestedScorer\":\"azure\"");
+        assertThat(attempt.getAudioUrl()).isNull();
         verify(storage).delete("uuid-1.webm");
         verify(storage).delete("uuid-1.mp3");
-        assertThat(saved.getWordDetails()).contains("\"scorer\":\"azure\"");
+        verify(whisper, never()).transcribe(any(), anyString());
     }
 
     @Test
-    @DisplayName("Whisper fallback: transcribe + LCS, accuracy từ F1")
-    void whisperFallbackPath() throws Exception {
-        when(repository.findById(9L)).thenReturn(Optional.of(pendingAttempt()));
-        when(azureAssessor.isConfigured()).thenReturn(false);
-        when(transcoder.toMp3(any())).thenReturn(Path.of("uploads/uuid-1.mp3"));
-        when(groqWhisperClient.transcribe(any(), anyString()))
-                .thenReturn("the cat sat on the mat");
+    void whisperSelectionIsRespectedEvenWhenAzureIsConfigured() throws Exception {
+        // Azure có key không được tự đổi lựa chọn Whisper của user.
+        lenient().when(azure.isConfigured()).thenReturn(true);
+        service.process(message("whisper", true));
+        assertThat(attempt.getScorer()).isEqualTo("whisper");
+        assertThat(attempt.getAccuracyScore()).isEqualTo(100.0);
+        assertThat(attempt.getTranscribedText()).isEqualTo("the cat sat on the mat");
+        assertThat(attempt.getFluencyScore()).isNull();
+        assertThat(attempt.getWordDetails()).doesNotContain("fallbackReason");
+        verify(whisper).transcribe(Path.of("uploads/uuid-1.mp3"), "audio/mpeg");
+        verify(azure, never()).assess(any(), anyString());
+    }
 
-        Optional<ShadowingNotification> notification = service.process(MESSAGE);
+    @Test
+    void premiumAzureFailureFallsBackWithPersistentMetadata() throws Exception {
+        when(azure.isConfigured()).thenReturn(true);
+        when(azure.assess(any(), anyString())).thenThrow(new IOException("Azure temporarily unavailable"));
+        service.process(message("azure", true));
+        assertThat(attempt.getStatus()).isEqualTo("COMPLETED");
+        assertThat(attempt.getScorer()).isEqualTo("whisper");
+        var details = new ObjectMapper().readTree(attempt.getWordDetails());
+        assertThat(details.path("requestedScorer").asText()).isEqualTo("azure");
+        assertThat(details.path("fallbackReason").asText()).isEqualTo("ENGINE_ERROR");
+    }
 
-        assertThat(notification).isPresent();
-        assertThat(notification.get().status()).isEqualTo("COMPLETED");
+    @Test
+    void premiumWhisperFailureCanFallBackToAzure() throws Exception {
+        configureAzure();
+        when(whisper.transcribe(any(), anyString())).thenThrow(new IOException("Groq unavailable"));
+        service.process(message("whisper", true));
+        assertThat(attempt.getStatus()).isEqualTo("COMPLETED");
+        assertThat(attempt.getScorer()).isEqualTo("azure");
+        assertThat(attempt.getTranscribedText()).isNull();
+        assertThat(attempt.getWordDetails()).contains("\"requestedScorer\":\"whisper\"", "ENGINE_ERROR");
+    }
 
-        ArgumentCaptor<ShadowingAttempt> captor = ArgumentCaptor.forClass(ShadowingAttempt.class);
-        verify(repository).save(captor.capture());
-        ShadowingAttempt saved = captor.getValue();
-        assertThat(saved.getScorer()).isEqualTo("whisper");
-        assertThat(saved.getAccuracyScore()).isEqualTo(100.0);
-        assertThat(saved.getTranscribedText()).isEqualTo("the cat sat on the mat");
-        assertThat(saved.getFluencyScore()).isNull();
-        // Mime gửi Groq phải khớp file mp3 thực tế (không phải audio/webm của bản gốc).
-        verify(groqWhisperClient).transcribe(Path.of("uploads/uuid-1.mp3"), "audio/mpeg");
-        // Không lưu audio: xóa file ngay sau khi chấm.
-        assertThat(saved.getAudioUrl()).isNull();
+    @Test
+    void unavailableAzureIsDisclosedInsteadOfSilentSelection() {
+        service.process(message("azure", true));
+        assertThat(attempt.getScorer()).isEqualTo("whisper");
+        assertThat(attempt.getWordDetails()).contains("ENGINE_UNAVAILABLE");
+    }
+
+    @Test
+    void freeWhisperFailureDoesNotUseAzure() throws Exception {
+        when(whisper.transcribe(any(), anyString())).thenThrow(new IOException("Groq HTTP 429"));
+        var result = service.process(message("whisper", false));
+        assertThat(result.orElseThrow().status()).isEqualTo("FAILED");
+        assertThat(attempt.getErrorMessage()).contains("429");
+        assertThat(attempt.getAudioUrl()).isNull();
+        verify(storage).delete("uuid-1.webm");
+        verify(azure, never()).assess(any(), anyString());
+    }
+
+    @Test
+    void queueCannotUseAzureWithoutPremiumSnapshot() throws Exception {
+        service.process(message("azure", false));
+        assertThat(attempt.getStatus()).isEqualTo("FAILED");
+        verify(azure, never()).assess(any(), anyString());
+    }
+
+    @Test
+    void bothEnginesFailMarksFailedAndCleansAudio() throws Exception {
+        when(whisper.transcribe(any(), anyString())).thenThrow(new IOException("Groq unavailable"));
+        service.process(message("azure", true));
+        assertThat(attempt.getStatus()).isEqualTo("FAILED");
         verify(storage).delete("uuid-1.webm");
         verify(storage).delete("uuid-1.mp3");
-        // Whisper path không đụng wav/Azure.
-        verify(transcoder, never()).toWav16kMono(any(), any());
-        verify(azureAssessor, never()).assess(any(), anyString());
     }
 
     @Test
-    @DisplayName("AI lỗi → attempt FAILED + notify FAILED, không ném ra ngoài")
-    void engineFailureMarksAttemptFailed() throws Exception {
-        when(repository.findById(9L)).thenReturn(Optional.of(pendingAttempt()));
-        when(azureAssessor.isConfigured()).thenReturn(false);
-        when(transcoder.toMp3(any())).thenThrow(new java.io.IOException("ffmpeg missing"));
-        when(groqWhisperClient.transcribe(any(), anyString()))
-                .thenThrow(new java.io.IOException("Groq API HTTP 429"));
-
-        Optional<ShadowingNotification> notification = service.process(MESSAGE);
-
-        assertThat(notification).isPresent();
-        assertThat(notification.get().status()).isEqualTo("FAILED");
-
-        ArgumentCaptor<ShadowingAttempt> captor = ArgumentCaptor.forClass(ShadowingAttempt.class);
-        verify(repository).save(captor.capture());
-        assertThat(captor.getValue().getStatus()).isEqualTo("FAILED");
-        assertThat(captor.getValue().getErrorMessage()).contains("429");
-        // Chấm thất bại cũng không giữ file bản ghi.
-        assertThat(captor.getValue().getAudioUrl()).isNull();
-        verify(storage).delete("uuid-1.webm");
+    void legacyMessageDefaultsToWhisperWithoutAzureEntitlement() throws Exception {
+        service.process(message(null, false));
+        assertThat(attempt.getScorer()).isEqualTo("whisper");
+        verify(azure, never()).assess(any(), anyString());
     }
 
     @Test
-    @DisplayName("Attempt đã COMPLETED → bỏ qua (idempotent khi replay)")
-    void skipsAlreadyCompletedAttempt() {
-        ShadowingAttempt done = pendingAttempt();
-        done.setStatus(ShadowingAttempt.STATUS_COMPLETED);
-        when(repository.findById(9L)).thenReturn(Optional.of(done));
+    void transcodeFailureStillUsesOriginalAudio() throws Exception {
+        when(transcoder.toMp3(any())).thenThrow(new IOException("ffmpeg missing"));
+        service.process(message("whisper", false));
+        assertThat(attempt.getStatus()).isEqualTo("COMPLETED");
+        verify(whisper).transcribe(Path.of("uploads/uuid-1.webm"), "audio/webm");
+    }
 
-        Optional<ShadowingNotification> notification = service.process(MESSAGE);
-
-        assertThat(notification).isEmpty();
+    @Test
+    void completedAttemptIsIdempotent() {
+        attempt.setStatus("COMPLETED");
+        assertThat(service.process(message("whisper", false))).isEmpty();
         verify(repository, never()).save(any());
     }
 
     @Test
-    @DisplayName("Attempt không tồn tại (đã bị cleanup) → bỏ job")
-    void skipsMissingAttempt() {
+    void missingAttemptIsIgnored() {
         when(repository.findById(9L)).thenReturn(Optional.empty());
-
-        assertThat(service.process(MESSAGE)).isEmpty();
+        assertThat(service.process(message("whisper", false))).isEmpty();
         verify(repository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("Transcode mp3 lỗi nhưng whisper vẫn chấm được bằng file gốc")
-    void transcodeFailureFallsBackToOriginalFile() throws Exception {
-        when(repository.findById(9L)).thenReturn(Optional.of(pendingAttempt()));
-        when(azureAssessor.isConfigured()).thenReturn(false);
-        when(transcoder.toMp3(any())).thenThrow(new java.io.IOException("no libmp3lame"));
-        when(groqWhisperClient.transcribe(any(Path.class), anyString()))
-                .thenReturn("the cat sat on the mat");
-
-        Optional<ShadowingNotification> notification = service.process(MESSAGE);
-
-        assertThat(notification).isPresent();
-        assertThat(notification.get().status()).isEqualTo("COMPLETED");
-        // Vẫn transcribe từ file gốc (webm) khi mp3 lỗi.
-        verify(groqWhisperClient).transcribe(Path.of("uploads/uuid-1.webm"), "audio/webm");
     }
 }

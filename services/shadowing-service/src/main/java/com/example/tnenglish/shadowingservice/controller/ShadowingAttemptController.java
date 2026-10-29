@@ -3,6 +3,8 @@ package com.example.tnenglish.shadowingservice.controller;
 import com.example.tnenglish.common.dto.ApiResponse;
 import com.example.tnenglish.shadowingservice.dto.ShadowingAttemptResponse;
 import com.example.tnenglish.shadowingservice.service.ShadowingAttemptService;
+import com.example.tnenglish.shadowingservice.service.ShadowingScoringAccessService;
+import com.example.tnenglish.shadowingservice.service.ShadowingScoringAccessService.ScoringOptions;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -13,7 +15,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,6 +29,12 @@ import java.util.List;
 public class ShadowingAttemptController {
 
     ShadowingAttemptService attemptService;
+    ShadowingScoringAccessService scoringAccess;
+
+    @GetMapping("/scoring-options")
+    public ResponseEntity<ApiResponse<ScoringOptions>> scoringOptions() {
+        return ResponseEntity.ok(ApiResponse.success("Công nghệ chấm khả dụng", scoringAccess.options()));
+    }
 
     /**
      * Upload bản ghi shadowing. Trả 201 + attempt PENDING — kết quả chấm điểm
@@ -38,9 +45,10 @@ public class ShadowingAttemptController {
             @RequestParam("sentenceId") Long sentenceId,
             @RequestParam(value = "lessonId", required = false) Long lessonId,
             @RequestPart("audio") MultipartFile audio,
-            @RequestParam(value = "durationMs", required = false) Integer durationMs) {
+            @RequestParam(value = "durationMs", required = false) Integer durationMs,
+            @RequestParam(value = "scorer", defaultValue = "whisper") String scorer) {
         ShadowingAttemptResponse data =
-                attemptService.submit(sentenceId, lessonId, audio, durationMs);
+                attemptService.submit(sentenceId, lessonId, audio, durationMs, scorer);
         return ResponseEntity.status(201)
                 .body(ApiResponse.success("Đã nhận bản ghi, đang chấm điểm", data));
     }

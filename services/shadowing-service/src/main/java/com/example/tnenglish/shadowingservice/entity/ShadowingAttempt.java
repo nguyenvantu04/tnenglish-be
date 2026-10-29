@@ -68,8 +68,11 @@ public class ShadowingAttempt {
     @Column(name = "sentence_id", nullable = false)
     Long sentenceId;
 
-    /** Đường dẫn phát file: /shadowing/audio/{fileName}. */
-    @Column(name = "audio_url", nullable = false, length = 500)
+    /**
+     * Đường dẫn phát file: /shadowing/audio/{fileName}.
+     * NULL sau khi chấm xong — pipeline xóa file ghi âm, history chỉ giữ điểm số.
+     */
+    @Column(name = "audio_url", length = 500)
     String audioUrl;
 
     /** Content-Type bản ghi gốc từ MediaRecorder (audio/webm, audio/mp4...). */

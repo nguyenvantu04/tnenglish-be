@@ -13,6 +13,9 @@ public enum ShadowingErrorCode implements ErrorCodeContract {
     LESSON_NOT_PUBLISHED(404, "Bài học chưa được publish"),
     ATTEMPT_NOT_FOUND(404, "Không tìm thấy bản ghi"),
     API_DICTATION_UNAVAILABLE(502, "Không lấy được dữ liệu bài học từ api"),
+    INVALID_SCORER(400, "Công nghệ chấm không hợp lệ"),
+    PREMIUM_REQUIRED(403, "Azure chỉ dành cho tài khoản Premium"),
+    AUTH_UNAVAILABLE(503, "Không kiểm tra được quyền Premium, vui lòng thử lại"),
     INTERNAL_ERROR(500, "Lỗi hệ thống, vui lòng thử lại sau");
 
     private final int httpStatus;
