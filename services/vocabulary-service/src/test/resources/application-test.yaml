@@ -1,0 +1,23 @@
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration
+      - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
+
+tnenglish:
+  jwt:
+    secret-key: test-secret-key-at-least-64-characters-long-for-hs512-vocabulary-tests
+
+app:
+  vocabulary:
+    # Test security giữ write-gate tắt để kiểm chứng phản hồi WRITES_DISABLED độc lập với local cutover.
+    writes-enabled: false
+    internal-token: test-internal-token
+    auth-service:
+      base-url: http://127.0.0.1:9
+      internal-token: test-auth-internal-token
+      connect-timeout-ms: 200
+      read-timeout-ms: 200
+      cache-ttl-seconds: 30

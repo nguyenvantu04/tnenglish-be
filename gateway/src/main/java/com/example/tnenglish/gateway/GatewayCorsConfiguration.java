@@ -24,11 +24,15 @@ public class GatewayCorsConfiguration {
                 HttpMethod.DELETE.name(),
                 HttpMethod.OPTIONS.name()));
         configuration.setAllowedHeaders(List.of("*"));
-        configuration.setExposedHeaders(List.of(HttpHeaders.SET_COOKIE));
+        configuration.setExposedHeaders(exposedHeaders());
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return new CorsWebFilter(source);
+    }
+
+    static List<String> exposedHeaders() {
+        return List.of(HttpHeaders.SET_COOKIE, "X-Domain-Code");
     }
 }

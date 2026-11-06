@@ -3,14 +3,9 @@ package com.example.tnenglish.service.impl;
 import com.example.tnenglish.dto.response.AdminDashboardStatsResponse;
 import com.example.tnenglish.dto.response.InternalUserStatsView;
 import com.example.tnenglish.enums.PremiumPaymentStatus;
-import com.example.tnenglish.enums.VocabularyStatus;
 import com.example.tnenglish.repository.CategoryRepository;
 import com.example.tnenglish.repository.PremiumPaymentRepository;
 import com.example.tnenglish.repository.UserDailyActivityRepository;
-import com.example.tnenglish.repository.UserVocabularyProgressRepository;
-import com.example.tnenglish.repository.VocabularyRepository;
-import com.example.tnenglish.repository.VocabularySetRepository;
-import com.example.tnenglish.repository.WordSetRepository;
 import com.example.tnenglish.service.interfaces.AdminStatsService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -32,11 +27,7 @@ public class AdminStatsImplement implements AdminStatsService {
 
     com.example.tnenglish.client.AuthApiClient authApiClient;
     CategoryRepository categoryRepository;
-    VocabularySetRepository vocabularySetRepository;
-    WordSetRepository wordSetRepository;
-    VocabularyRepository vocabularyRepository;
     UserDailyActivityRepository userDailyActivityRepository;
-    UserVocabularyProgressRepository userVocabularyProgressRepository;
     PremiumPaymentRepository premiumPaymentRepository;
 
     @Override
@@ -67,12 +58,6 @@ public class AdminStatsImplement implements AdminStatsService {
                 userStats == null ? 0 : userStats.newUsersThisMonth(),
                 userDailyActivityRepository.countDistinctUsersByActivityDate(LocalDate.now(VN_ZONE)),
                 categoryRepository.count(),
-                vocabularySetRepository.count(),
-                vocabularySetRepository.countByIsPublishedTrue(),
-                wordSetRepository.count(),
-                vocabularyRepository.count(),
-                userVocabularyProgressRepository.countByStatusNot(VocabularyStatus.NEW),
-                userVocabularyProgressRepository.countByStatus(VocabularyStatus.MASTERED),
                 activePremiumUsers,
                 expiredPremiumUsers,
                 premiumPayments,

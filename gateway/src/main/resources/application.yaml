@@ -16,6 +16,9 @@ services:
     url: ${AUTH_SERVICE_URL:http://localhost:8083}
   dictation:
     url: ${DICTATION_SERVICE_URL:http://localhost:8084}
+  vocabulary:
+    # Chưa chuyển writer. Chỉ namespace mới /vocabulary/** đi tới service này.
+    url: ${VOCABULARY_SERVICE_URL:http://localhost:8085}
 
 management:
   endpoints:

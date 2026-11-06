@@ -25,7 +25,6 @@ import java.util.Map;
 @EnableCaching
 public class RedisCacheConfig implements CachingConfigurer {
     public static final String CACHE_CATEGORIES = "categories";
-    public static final String CACHE_VOCABULARIES = "vocabularies";
 
     @Bean
     public RedisCacheConfiguration defaultCacheConfig() {
@@ -42,14 +41,13 @@ public class RedisCacheConfig implements CachingConfigurer {
         return RedisCacheManager.builder(connectionFactory)
                 .cacheDefaults(defaultCacheConfig())
                 .withInitialCacheConfigurations(Map.of(
-                        CACHE_CATEGORIES, oneHourCacheConfig,
-                        CACHE_VOCABULARIES, oneHourCacheConfig))
+                        CACHE_CATEGORIES, oneHourCacheConfig))
                 .build();
     }
 
 
     private GenericJackson2JsonRedisSerializer buildJsonSerializer() {
-        // Cache chỉ chứa các DTO cụ thể (CategoryResponse, VocabularyResponse, PageResponse<...>)
+        // Cache chỉ chứa các DTO cụ thể (CategoryResponse, PageResponse<...>)
         // nên không cần polymorphic typing — bỏ activateDefaultTyping để đóng RCE
         // (trước đây dùng EVERYTHING + allowIfBaseType(Object.class) là gadget sink).
         ObjectMapper mapper = new ObjectMapper()

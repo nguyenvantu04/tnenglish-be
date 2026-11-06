@@ -1,0 +1,40 @@
+package com.example.tnenglish.vocabularyservice.catalog.infrastructure.jpa;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+public interface CollectionJpaRepository extends JpaRepository<VocabularyCollectionEntity, Long> {
+    Optional<VocabularyCollectionEntity> findBySlug(String slug);
+
+    @Query("""
+            select c from VocabularyCollectionEntity c
+            where (:publishedOnly = false or c.published = true)
+              and (:keyword is null or lower(c.name) like lower(concat('%', :keyword, '%')))
+              and (:categoryId is null or exists (
+                    select 1 from c.categories cat where cat.id = :categoryId))
+              and (:categorySlug is null or exists (
+                    select 1 from c.categories cat where cat.slug = :categorySlug))
+            """)
+    Page<VocabularyCollectionEntity> search(
+            @Param("keyword") String keyword,
+            @Param("categoryId") Long categoryId,
+            @Param("categorySlug") String categorySlug,
+            @Param("publishedOnly") boolean publishedOnly,
+            Pageable pageable);
+
+    long countByPublishedTrue();
+
+    @Query("""
+            select distinct c from VocabularyCollectionEntity c
+            left join fetch c.categories
+            where c.id in :ids
+            """)
+    List<VocabularyCollectionEntity> findWithCategoriesByIdIn(@Param("ids") Collection<Long> ids);
+}

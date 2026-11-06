@@ -1,0 +1,72 @@
+server:
+  port: ${SERVER_PORT:8085}
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+spring:
+  application:
+    name: tnenglish-vocabulary-service
+  autoconfigure:
+    exclude:
+      # common kéo spring-amqp. Checkpoint này chưa có publisher; không bắt buộc broker lúc start.
+      - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
+  datasource:
+    url: ${VOCABULARY_DB_URL:jdbc:sqlserver://localhost:1433;databaseName=tnenglish_vocabulary;encrypt=true;trustServerCertificate=true}
+    # Tài khoản local giống các service khác; môi trường triển khai phải ghi đè bằng biến môi trường.
+    username: ${VOCABULARY_DB_USERNAME:sa}
+    password: ${VOCABULARY_DB_PASSWORD:123456a@}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        use_nationalized_character_data: true
+        dialect: org.hibernate.dialect.SQLServerDialect
+
+tnenglish:
+  jwt:
+    # Key mặc định CHỈ dùng local, trùng auth/api để xác minh token đăng nhập.
+    # Khi triển khai phải đặt JWT_SECRET_KEY riêng (>= 64 ký tự), giống nhau giữa các service.
+    secret-key: ${JWT_SECRET_KEY:your-256-bit-secret-key-at-least-64-characters-long-for-hs512-signing}
+  security:
+    # Service tự khai báo SecurityFilterChain. Không permit /vocabulary/**.
+    enabled: false
+  websocket:
+    enabled: false
+  exception-handler:
+    enabled: false
+
+app:
+  vocabulary:
+    # Vocabulary microservice đã là owner duy nhất sau cutover; local mặc định cho phép ghi.
+    # Môi trường production vẫn có thể khóa khẩn cấp bằng VOCABULARY_WRITES_ENABLED=false.
+    writes-enabled: ${VOCABULARY_WRITES_ENABLED:true}
+    internal-token: ${VOCABULARY_INTERNAL_TOKEN:}
+    auth-service:
+      base-url: ${AUTH_SERVICE_URL:http://localhost:8083}
+      # Local mặc định khớp auth-service; production phải ghi đè cùng một secret.
+      internal-token: ${AUTH_INTERNAL_TOKEN:${INTERNAL_API_TOKEN:dev-internal-token-change-me}}
+      connect-timeout-ms: ${AUTH_CONNECT_TIMEOUT_MS:1000}
+      read-timeout-ms: ${AUTH_READ_TIMEOUT_MS:2000}
+      cache-ttl-seconds: 30
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  info:
+    env:
+      enabled: false
+
+logging:
+  level:
+    com.example.tnenglish.vocabularyservice: INFO

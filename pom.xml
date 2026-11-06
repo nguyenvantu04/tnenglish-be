@@ -18,5 +18,6 @@
         <module>services/dictation-service</module>
         <module>services/shadowing-service</module>
         <module>services/auth-service</module>
+        <module>services/vocabulary-service</module>
     </modules>
 </project>

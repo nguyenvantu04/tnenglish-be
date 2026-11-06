@@ -10,8 +10,12 @@ import org.springframework.context.annotation.Configuration;
 public class GatewayRoutes {
 
     /**
-     * Thứ tự route = độ ưu tiên: shadowing phải đứng TRƯỚC catch-all /** của api
-     * thì /shadowing/** và /ws-shadow/** mới tới được microservice shadowing-service.
+     * Thứ tự route = độ ưu tiên. Route cụ thể phải đứng TRƯỚC catch-all /** của api.
+     *
+     * <p>Vocabulary đã cutover hoàn toàn sang microservice và chỉ công khai namespace
+     * {@code /vocabulary/**}. Các URL legacy như {@code /vocabulary-sets},
+     * {@code /word-sets}, {@code /vocabularies} và {@code /me/vocabulary-progress}
+     * không còn được route. {@code /categories} vẫn thuộc API chính vì dictation còn dùng.
      */
     @Bean
     RouteLocator backendRoutes(
@@ -19,7 +23,8 @@ public class GatewayRoutes {
             @Value("${services.api.url:http://localhost:8081}") String apiUrl,
             @Value("${services.shadowing.url:http://localhost:8082}") String shadowingUrl,
             @Value("${services.auth.url:http://localhost:8083}") String authUrl,
-            @Value("${services.dictation.url:http://localhost:8084}") String dictationUrl) {
+            @Value("${services.dictation.url:http://localhost:8084}") String dictationUrl,
+            @Value("${services.vocabulary.url:http://localhost:8085}") String vocabularyUrl) {
         return builder.routes()
                 .route("dictation-websocket", route -> route
                         .path("/ws", "/ws/**")
@@ -38,6 +43,9 @@ public class GatewayRoutes {
                 .route("shadowing-service", route -> route
                         .path("/shadowing/**")
                         .uri(shadowingUrl))
+                .route("vocabulary-service", route -> route
+                        .path("/vocabulary", "/vocabulary/**")
+                        .uri(vocabularyUrl))
                 .route("api-service", route -> route
                         .path("/**")
                         .uri(apiUrl))

@@ -75,10 +75,6 @@ public class CategoryImplement implements CategoryService {
         Category category = categoryRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
 
-        if (categoryRepository.countVocabularySetLinksByCategoryId(id) > 0) {
-            throw new AppException(ErrorCode.CATEGORY_IN_USE);
-        }
-
         categoryRepository.delete(category);
     }
 

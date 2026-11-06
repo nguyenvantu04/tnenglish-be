@@ -2,16 +2,11 @@ package com.example.tnenglish;
 
 import com.example.tnenglish.dto.response.AdminDashboardStatsResponse;
 import com.example.tnenglish.enums.PremiumPaymentStatus;
-import com.example.tnenglish.enums.VocabularyStatus;
 import com.example.tnenglish.repository.CategoryRepository;
 import com.example.tnenglish.repository.PremiumPaymentRepository;
 import com.example.tnenglish.repository.UserDailyActivityRepository;
 import com.example.tnenglish.client.AuthApiClient;
 import com.example.tnenglish.dto.response.InternalUserStatsView;
-import com.example.tnenglish.repository.UserVocabularyProgressRepository;
-import com.example.tnenglish.repository.VocabularyRepository;
-import com.example.tnenglish.repository.VocabularySetRepository;
-import com.example.tnenglish.repository.WordSetRepository;
 import com.example.tnenglish.service.impl.AdminStatsImplement;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,15 +30,7 @@ class AdminStatsImplementTest {
     @Mock
     CategoryRepository categoryRepository;
     @Mock
-    VocabularySetRepository vocabularySetRepository;
-    @Mock
-    WordSetRepository wordSetRepository;
-    @Mock
-    VocabularyRepository vocabularyRepository;
-    @Mock
     UserDailyActivityRepository userDailyActivityRepository;
-    @Mock
-    UserVocabularyProgressRepository userVocabularyProgressRepository;
     @Mock
     PremiumPaymentRepository premiumPaymentRepository;
 
@@ -54,11 +41,7 @@ class AdminStatsImplementTest {
         adminStatsService = new AdminStatsImplement(
                 authApiClient,
                 categoryRepository,
-                vocabularySetRepository,
-                wordSetRepository,
-                vocabularyRepository,
                 userDailyActivityRepository,
-                userVocabularyProgressRepository,
                 premiumPaymentRepository
         );
     }
@@ -70,12 +53,6 @@ class AdminStatsImplementTest {
                 120L, 110L, 2L, 9L, 25L, 18L, 4L));
         when(userDailyActivityRepository.countDistinctUsersByActivityDate(any(LocalDate.class))).thenReturn(32L);
         when(categoryRepository.count()).thenReturn(6L);
-        when(vocabularySetRepository.count()).thenReturn(14L);
-        when(vocabularySetRepository.countByIsPublishedTrue()).thenReturn(10L);
-        when(wordSetRepository.count()).thenReturn(80L);
-        when(vocabularyRepository.count()).thenReturn(1_200L);
-        when(userVocabularyProgressRepository.countByStatusNot(VocabularyStatus.NEW)).thenReturn(9_000L);
-        when(userVocabularyProgressRepository.countByStatus(VocabularyStatus.MASTERED)).thenReturn(2_500L);
         when(premiumPaymentRepository.countByStatus(PremiumPaymentStatus.PAID)).thenReturn(30L);
         when(premiumPaymentRepository.sumAmountVndByStatus(PremiumPaymentStatus.PAID)).thenReturn(1_500_000L);
         when(premiumPaymentRepository.countByStatusAndPaidAtAfter(eq(PremiumPaymentStatus.PAID), any(Instant.class))).thenReturn(7L);

@@ -54,7 +54,6 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/categories/**",
-                                "/vocabulary-sets/**",
                                 "/uploads/**")
                         .permitAll()
 
