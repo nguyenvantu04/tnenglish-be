@@ -53,6 +53,7 @@ public class VocabularySecurityConfiguration {
         authorities.setAuthoritiesClaimName("role");
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(authorities);
+        converter.setPrincipalClaimName("userId");
         return converter;
     }
 
