@@ -73,16 +73,15 @@ public class JpaEligibleWordSource implements EligibleWordSource {
                         Long.class)
                 .setParameter("userId", selection.userId())
                 .setParameter("cutoff", selection.cutoff())
-                .setParameter("excludePremium", selection.excludePremium())
-                .setMaxResults(limit);
+                .setParameter("excludePremium", selection.excludePremium());
         if ("WORD_SET".equals(selection.source())) {
             query.setParameter("setId", selection.sourceId());
         }
-        return query.getResultList();
+        return eligibleIds(query, selection, limit);
     }
 
     private List<Long> newIds(Selection selection, int limit) {
-        return em.createQuery(
+        var query = em.createQuery(
                         "select w.id from WordEntity w join w.wordSet ws join ws.collection c "
                                 + "where ws.id = :setId and c.published = true "
                                 + "and (:excludePremium = false or c.accessLevel <> 'PREMIUM') "
@@ -93,22 +92,45 @@ public class JpaEligibleWordSource implements EligibleWordSource {
                         Long.class)
                 .setParameter("setId", selection.sourceId())
                 .setParameter("excludePremium", selection.excludePremium())
-                .setParameter("userId", selection.userId() == null ? "" : selection.userId())
-                .setMaxResults(limit)
-                .getResultList();
+                .setParameter("userId", selection.userId() == null ? "" : selection.userId());
+        return eligibleIds(query, selection, limit);
     }
 
     private List<Long> wordSetIds(Selection selection) {
-        return em.createQuery(
+        var query = em.createQuery(
                         "select w.id from WordEntity w join w.wordSet ws join ws.collection c "
                                 + "where ws.id = :setId and c.published = true "
                                 + "and (:excludePremium = false or c.accessLevel <> 'PREMIUM') "
                                 + "order by w.id",
                         Long.class)
                 .setParameter("setId", selection.sourceId())
-                .setParameter("excludePremium", selection.excludePremium())
-                .setMaxResults(MAX_ID_SCAN)
-                .getResultList();
+                .setParameter("excludePremium", selection.excludePremium());
+        return eligibleIds(query, selection, MAX_ID_SCAN);
+    }
+
+    /** Scan ordered candidates in bounded pages; invalid rows must not consume the requested limit. */
+    private List<Long> eligibleIds(jakarta.persistence.TypedQuery<Long> query, Selection selection, int limit) {
+        if (!"LISTENING".equals(selection.mode()) && !"CLOZE".equals(selection.mode())) {
+            return query.setMaxResults(limit).getResultList();
+        }
+        List<Long> eligible = new ArrayList<>();
+        int offset = 0;
+        final int pageSize = 100;
+        while (eligible.size() < limit) {
+            List<Long> ids = query.setFirstResult(offset).setMaxResults(pageSize).getResultList();
+            if (ids.isEmpty()) break;
+            for (EligibleWord word : byIds(ids)) {
+                boolean valid = "LISTENING".equals(selection.mode())
+                        ? word.audioUrl() != null && !word.audioUrl().isBlank()
+                        : com.example.tnenglish.vocabularyservice.learning.domain.SessionEngine
+                                .makeClozePrompt(word.word(), word.example()) != null;
+                if (valid) eligible.add(word.id());
+                if (eligible.size() == limit) break;
+            }
+            if (ids.size() < pageSize) break;
+            offset = Math.addExact(offset, ids.size());
+        }
+        return eligible;
     }
 
     private List<EligibleWord> byIds(List<Long> ids) {
@@ -179,6 +201,13 @@ public class JpaEligibleWordSource implements EligibleWordSource {
                 collection.isPublished(),
                 word.getExampleSentence(),
                 word.getImageUrl(),
-                word.getAudioUrl());
+                firstAudio(word.getAudioUrl(), word.getAudioUsUrl(), word.getAudioUkUrl()));
+    }
+
+    private static String firstAudio(String... urls) {
+        for (String url : urls) {
+            if (url != null && !url.isBlank()) return url.trim();
+        }
+        return null;
     }
 }

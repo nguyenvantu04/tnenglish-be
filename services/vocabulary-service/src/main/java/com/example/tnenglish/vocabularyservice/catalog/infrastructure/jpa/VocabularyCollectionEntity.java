@@ -52,6 +52,16 @@ public class VocabularyCollectionEntity {
             inverseJoinColumns = @JoinColumn(name = "category_id"))
     private Set<VocabularyCategoryEntity> categories = new HashSet<>();
 
+    /** New collections are drafts even when the database default is published. */
+    public static VocabularyCollectionEntity createCore(String name, String slug, String description,
+            String thumbnailUrl, String accessLevel, Instant now) {
+        VocabularyCollectionEntity row = new VocabularyCollectionEntity();
+        row.name = name; row.slug = slug; row.description = description; row.thumbnailUrl = thumbnailUrl;
+        row.accessLevel = accessLevel; row.published = false; row.displayOrder = 0; row.contentVersion = 1;
+        row.createdAt = now; row.updatedAt = now;
+        return row;
+    }
+
     public Long getId() { return id; }
     public String getName() { return name; }
     public String getSlug() { return slug; }

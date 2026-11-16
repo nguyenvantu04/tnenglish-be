@@ -29,7 +29,13 @@ public interface EligibleWordSource {
             boolean excludePremium,
             Instant cutoff,
             int limit,
-            long seed) {
+            long seed,
+            String mode) {
+        /** Existing non-objective callers retain their original selection semantics. */
+        public Selection(String userId, String source, Long sourceId, String intent, boolean excludePremium,
+                         Instant cutoff, int limit, long seed) {
+            this(userId, source, sourceId, intent, excludePremium, cutoff, limit, seed, "FLASHCARD");
+        }
     }
 
     WordAccess access(long vocabularyId);

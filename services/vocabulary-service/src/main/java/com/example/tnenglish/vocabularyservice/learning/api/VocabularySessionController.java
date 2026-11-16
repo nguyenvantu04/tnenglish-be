@@ -109,7 +109,7 @@ public class VocabularySessionController {
         int limit = body.limit() == null ? 20 : body.limit();
         return words.select(new EligibleWordSource.Selection(
                 learner.userId(), body.source(), body.sourceId(), body.intent(), excludePremium,
-                SessionEngine.endOfToday(clock), limit, body.seed() == null ? 1L : body.seed()));
+                SessionEngine.endOfToday(clock), limit, body.seed() == null ? 1L : body.seed(), body.mode()));
     }
 
     private void assertParentAccess(Learner learner, String source, Long sourceId, EntitlementLookup resolved) {
@@ -163,7 +163,7 @@ public class VocabularySessionController {
         if (!"SRS".equals(body.intent()) && !"CRAM".equals(body.intent())) {
             throw new AppException(VocabularyErrorCode.INVALID_SESSION_STATE);
         }
-        if (!"FLASHCARD".equals(body.mode()) && !"REVERSE".equals(body.mode())) {
+        if (!List.of("FLASHCARD", "REVERSE", "TYPING", "LISTENING", "CLOZE", "MIXED").contains(body.mode())) {
             throw new AppException(VocabularyErrorCode.MODE_NOT_AVAILABLE);
         }
         if ("WORD_SET".equals(body.source()) && (body.sourceId() == null || body.sourceId() <= 0)) {

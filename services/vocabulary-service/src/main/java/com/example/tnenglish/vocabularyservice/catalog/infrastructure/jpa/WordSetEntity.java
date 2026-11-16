@@ -40,6 +40,18 @@ public class WordSetEntity {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
+    public static WordSetEntity createCore(VocabularyCollectionEntity collection, String name,
+            String description, int displayOrder, Instant now) {
+        WordSetEntity row = new WordSetEntity();
+        row.collection = java.util.Objects.requireNonNull(collection);
+        row.name = java.util.Objects.requireNonNull(name);
+        row.description = description;
+        row.displayOrder = displayOrder;
+        row.createdAt = java.util.Objects.requireNonNull(now);
+        row.updatedAt = now;
+        return row;
+    }
+
     public Long getId() { return id; }
     public String getName() { return name; }
     public String getDescription() { return description; }

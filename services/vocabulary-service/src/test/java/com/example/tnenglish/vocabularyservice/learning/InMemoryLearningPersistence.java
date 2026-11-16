@@ -71,6 +71,17 @@ public class InMemoryLearningPersistence implements LearningPersistence {
         try {
             return work.apply(new WriteView() {
                 @Override
+                public Map<Long, com.example.tnenglish.vocabularyservice.learning.application.EligibleWordSource.WordAccess> lockCreateCatalog(
+                        String source, Long sourceId, List<Long> vocabularyIds) {
+                    // This test-only store has no catalog or DB locks. Live-access doubles remain authoritative.
+                    Map<Long, com.example.tnenglish.vocabularyservice.learning.application.EligibleWordSource.WordAccess> result = new HashMap<>();
+                    for (long id : vocabularyIds) {
+                        result.put(id, com.example.tnenglish.vocabularyservice.learning.application.EligibleWordSource.WordAccess.open());
+                    }
+                    return Map.copyOf(result);
+                }
+
+                @Override
                 public Optional<StoredSession> findSession(UUID id) {
                     return InMemoryLearningPersistence.this.findSession(id);
                 }

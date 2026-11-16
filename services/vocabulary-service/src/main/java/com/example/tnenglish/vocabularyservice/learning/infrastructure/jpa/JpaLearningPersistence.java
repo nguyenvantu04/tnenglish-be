@@ -1,5 +1,9 @@
 package com.example.tnenglish.vocabularyservice.learning.infrastructure.jpa;
 
+import com.example.tnenglish.common.exception.AppException;
+import com.example.tnenglish.vocabularyservice.catalog.infrastructure.jpa.VocabularyCollectionEntity;
+import com.example.tnenglish.vocabularyservice.exception.VocabularyErrorCode;
+import com.example.tnenglish.vocabularyservice.learning.application.EligibleWordSource.WordAccess;
 import com.example.tnenglish.vocabularyservice.catalog.infrastructure.jpa.UserVocabularyProgressEntity;
 import com.example.tnenglish.vocabularyservice.catalog.infrastructure.jpa.VocabularyOutboxEntity;
 import com.example.tnenglish.vocabularyservice.integration.events.ReviewAcceptedEventV1;
@@ -22,6 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -86,6 +93,15 @@ public class JpaLearningPersistence implements LearningPersistence {
     @Transactional
     public <T> T write(Instant acceptedAt, java.util.function.Function<WriteView, T> work) {
         return work.apply(new WriteView() {
+            private boolean catalogLocked;
+
+            @Override
+            public Map<Long, WordAccess> lockCreateCatalog(String source, Long sourceId, List<Long> vocabularyIds) {
+                if (catalogLocked) throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
+                catalogLocked = true;
+                return lockCatalog(source, sourceId, vocabularyIds);
+            }
+
             @Override
             public Optional<StoredSession> findSession(UUID id) {
                 return JpaLearningPersistence.this.findSession(id);
@@ -129,6 +145,53 @@ public class JpaLearningPersistence implements LearningPersistence {
                 commit(batch);
             }
         });
+    }
+
+    /** Parent-first coordination for participating admin writers, held by the surrounding write transaction. */
+    private Map<Long, WordAccess> lockCatalog(String source, Long sourceId, List<Long> ids) {
+        if (ids == null || ids.isEmpty() || ids.size() > 50
+                || ids.stream().anyMatch(id -> id == null || id <= 0)
+                || (!"WORD_SET".equals(source) && !"DAILY_DUE".equals(source))
+                || ("WORD_SET".equals(source) && (sourceId == null || sourceId <= 0))
+                || ("DAILY_DUE".equals(source) && sourceId != null)) {
+            throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
+        }
+        List<Long> distinct = ids.stream().distinct().sorted().toList();
+        List<Object[]> before = catalogRows(distinct);
+        if (before.size() != distinct.size()) throw new AppException(VocabularyErrorCode.RESOURCE_NOT_FOUND);
+        Map<Long, List<Long>> membership = new HashMap<>();
+        List<Long> parents = new ArrayList<>();
+        for (Object[] row : before) {
+            long word = (Long) row[0]; long set = (Long) row[1]; long parent = (Long) row[2];
+            if ("WORD_SET".equals(source) && set != sourceId.longValue()) {
+                throw new AppException(VocabularyErrorCode.RESOURCE_NOT_FOUND);
+            }
+            membership.put(word, List.of(set, parent)); parents.add(parent);
+        }
+        // Never acquire newly discovered parents after this ordered lock set has been taken.
+        for (long parentId : parents.stream().distinct().sorted().toList()) {
+            VocabularyCollectionEntity parent = em.find(VocabularyCollectionEntity.class, parentId, LockModeType.PESSIMISTIC_WRITE);
+            if (parent == null) throw new AppException(VocabularyErrorCode.RESOURCE_NOT_FOUND);
+            em.refresh(parent, LockModeType.PESSIMISTIC_WRITE);
+        }
+        List<Object[]> after = catalogRows(distinct);
+        if (after.size() != distinct.size()) throw new AppException(VocabularyErrorCode.RESOURCE_NOT_FOUND);
+        Map<Long, WordAccess> result = new HashMap<>();
+        for (Object[] row : after) {
+            long word = (Long) row[0];
+            if (!List.of((Long) row[1], (Long) row[2]).equals(membership.get(word))) {
+                throw new AppException(VocabularyErrorCode.REVISION_CONFLICT);
+            }
+            result.put(word, new WordAccess(true, (Boolean) row[3], "PREMIUM".equals(row[4])));
+        }
+        return Map.copyOf(result);
+    }
+
+    /** Scalar projection avoids trusting entity associations cached before a catalog lock. */
+    private List<Object[]> catalogRows(List<Long> ids) {
+        return em.createQuery("select w.id, s.id, c.id, c.published, c.accessLevel from WordEntity w "
+                        + "join w.wordSet s join s.collection c where w.id in :ids order by w.id", Object[].class)
+                .setParameter("ids", ids).getResultList();
     }
 
     @Override

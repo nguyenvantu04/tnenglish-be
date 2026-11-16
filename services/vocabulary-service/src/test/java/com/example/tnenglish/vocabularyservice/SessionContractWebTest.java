@@ -127,7 +127,8 @@ class SessionContractWebTest {
         SignedJWT jwt = new SignedJWT(
                 new JWSHeader(JWSAlgorithm.HS512),
                 new JWTClaimsSet.Builder()
-                        .subject(subject)
+                        .subject("login-" + subject)
+                        .claim("userId", subject)
                         .claim("role", "USER")
                         .expirationTime(new Date(System.currentTimeMillis() + 60_000))
                         .build());

@@ -1,5 +1,6 @@
 package com.example.tnenglish.authservice.controller;
 
+import com.example.tnenglish.authservice.config.AuthAttemptLimiter;
 import com.example.tnenglish.authservice.dto.request.LoginRequest;
 import com.example.tnenglish.authservice.dto.request.RegisterRequest;
 import com.example.tnenglish.authservice.dto.response.RegisterResponse;
@@ -8,6 +9,7 @@ import com.example.tnenglish.authservice.dto.response.TokenResponse;
 import com.example.tnenglish.authservice.service.AuthService;
 import com.example.tnenglish.authservice.util.CookieUtil;
 import com.example.tnenglish.common.dto.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -30,9 +32,12 @@ public class AuthController {
 
     AuthService authService;
     CookieUtil cookieUtil;
+    AuthAttemptLimiter attemptLimiter;
 
     @PostMapping("/login")
-    ResponseEntity<ApiResponse<TokenResponse>> login(@RequestBody @Valid LoginRequest request) {
+    ResponseEntity<ApiResponse<TokenResponse>> login(@RequestBody @Valid LoginRequest request,
+            HttpServletRequest httpRequest) {
+        attemptLimiter.check(httpRequest);
         ResultTokenResponse result = authService.login(request);
         ResponseCookie cookie = cookieUtil.createRefreshTokenCookie(result.refreshToken());
         return ResponseEntity.status(HttpStatus.OK)
@@ -41,7 +46,9 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    ResponseEntity<ApiResponse<RegisterResponse>> register(@RequestBody @Valid RegisterRequest request) {
+    ResponseEntity<ApiResponse<RegisterResponse>> register(@RequestBody @Valid RegisterRequest request,
+            HttpServletRequest httpRequest) {
+        attemptLimiter.check(httpRequest);
         RegisterResponse response = authService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Đăng kí thành công", response));

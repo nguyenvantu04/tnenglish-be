@@ -21,7 +21,7 @@ public interface ProgressJpaRepository extends JpaRepository<UserVocabularyProgr
     @Query("select count(p) from UserVocabularyProgressEntity p where p.userId = :userId and p.status = 'MASTERED'")
     long countMastered(@Param("userId") String userId);
 
-    @Query("select count(p) from UserVocabularyProgressEntity p where p.userId = :userId and p.status <> 'MASTERED' and p.nextReviewAt is not null and p.nextReviewAt < :cutoff")
+    @Query("select count(p) from UserVocabularyProgressEntity p where p.userId = :userId and p.status <> 'NEW' and p.nextReviewAt is not null and p.nextReviewAt < :cutoff")
     long countDue(@Param("userId") String userId, @Param("cutoff") java.time.Instant cutoff);
 
     @Query(value = "select p, w, ws, c from UserVocabularyProgressEntity p, WordEntity w join w.wordSet ws join ws.collection c "

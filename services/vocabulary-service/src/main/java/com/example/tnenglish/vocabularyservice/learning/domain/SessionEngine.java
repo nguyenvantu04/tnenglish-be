@@ -200,7 +200,10 @@ public final class SessionEngine {
 
     private List<EligibleWord> select(PlanInput input, Instant cutoff, int limit) {
         Map<Long, ProgressState> progress = input.progress();
-        List<EligibleWord> pool = new ArrayList<>(input.words());
+        // Filter before due/new ordering, CRAM shuffle and limit.
+        List<EligibleWord> pool = new ArrayList<>(input.words().stream().filter(word ->
+                (!"LISTENING".equals(input.mode()) || (word.audioUrl() != null && !word.audioUrl().isBlank()))
+                && (!"CLOZE".equals(input.mode()) || makeClozePrompt(word.word(), word.example()) != null)).toList());
         if ("CRAM".equals(input.intent())) {
             pool.sort(Comparator.comparingLong(EligibleWord::id));
             Random random = new Random(input.seed());
@@ -424,7 +427,7 @@ public final class SessionEngine {
                 long seed) {
             ProgressState pinned = progress == null ? ProgressState.fresh() : progress;
             String resolvedMode = resolveItemMode(sessionMode, word, position, seed);
-            String cloze = ("CLOZE".equals(resolvedMode) || "MIXED".equals(sessionMode))
+            String cloze = "CLOZE".equals(resolvedMode)
                     ? makeClozePrompt(word.word(), word.example())
                     : null;
             return new SessionItem(occurrenceId, sessionId, word.id(), position, state, exposure, pinned.revision(),
@@ -494,15 +497,12 @@ public final class SessionEngine {
         }
         String pattern = "(?i)\\b" + java.util.regex.Pattern.quote(word.trim()) + "\\b";
         String replaced = example.replaceAll(pattern, "______");
-        if (replaced.equals(example)) {
-            replaced = example.replaceAll("(?i)" + java.util.regex.Pattern.quote(word.trim()), "______");
-        }
-        return replaced;
+        // An unchanged sentence is not a cloze prompt; never fall back to embedded substrings.
+        return replaced.equals(example) ? null : replaced;
     }
 
     public static boolean containsWord(String sentence, String word) {
-        if (sentence == null || word == null) return false;
-        return sentence.toLowerCase(java.util.Locale.ROOT).contains(word.toLowerCase(java.util.Locale.ROOT).trim());
+        return makeClozePrompt(word, sentence) != null;
     }
 
     public static boolean isAnswerMatch(String userInput, String targetWord) {

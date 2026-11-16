@@ -35,7 +35,8 @@ public class AuthImplement implements AuthService {
 
     @Override
     public ResultTokenResponse login(LoginRequest request) {
-        User user = userRepository.findByEmailIgnoreCase(request.email())
+        String email = normalizeEmail(request.email());
+        User user = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new AppException(AuthErrorCode.INVALID_CREDENTIALS));
         if (user.getDeactivatedAt() != null) {
             throw new AppException(AuthErrorCode.INVALID_CREDENTIALS);
@@ -51,13 +52,16 @@ public class AuthImplement implements AuthService {
 
     @Override
     public RegisterResponse register(RegisterRequest request) {
-        if (userRepository.existsByEmailIgnoreCase(request.email())) {
+        String email = normalizeEmail(request.email());
+        String userName = request.userName().trim();
+        if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new AppException(AuthErrorCode.USER_ALREADY_EXISTS);
         }
         User user = User.builder()
-                .email(request.email())
-                .userName(request.userName())
+                .email(email)
+                .userName(userName)
                 .passwordHash(passwordEncoder.encode(request.password()))
+                .emailVerified(false)
                 .build();
         user = userRepository.save(user);
         return new RegisterResponse(user.getId(), user.getUserName());
@@ -109,5 +113,10 @@ public class AuthImplement implements AuthService {
         return new ResultTokenResponse(
                 refreshToken,
                 new TokenResponse(accessToken, "Bearer", jwtService.getAccessTokenExpiration() / 1000));
+    }
+
+    /** Email đăng nhập không phân biệt hoa thường và không giữ khoảng trắng hai đầu. */
+    private static String normalizeEmail(String email) {
+        return email.trim().toLowerCase();
     }
 }

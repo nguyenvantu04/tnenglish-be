@@ -8,7 +8,8 @@ import org.springframework.http.HttpStatus;
  * logic xử lý lỗi (FE đang check code 1001, 1004...).
  */
 public enum AuthErrorCode implements ErrorCodeContract {
-    USER_ALREADY_EXISTS(1001, "Nguời dùng đã tồn tại", HttpStatus.CONFLICT),
+    USER_ALREADY_EXISTS(1001, "Người dùng đã tồn tại", HttpStatus.CONFLICT),
+    TOO_MANY_ATTEMPTS(1017, "Bạn thử quá nhiều lần. Vui lòng đợi một lát rồi thử lại.", HttpStatus.TOO_MANY_REQUESTS),
     INVALID_CREDENTIALS(1003, "Thông tin tài khoản hoặc mật khẩu không chính xác", HttpStatus.UNAUTHORIZED),
     INVALID_TOKEN(1004, "Token không hợp lệ", HttpStatus.BAD_REQUEST),
     USER_NOT_FOUND(1005, "Không tìm thấy người dùng", HttpStatus.NOT_FOUND),

@@ -103,6 +103,33 @@ class AuthImplementTest {
     }
 
     @Test
+    @DisplayName("Register chuẩn hóa email và tên trước khi lưu")
+    void registerNormalizesEmailAndName() {
+        when(userRepository.existsByEmailIgnoreCase("learner@example.com")).thenReturn(false);
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        authService.register(new RegisterRequest("  Learner@Example.com ", "password1", "  Minh Anh  "));
+
+        verify(userRepository).save(org.mockito.ArgumentMatchers.argThat(user ->
+                "learner@example.com".equals(user.getEmail())
+                        && "Minh Anh".equals(user.getUserName())
+                        && Boolean.FALSE.equals(user.getEmailVerified())));
+    }
+
+    @Test
+    @DisplayName("Login tìm email sau khi bỏ khoảng trắng và hạ chữ")
+    void loginLooksUpNormalizedEmail() {
+        when(userRepository.findByEmailIgnoreCase("a@b.c")).thenReturn(Optional.of(activeUser));
+        when(jwtService.generateAccessToken(activeUser)).thenReturn("access-jwt");
+        when(jwtService.generateRefreshToken(activeUser)).thenReturn("refresh-jwt");
+
+        ResultTokenResponse result = authService.login(new LoginRequest("  A@B.C  ", "password1"));
+
+        assertThat(result.tokenResponse().accessToken()).isEqualTo("access-jwt");
+        verify(userRepository).findByEmailIgnoreCase("a@b.c");
+    }
+
+    @Test
     @DisplayName("Refresh: rotate — token cũ bị revoke, không dùng lại được")
     void refreshRotatesOldToken() {
         when(jwtService.validateTokenType("refresh-jwt", "refresh")).thenReturn(true);

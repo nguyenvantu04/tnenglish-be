@@ -5,17 +5,17 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public record RegisterRequest(
-        @Email
+        @Email(message = "Email phải đúng định dạng")
         @NotBlank(message = "Email không được để trống")
-        @Size(max = 255)
+        @Size(max = 255, message = "Email tối đa 255 ký tự")
         String email,
 
         @NotBlank(message = "Mật khẩu không được để trống")
-        @Size(min = 8, max = 100, message = "Mật khẩu tối thiểu 8 ký tự")
+        @Size(min = 8, max = 100, message = "Mật khẩu phải từ 8 đến 100 ký tự")
         String password,
 
         @NotBlank(message = "Tên người dùng không được để trống")
-        @Size(min = 1, max = 100)
+        @Size(max = 100, message = "Tên người dùng tối đa 100 ký tự")
         String userName
 ) {
 }

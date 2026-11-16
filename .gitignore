@@ -34,3 +34,13 @@ build/
 
 ### Local secrets ###
 .env
+
+### System & Assistant runtime files ###
+.DS_Store
+Thumbs.db
+.claude/
+.pi/
+.specify/
+specs/
+nul
+

@@ -66,6 +66,18 @@ public class WordEntity {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
+    /** Creates only core content; generated identity and objective metadata cannot be supplied. */
+    public static WordEntity createCore(WordSetEntity wordSet, String word, String meaning, Instant now) {
+        WordEntity row = new WordEntity();
+        row.wordSet = java.util.Objects.requireNonNull(wordSet);
+        row.word = java.util.Objects.requireNonNull(word);
+        row.meaning = java.util.Objects.requireNonNull(meaning);
+        row.contentVersion = 1;
+        row.createdAt = java.util.Objects.requireNonNull(now);
+        row.updatedAt = now;
+        return row;
+    }
+
     public Long getId() { return id; }
     public String getWord() { return word; }
     public String getMeaning() { return meaning; }

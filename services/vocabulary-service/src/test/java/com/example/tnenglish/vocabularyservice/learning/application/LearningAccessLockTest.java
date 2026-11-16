@@ -160,6 +160,12 @@ class LearningAccessLockTest {
                 try {
                     return delegate.write(acceptedAt, inner -> work.apply(new WriteView() {
                         @Override
+                        public Map<Long, WordAccess> lockCreateCatalog(String source, Long sourceId, List<Long> vocabularyIds) {
+                            calls.add("lockCreateCatalog");
+                            return inner.lockCreateCatalog(source, sourceId, vocabularyIds);
+                        }
+
+                        @Override
                         public Optional<StoredSession> findSession(UUID id) {
                             return inner.findSession(id);
                         }
@@ -257,6 +263,11 @@ class LearningAccessLockTest {
             public <T> T write(Instant acceptedAt, java.util.function.Function<WriteView, T> work) {
                 try {
                     return delegate.write(acceptedAt, inner -> work.apply(new WriteView() {
+                        @Override
+                        public Map<Long, WordAccess> lockCreateCatalog(String source, Long sourceId, List<Long> vocabularyIds) {
+                            return inner.lockCreateCatalog(source, sourceId, vocabularyIds);
+                        }
+
                         @Override
                         public Optional<StoredSession> findSession(UUID id) {
                             return inner.findSession(id);

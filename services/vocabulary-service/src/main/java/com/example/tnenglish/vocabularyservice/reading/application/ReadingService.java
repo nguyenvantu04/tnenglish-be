@@ -48,7 +48,8 @@ public class ReadingService {
             throw new AppException(VocabularyErrorCode.INSUFFICIENT_ELIGIBLE_WORDS);
         }
 
-        int targetCount = request.targetCount() != null ? Math.min(Math.max(request.targetCount(), 4), 8) : Math.min(words.size(), 8);
+        int requestedCount = request.targetCount() != null ? Math.min(Math.max(request.targetCount(), 4), 8) : 8;
+        int targetCount = Math.min(requestedCount, words.size());
         List<WordResponse> selected = new ArrayList<>(words);
         Collections.shuffle(selected);
         selected = selected.subList(0, targetCount);
@@ -110,6 +111,9 @@ public class ReadingService {
             throw new AppException(VocabularyErrorCode.RESOURCE_NOT_FOUND);
         }
 
+        if (request == null) {
+            throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
+        }
         Map<String, String> userAnswers = request.answers() != null ? request.answers() : Map.of();
         List<String> revealed = request.revealedBlankIds() != null ? request.revealedBlankIds() : List.of();
 
@@ -118,7 +122,8 @@ public class ReadingService {
 
         for (BlankDto blank : stored.publicBlanks) {
             String expected = stored.answerKey.get(blank.id());
-            String submitted = userAnswers.getOrDefault(blank.id(), "").trim();
+            String answer = userAnswers.get(blank.id());
+            String submitted = answer != null ? answer.trim() : "";
             boolean isRevealed = revealed.contains(blank.id());
             boolean isCorrect = !isRevealed && SessionEngine.isAnswerMatch(submitted, expected);
 
@@ -135,8 +140,9 @@ public class ReadingService {
     }
 
     private static boolean containsWord(String sentence, String word) {
-        if (sentence == null || word == null) return false;
-        return sentence.toLowerCase(java.util.Locale.ROOT).contains(word.toLowerCase(java.util.Locale.ROOT).trim());
+        if (sentence == null || word == null || word.isBlank()) return false;
+        return Pattern.compile("(?i)\\b" + Pattern.quote(word.trim()) + "\\b")
+                .matcher(sentence).find();
     }
 
     private record StoredExercise(

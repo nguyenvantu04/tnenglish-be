@@ -98,6 +98,14 @@ public class SessionApplicationService {
                 PlannedSession planned = engine.plan(new PlanInput(
                         UUID.randomUUID(), learner.userId(), command.source(), command.sourceId(), command.intent(),
                         command.mode(), command.limit(), command.seed(), allowed, progress), clock);
+                Map<Long, EligibleWordSource.WordAccess> locked = view.lockCreateCatalog(
+                        command.source(), command.sourceId(),
+                        planned.items().stream().map(SessionItem::vocabularyId).distinct().toList());
+                for (SessionItem item : planned.items()) {
+                    // Missing adapter entries fail closed; participating writers share these parent locks.
+                    assertLiveWord(learner, lookup, locked == null ? null : locked.get(item.vocabularyId()));
+                    assertLiveWord(learner, lookup, access.access(item.vocabularyId()));
+                }
                 SessionView created = present(learner, lookup, SessionView.from(
                         planned.session(), planned.items(), acceptedAt, false, null), true);
                 StoredReceipt raced = view.findReceipt(learner.userId(), idempotencyKey).orElse(null);
@@ -279,7 +287,14 @@ public class SessionApplicationService {
             throw new AppException(VocabularyErrorCode.IDEMPOTENCY_KEY_REUSED);
         }
         try {
-            return objectMapper.readValue(receipt.receiptJson(), SessionView.class);
+            var payload = objectMapper.readTree(receipt.receiptJson());
+            if (payload instanceof com.fasterxml.jackson.databind.node.ObjectNode fields) {
+                String itemMode = fields.path("itemMode").isTextual()
+                        ? fields.path("itemMode").asText() : fields.path("mode").asText();
+                if (!"CLOZE".equals(itemMode)) fields.putNull("clozePrompt");
+            }
+            // Sanitize response-only legacy fields; do not rewrite receipts or create another event.
+            return objectMapper.treeToValue(payload, SessionView.class);
         } catch (JsonProcessingException ex) {
             throw new AppException(VocabularyErrorCode.DEPENDENCY_UNAVAILABLE);
         }
@@ -347,7 +362,7 @@ public class SessionApplicationService {
 
     private static boolean hasProtected(SessionView view) {
         return view.prompt() != null || view.answer() != null || view.ipa() != null || view.example() != null
-                || view.imageUrl() != null || view.audioUrl() != null
+                || view.imageUrl() != null || view.audioUrl() != null || view.listeningText() != null
                 || (view.summary() != null && !view.summary().isBlank());
     }
 
@@ -375,6 +390,10 @@ public class SessionApplicationService {
 
     public record CreateCommand(String source, Long sourceId, String intent, String mode, Integer limit, long seed) {
     }
+
+    /** Counts derived from persisted occurrences, not answer correctness or client clicks. */
+    public record QueueProgress(int completedTurns, int remainingTurns, int repeatTurns,
+                                int currentExposure, int maxExposures) { }
 
     public record SessionView(
             UUID sessionId,
@@ -407,7 +426,41 @@ public class SessionApplicationService {
             String itemMode,
             String clozePrompt,
             String checkOutcome,
-            String userAnswer) {
+            String userAnswer,
+            String listeningText,
+            QueueProgress queueProgress) {
+        /** Compatibility with the listening DTO; historical receipts omit queueProgress. */
+        public SessionView(
+                UUID sessionId, String status, int revision, String intent, String mode, String source,
+                UUID occurrenceId, Long vocabularyId, String itemState, Integer expectedProgressRevision,
+                String prompt, String ipa, String answer, String example, String imageUrl, String audioUrl,
+                List<SessionEngine.RatingPreview> ratingPreviews, int uniqueTotal, int uniqueCompleted,
+                int reinforcementCount, boolean againRequeued, String againPolicy, String scheduleImpact,
+                Instant expiresAt, String summary, Instant previewAsOf, Instant asOf,
+                String itemMode, String clozePrompt, String checkOutcome, String userAnswer, String listeningText) {
+            this(sessionId, status, revision, intent, mode, source, occurrenceId, vocabularyId, itemState,
+                    expectedProgressRevision, prompt, ipa, answer, example, imageUrl, audioUrl, ratingPreviews,
+                    uniqueTotal, uniqueCompleted, reinforcementCount, againRequeued, againPolicy,
+                    scheduleImpact, expiresAt, summary, previewAsOf, asOf, itemMode, clozePrompt,
+                    checkOutcome, userAnswer, listeningText, null);
+        }
+
+        /** Retains the previous Java DTO constructor; older receipts also omit listeningText. */
+        public SessionView(
+                UUID sessionId, String status, int revision, String intent, String mode, String source,
+                UUID occurrenceId, Long vocabularyId, String itemState, Integer expectedProgressRevision,
+                String prompt, String ipa, String answer, String example, String imageUrl, String audioUrl,
+                List<SessionEngine.RatingPreview> ratingPreviews, int uniqueTotal, int uniqueCompleted,
+                int reinforcementCount, boolean againRequeued, String againPolicy, String scheduleImpact,
+                Instant expiresAt, String summary, Instant previewAsOf, Instant asOf,
+                String itemMode, String clozePrompt, String checkOutcome, String userAnswer) {
+            this(sessionId, status, revision, intent, mode, source, occurrenceId, vocabularyId, itemState,
+                    expectedProgressRevision, prompt, ipa, answer, example, imageUrl, audioUrl, ratingPreviews,
+                    uniqueTotal, uniqueCompleted, reinforcementCount, againRequeued, againPolicy,
+                    scheduleImpact, expiresAt, summary, previewAsOf, asOf, itemMode, clozePrompt,
+                    checkOutcome, userAnswer, null);
+        }
+
         static SessionView from(SessionState session, List<SessionItem> items, Instant now, boolean requeued, Boolean reinforcement) {
             boolean expired = "ACTIVE".equals(session.status()) && !now.isBefore(session.expiresAt());
             SessionItem active = expired ? null : items.stream()
@@ -485,9 +538,18 @@ public class SessionApplicationService {
                     previews, unique, done, session.reinforcementCount(),
                     requeued, SessionEngine.AGAIN_POLICY, schedule, session.expiresAt(), summary, previewAsOf, now,
                     activeItemMode,
-                    active != null ? active.clozePrompt() : null,
+                    active != null && cloze ? active.clozePrompt() : null,
                     active != null ? active.checkOutcome() : null,
-                    active != null ? active.userAnswer() : null);
+                    active != null ? active.userAnswer() : null,
+                    active != null && listening ? active.promptWord() : null,
+                    new QueueProgress(
+                            (int) items.stream().filter(item -> "DONE".equals(item.state())).count(),
+                            (int) items.stream().filter(item -> "QUESTION".equals(item.state())
+                                    || "REVEALED".equals(item.state()) || "QUEUED".equals(item.state())).count(),
+                            (int) items.stream().filter(item -> item.exposureCount() > 1
+                                    && ("QUESTION".equals(item.state()) || "REVEALED".equals(item.state())
+                                    || "QUEUED".equals(item.state()))).count(),
+                            active == null ? 0 : active.exposureCount(), SessionEngine.MAX_AGAIN));
         }
 
         SessionView redacted() {
@@ -497,7 +559,7 @@ public class SessionApplicationService {
                     null, null, null, null, null, null,
                     List.of(), uniqueTotal, uniqueCompleted, reinforcementCount, againRequeued,
                     againPolicy, scheduleImpact, expiresAt, summary, null, asOf,
-                    null, null, null, null);
+                    null, null, null, null, null, null);
         }
     }
 }

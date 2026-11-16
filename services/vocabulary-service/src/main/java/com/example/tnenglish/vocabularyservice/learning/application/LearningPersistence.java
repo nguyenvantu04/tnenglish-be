@@ -36,6 +36,16 @@ public interface LearningPersistence {
     }
 
     interface WriteView extends ReadView {
+        /**
+         * Khóa các collection chứa từ đã chọn theo ID tăng dần, kiểm tra lại nguồn/membership
+         * và trả quyền truy cập mới đọc sau khóa. Giữ khóa đến hết transaction lưu CREATE.
+         * Adapter chưa hỗ trợ phải fail closed, tuyệt đối không dùng no-op trong production.
+         */
+        default java.util.Map<Long, EligibleWordSource.WordAccess> lockCreateCatalog(
+                String source, Long sourceId, List<Long> vocabularyIds) {
+            throw new UnsupportedOperationException("CREATE catalog locking is not supported by this adapter");
+        }
+
         StoredSession lockSession(UUID id);
 
         ProgressState lockProgress(String userId, long vocabularyId);
