@@ -218,6 +218,11 @@ class VocabularySecurityWebTest {
         }
 
         @Bean
+        com.example.tnenglish.vocabularyservice.wordlist.InMemorySavedWordStore savedWordStore() {
+            return new com.example.tnenglish.vocabularyservice.wordlist.InMemorySavedWordStore();
+        }
+
+        @Bean
         EligibleWordSource eligibleWordSource() {
             return new EligibleWordSource() {
                 @Override

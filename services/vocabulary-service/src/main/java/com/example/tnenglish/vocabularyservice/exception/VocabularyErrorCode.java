@@ -21,7 +21,8 @@ public enum VocabularyErrorCode implements ErrorCodeContract {
     SESSION_EXPIRED(410, "Phiên học đã hết hạn"),
     NOT_FINISHED(409, "Phiên chưa học xong"),
     INSUFFICIENT_ELIGIBLE_WORDS(422, "Không đủ từ hợp lệ để tạo phiên"),
-    REQUEST_INVALID(422, "Yêu cầu không hợp lệ");
+    REQUEST_INVALID(422, "Yêu cầu không hợp lệ"),
+    WORDLIST_FULL(422, "Sổ từ đã đầy, hãy xoá bớt từ đã thuộc");
 
     private final int status;
     private final String message;
