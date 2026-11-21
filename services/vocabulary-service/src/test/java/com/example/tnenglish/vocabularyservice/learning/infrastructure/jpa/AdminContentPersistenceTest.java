@@ -300,6 +300,31 @@ class AdminContentPersistenceTest {
         assertThat(audits()).isEqualTo(before + 1);
     }
 
+    @Test void discoversOnlySelectedUnitWordsWithSearchAndPagingBeforeTotalsWithoutMutation() {
+        long[] parent = seed(false);
+        long firstSet = service.wordSets(parent[0], null, 0, 20).items().get(0).id();
+        var secondSet = service.createWordSet(parent[0],
+                new com.example.tnenglish.vocabularyservice.catalog.application.AdminWordSetDraft(1, "Second unit", null), "admin");
+        assertThat(service.wordSetWords(secondSet.id(), null, 0, 20).items()).isEmpty();
+        service.createWord(firstSet, new com.example.tnenglish.vocabularyservice.catalog.application.AdminWordCreateDraft(2, "apple", "fruit"), "admin");
+        service.createWord(secondSet.id(), new com.example.tnenglish.vocabularyservice.catalog.application.AdminWordCreateDraft(3, "pear", "fruit"), "admin");
+        service.createWord(secondSet.id(), new com.example.tnenglish.vocabularyservice.catalog.application.AdminWordCreateDraft(4, "peach", "fruit"), "admin");
+        long before = audits();
+        var page = service.wordSetWords(secondSet.id(), " PE ", 0, 1);
+        assertThat(page.items()).hasSize(1);
+        assertThat(page.items().get(0).wordSetId()).isEqualTo(secondSet.id());
+        assertThat(page.totalElements()).isEqualTo(2); assertThat(page.hasNext()).isTrue();
+        assertThat(service.wordSetWords(secondSet.id(), "pe", 1, 1).items()).hasSize(1);
+        assertThat(service.wordSetWords(secondSet.id(), "apple", 0, 20).items()).isEmpty();
+        assertThat(service.wordSetWords(firstSet, null, 0, 20).items()).extracting(AdminContentService.WordRow::word).containsExactly("apple");
+        assertThat(service.words(parent[0], null, 0, 20).totalElements()).isEqualTo(3);
+        assertThatThrownBy(() -> service.wordSetWords(secondSet.id(), null, -1, 20)).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> service.wordSetWords(secondSet.id(), null, 0, 51)).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> service.wordSetWords(Long.MAX_VALUE, null, 0, 20)).isInstanceOf(AppException.class);
+        assertThat(service.collection(parent[0]).contentVersion()).isEqualTo(5);
+        assertThat(audits()).isEqualTo(before);
+    }
+
     @Test void discoversEmptyUnpublishedWordSetsWithinParentWithLiteralSearchAndSafePaging() {
         long[] first = seed(false);
         long[] other = seed(false);

@@ -90,6 +90,7 @@ public class VocabularySecurityConfiguration {
                         .requestMatchers(HttpMethod.GET,
                                 "/vocabulary/collections",
                                 "/vocabulary/collections/**",
+                                "/vocabulary/topics",
                                 "/vocabulary/categories",
                                 "/vocabulary/categories/**",
                                 "/vocabulary-sets",

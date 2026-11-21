@@ -50,9 +50,20 @@ public class CatalogQueryService {
 
     public PageResponse<CollectionCardResponse> listCollections(
             String keyword, Long categoryId, String categorySlug, Integer page, Integer size, boolean adminView) {
+        return listCollections(keyword, categoryId, categorySlug, page, size, adminView, null);
+    }
+
+    public PageResponse<CollectionCardResponse> listCollections(
+            String keyword, Long categoryId, String categorySlug, Integer page, Integer size, boolean adminView, Long topicId) {
+        return listCollections(keyword, categoryId, categorySlug, page, size, adminView, topicId, null);
+    }
+
+    public PageResponse<CollectionCardResponse> listCollections(
+            String keyword, Long categoryId, String categorySlug, Integer page, Integer size, boolean adminView, Long topicId, String level) {
         PageBounds bounds = PageBounds.parse(page, size);
+        if (topicId != null && topicId <= 0) throw new AppException(VocabularyErrorCode.INVALID_PAGE);
         PageSlice<CollectionRecord> slice = store.collections(
-                new CollectionFilter(blank(keyword), categoryId, blank(categorySlug), !adminView),
+                new CollectionFilter(blank(keyword), categoryId, blank(categorySlug), !adminView, topicId, blank(level)),
                 bounds.page(),
                 bounds.size());
         return PageResponse.of(slice.items().stream().map(this::toCard).toList(), bounds, slice.totalElements());

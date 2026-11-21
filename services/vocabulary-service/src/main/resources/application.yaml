@@ -40,6 +40,11 @@ tnenglish:
     enabled: false
 
 app:
+  topics:
+    enabled: ${TOPICS_ENABLED:false}
+    owner-url: ${TOPICS_OWNER_URL:http://localhost:8081}
+    internal-token: ${TOPICS_INTERNAL_TOKEN:}
+    sync-delay-ms: ${TOPICS_SYNC_DELAY_MS:30000}
   vocabulary:
     # Vocabulary microservice đã là owner duy nhất sau cutover; local mặc định cho phép ghi.
     # Môi trường production vẫn có thể khóa khẩn cấp bằng VOCABULARY_WRITES_ENABLED=false.

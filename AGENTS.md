@@ -2,6 +2,10 @@
 
 These rules apply to all work in this repository.
 
+## Owner verification preference (2026-11-20)
+
+Do not create, generate, modify, or delete test files, and do not run unit, integration, e2e, or other tests. The owner writes and runs tests. Agent verification is browser UI inspection only (layout, responsive behavior, navigation, real interactions, keyboard focus); do not run additional lint/build acceptance commands unless explicitly requested. A dev server for viewing UI is allowed. Preserve existing tests, report inspection limitations honestly, and apply this preference in future sessions unless the owner explicitly changes it.
+
 ## Core Behavior
 
 When answering questions about the existing codebase:

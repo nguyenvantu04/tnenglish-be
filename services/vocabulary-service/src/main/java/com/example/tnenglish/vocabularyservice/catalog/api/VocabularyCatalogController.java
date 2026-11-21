@@ -30,10 +30,12 @@ public class VocabularyCatalogController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) String categorySlug,
+            @RequestParam(required = false) Long topicId,
+            @RequestParam(required = false) String level,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
         return ok("Lấy danh sách bộ từ vựng thành công",
-                catalog.listCollections(keyword, categoryId, categorySlug, page, size, false));
+                catalog.listCollections(keyword, categoryId, categorySlug, page, size, false, topicId, level));
     }
 
     @GetMapping("/collections/slug/{slug}")

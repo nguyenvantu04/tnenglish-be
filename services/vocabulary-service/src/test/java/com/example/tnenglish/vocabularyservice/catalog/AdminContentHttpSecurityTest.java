@@ -137,6 +137,24 @@ class AdminContentHttpSecurityTest {
         verifyNoInteractions(content);
     }
 
+    @Test void unitWordDiscoveryIsAdminOnlyAndBindsScopeSearchAndPaging() throws Exception {
+        String path = "/vocabulary/admin/content/word-sets/99/words";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer("USER", true)))
+                .andExpect(status().isForbidden()).andExpect(header().string("X-Domain-Code", "FORBIDDEN"));
+        verifyNoInteractions(content);
+        var bounds = new com.example.tnenglish.vocabularyservice.catalog.application.PageBounds(1, 5);
+        when(content.wordSetWords(99, "pear", 1, 5)).thenReturn(
+                com.example.tnenglish.vocabularyservice.catalog.api.CatalogResponses.PageResponse.of(
+                        java.util.List.of(new AdminContentService.WordRow(101, "pear", "fruit", 99, "Food", 2)), bounds, 6));
+        mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer("ADMIN", true))
+                        .param("keyword", "pear").param("page", "1").param("size", "5").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].wordSetId").value(99))
+                .andExpect(jsonPath("$.data.items[0].word").value("pear"))
+                .andExpect(jsonPath("$.data.page").value(1)).andExpect(jsonPath("$.data.totalElements").value(6));
+        verify(content).wordSetWords(99, "pear", 1, 5);
+    }
+
     @Test void wordSetDiscoveryIsAdminOnlyAndBindsScopeSearchAndPaging() throws Exception {
         String path = "/vocabulary/admin/content/collections/1/word-sets";
         mvc.perform(get(path)).andExpect(status().isUnauthorized());

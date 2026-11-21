@@ -1,12 +1,14 @@
 server:
-  # Full service: web (REST dictation + STOMP /ws) + worker (RabbitMQ consumer) chung JVM.
+  # Full service: web (REST dictation + STOMP /ws) + worker (RabbitMQ
+  # consumer) chung JVM.
   port: ${SERVER_PORT:8084}
 spring:
   application:
     name: tnenglish-dictation-service
   datasource:
     # DB RIÊNG của dictation (dbchangelog/012): lessons/sentences/results.
-    url: jdbc:sqlserver://localhost:1433;databaseName=tnenglish_dictation;encrypt=false;trustServerCertificate=true
+    url: "jdbc:sqlserver://localhost:1433;databaseName=tnenglish_dic\
+      tation;encrypt=false;trustServerCertificate=true"
     username: ${DICTATION_DB_USERNAME:sa}
     password: ${DICTATION_DB_PASSWORD:123456a@}
   jpa:
@@ -32,10 +34,12 @@ spring:
           max-interval: 10000
         default-requeue-rejected: false
 
-# Thư viện dùng chung: security (JWT HS512), websocket /ws (FE video-notification), exception handler.
+# Thư viện dùng chung: security (JWT HS512), websocket /ws (FE
+# video-notification), exception handler.
 tnenglish:
   jwt:
-    secret-key: ${JWT_SECRET_KEY:your-256-bit-secret-key-at-least-64-characters-long-for-hs512-signing}
+    secret-key: "${JWT_SECRET_KEY:your-256-bit-secret-key-at-least-64-chara\
+      cters-long-for-hs512-signing}"
   security:
     enabled: true
     permit-all: /error,/ws,/ws/**
@@ -47,12 +51,19 @@ tnenglish:
     enabled: true
 
 app:
+  topics:
+    enabled: ${TOPICS_ENABLED:false}
+    owner-url: ${TOPICS_OWNER_URL:http://localhost:8081}
+    internal-token: ${TOPICS_INTERNAL_TOKEN:}
+    sync-delay-ms: ${TOPICS_SYNC_DELAY_MS:30000}
   dictation:
-    # PHẢI trỏ tới CÙNG thư mục api đang expose /uploads (FE phát audio từ đây qua gateway).
+    # PHẢI trỏ tới CÙNG thư mục api đang expose /uploads (FE phát audio từ đây
+    # qua gateway).
     upload-dir: ${DICTATION_UPLOAD_ROOT:./uploads}/dictation
     yt-dlp-path: ${YT_DLP_PATH:yt-dlp}
     ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
-    groq-api-key: ${GROQ_API_KEY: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}
+    groq-api-key: "${GROQ_API_KEY:gsk_j8szJuDkTCS3mSvc23Z4WGdyb3FYaXmTUdhruQe\
+      QyJdAQkruWYcv}"
     groq-model: ${GROQ_WHISPER_MODEL:whisper-large-v3-turbo}
 
 logging:

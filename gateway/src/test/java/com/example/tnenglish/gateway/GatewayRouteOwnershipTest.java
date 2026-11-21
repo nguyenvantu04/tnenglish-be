@@ -44,7 +44,11 @@ class GatewayRouteOwnershipTest {
         assertThat(matchingId("/me/daily-activities")).isEqualTo("api-service");
         assertThat(matchingId("/me/vocabulary-progress")).isEqualTo("api-service");
         assertThat(matchingId("/premium/register")).isEqualTo("api-service");
-        assertThat(matchingId("/internal/vocabulary/stats/overview")).isEqualTo("api-service");
+        assertThat(matchingId("/internal/vocabulary/stats/overview")).isEqualTo("block-internal");
+        assertThat(matchingId("/internal/topics/snapshot")).isEqualTo("block-internal");
+        assertThat(matchingId("/internal/topics/validate")).isEqualTo("block-internal");
+        assertThat(matchingId("/admin/topics")).isEqualTo("api-service");
+        assertThat(matchingId("/admin/dictation-lessons/topics/1")).isEqualTo("dictation-service");
         assertThat(matchingId("/admin/vocabulary-sets")).isEqualTo("api-service");
     }
 

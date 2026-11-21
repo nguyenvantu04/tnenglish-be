@@ -58,6 +58,8 @@ public class JpaCatalogStore implements CatalogStore {
                     filter.categoryId(),
                     filter.categorySlug(),
                     filter.publishedOnly(),
+                    filter.topicId(),
+                    filter.level(),
                     PageRequest.of(page, size, Sort.by("displayOrder").ascending().and(Sort.by("id"))));
             List<Long> ids = result.getContent().stream().map(VocabularyCollectionEntity::getId).toList();
             Map<Long, VocabularyCollectionEntity> withCategories = loadCollections(ids);

@@ -24,12 +24,14 @@ public class InMemoryCatalogStore implements CatalogStore {
     private final List<WordRecord> words = new ArrayList<>();
     private final List<CategoryRecord> categories = new ArrayList<>();
     private final List<MediaAsset> media = new ArrayList<>();
+    private final java.util.Map<Long, java.util.Set<Long>> collectionTopics = new java.util.HashMap<>();
     private long learned;
     private long mastered;
     private boolean failOverview;
 
     public void clear() {
         collections.clear();
+        collectionTopics.clear();
         wordSets.clear();
         words.clear();
         categories.clear();
@@ -40,6 +42,9 @@ public class InMemoryCatalogStore implements CatalogStore {
     }
 
     public void addCollection(CollectionRecord record) { collections.add(record); }
+    public void addTopicLink(long collectionId, long topicId) {
+        collectionTopics.computeIfAbsent(collectionId, id -> new java.util.HashSet<>()).add(topicId);
+    }
     public void addWordSet(WordSetRecord record) { wordSets.add(record); }
     public void addWord(WordRecord record) { words.add(record); }
     public void addCategory(CategoryRecord record) { categories.add(record); }
@@ -55,6 +60,8 @@ public class InMemoryCatalogStore implements CatalogStore {
         List<CollectionRecord> matched = collections.stream()
                 .filter(item -> !filter.publishedOnly() || item.published())
                 .filter(item -> filter.keyword() == null || contains(item.name(), filter.keyword()))
+                .filter(item -> filter.level() == null || filter.level().equalsIgnoreCase(item.level()))
+                .filter(item -> filter.topicId() == null || collectionTopics.getOrDefault(item.id(), java.util.Set.of()).contains(filter.topicId()))
                 .filter(item -> filter.categoryId() == null || item.categories().stream()
                         .anyMatch(category -> category.id() == filter.categoryId()))
                 .filter(item -> filter.categorySlug() == null || item.categories().stream()

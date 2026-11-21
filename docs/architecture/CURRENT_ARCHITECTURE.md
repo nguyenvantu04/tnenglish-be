@@ -1,7 +1,7 @@
 # Current BE architecture
 
 The backend is a Spring Boot multi-module monorepo (`be-tnenglish/`) with
-five independently runnable applications:
+six independently runnable applications:
 
 ```text
 be-tnenglish/
@@ -11,7 +11,8 @@ be-tnenglish/
 │   ├── api/                   core REST API, port 8081
 │   ├── shadowing-service/     pronunciation practice, port 8082
 │   ├── auth-service/          identity / OAuth2 / users, port 8083
-│   └── dictation-service/     dictation REST + media worker, port 8084
+│   ├── dictation-service/     dictation REST + media worker, port 8084
+│   └── vocabulary-service/    vocabulary catalog, sessions, SRS, wordlist, port 8085
 ├── docs/
 ├── dbchangelog/
 ├── pom.xml
@@ -34,7 +35,9 @@ Gateway :8080
     ├── /dictation-lessons/**, /admin/dictation-lessons/**, /ws
     │                                                        dictation-service :8084
     ├── /shadowing/**, /ws-shadow/** ........................ shadowing-service :8082
-    └── /** (vocabulary, premium, categories, activity, admin) api :8081
+    ├── /vocabulary, /vocabulary/** ......................... vocabulary-service :8085
+    ├── /internal, /internal/** ............................. blocked (404)
+    └── /** (premium, legacy categories, topics, activity) .. api :8081
 ```
 
 Services never call each other through the gateway; they use direct internal
@@ -48,7 +51,8 @@ identifiers are plain references.
 
 | Service | Database | Notes |
 | --- | --- | --- |
-| `api` | `tnenglish` | vocabulary, categories, premium, activity, uploads |
+| `api` | `tnenglish` | canonical shared topics, legacy listening categories, premium, activity, uploads |
+| `vocabulary-service` | `tnenglish_vocabulary` | collections, units, words, sessions, SRS, saved words, local topic projection and collection/topic links |
 | `auth-service` | `tnenglish_auth` | users, refresh tokens (dbchangelog 011) |
 | `dictation-service` | `tnenglish_dictation` | lessons, sentences, results (dbchangelog 012/013) |
 | `shadowing-service` | `tnenglish_shadowing` | `shadowing_attempts` (dbchangelog 017) |
@@ -60,9 +64,32 @@ comparison/rollback.
 ## api service
 
 `services/api` is the compatibility boundary. It keeps the remaining
-application-facing domains (vocabulary, learning progress, premium payments,
-administration, uploads, WebSocket) and does not own users or dictation data
-anymore. It enriches user-facing responses with calls to auth-service.
+application-facing domains (canonical topics, legacy listening groups, premium
+payments, activity, administration and uploads). Vocabulary and learning progress
+are owned by vocabulary-service, users by auth-service, and dictation by
+dictation-service. Remaining API responses may be enriched through auth-service.
+
+## Shared topics and vocabulary browsing
+
+The curriculum stays **Collection → Unit → Word**. Legacy vocabulary categories
+remain book/series groupings; they are not automatically matched to API categories
+or shared topics by ID, name or slug. Topic, level and book are independent filters.
+
+API owns the canonical topic identity, stable slug, active/retired lifecycle and
+revision. Vocabulary and dictation own local projections plus their own content
+associations. Versioned HTTP snapshots run in the background and can be requested
+by an administrator. Failed synchronization retains the last good projection.
+New topic assignments validate active IDs against the owner; preserved retired
+links remain valid. Topic updates never rebuild dictation sentences or media.
+Internal owner endpoints require a service token and are blocked at the gateway.
+
+Public metadata is read locally at `/vocabulary/topics` and
+`/dictation-lessons/topics`, limited to topics linked to published content.
+Vocabulary catalog accepts additive `topicId` and `level` parameters alongside
+legacy `categoryId`/`categorySlug`; omitted parameters preserve existing behavior.
+The learner UI uses query `topic`, `level` and legacy `category`, and links each
+nonempty unit to its existing study setup. Browsing does not create sessions or
+invent collection-specific progress. SRS and Wordlist remain separate domains.
 
 ## Working agreements
 

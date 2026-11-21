@@ -148,6 +148,16 @@ public class AdminContentService {
 
     /** Admin-only discovery includes unpublished content; it never exposes answer metadata. */
     public PageResponse<WordRow> words(long collectionId, String keyword, Integer page, Integer size) {
+        return words(collectionId, null, keyword, page, size);
+    }
+
+    /** Unit-scoped discovery uses the same admin policy, including empty/draft collections. */
+    public PageResponse<WordRow> wordSetWords(long wordSetId, String keyword, Integer page, Integer size) {
+        WordSetEntity set = requireWordSet(wordSetId);
+        return words(set.getCollection().getId(), wordSetId, keyword, page, size);
+    }
+
+    private PageResponse<WordRow> words(long collectionId, Long wordSetId, String keyword, Integer page, Integer size) {
         PageBounds bounds = PageBounds.parse(page, size);
         requireCollection(collectionId, false);
         int offset;
@@ -156,11 +166,12 @@ public class AdminContentService {
         String search = keyword == null ? "" : keyword.trim().toLowerCase(java.util.Locale.ROOT);
         if (search.length() > 255) throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
         String filter = " from WordEntity w join w.wordSet ws where ws.collection.id=:id"
+                + " and (:wordSetId is null or ws.id=:wordSetId)"
                 + " and (:keyword='' or locate(:keyword, lower(w.word))>0 or locate(:keyword, lower(w.meaning))>0)";
         long count = em.createQuery("select count(w)" + filter, Long.class)
-                .setParameter("id", collectionId).setParameter("keyword", search).getSingleResult();
+                .setParameter("id", collectionId).setParameter("wordSetId", wordSetId).setParameter("keyword", search).getSingleResult();
         var rows = em.createQuery("select w" + filter + " order by ws.displayOrder, ws.id, w.id", WordEntity.class)
-                .setParameter("id", collectionId).setParameter("keyword", search)
+                .setParameter("id", collectionId).setParameter("wordSetId", wordSetId).setParameter("keyword", search)
                 .setFirstResult(offset).setMaxResults(bounds.size()).getResultList();
         return PageResponse.of(rows.stream().map(w -> new WordRow(w.getId(), w.getWord(), w.getMeaning(),
                 w.getWordSet().getId(), w.getWordSet().getName(), w.getContentVersion())).toList(), bounds, count);

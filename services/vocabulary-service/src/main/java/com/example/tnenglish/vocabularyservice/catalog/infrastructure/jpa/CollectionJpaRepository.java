@@ -21,13 +21,23 @@ public interface CollectionJpaRepository extends JpaRepository<VocabularyCollect
                     select 1 from c.categories cat where cat.id = :categoryId))
               and (:categorySlug is null or exists (
                     select 1 from c.categories cat where cat.slug = :categorySlug))
+              and (:level is null or upper(c.level) = upper(:level))
+              and (:topicId is null or exists (
+                    select 1 from CollectionTopicLink link where link.collectionId = c.id and link.topicId = :topicId))
             """)
     Page<VocabularyCollectionEntity> search(
             @Param("keyword") String keyword,
             @Param("categoryId") Long categoryId,
             @Param("categorySlug") String categorySlug,
             @Param("publishedOnly") boolean publishedOnly,
+            @Param("topicId") Long topicId,
+            @Param("level") String level,
             Pageable pageable);
+
+    default Page<VocabularyCollectionEntity> search(String keyword, Long categoryId, String categorySlug,
+            boolean publishedOnly, Long topicId, Pageable pageable) {
+        return search(keyword, categoryId, categorySlug, publishedOnly, topicId, null, pageable);
+    }
 
     long countByPublishedTrue();
 

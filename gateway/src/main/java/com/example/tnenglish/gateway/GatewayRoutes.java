@@ -26,6 +26,9 @@ public class GatewayRoutes {
             @Value("${services.dictation.url:http://localhost:8084}") String dictationUrl,
             @Value("${services.vocabulary.url:http://localhost:8085}") String vocabularyUrl) {
         return builder.routes()
+                .route("block-internal", route -> route.path("/internal", "/internal/**")
+                        .filters(filters -> filters.setStatus(404))
+                        .uri("no://op"))
                 .route("dictation-websocket", route -> route
                         .path("/ws", "/ws/**")
                         .uri(dictationUrl.replaceFirst("^http", "ws")))

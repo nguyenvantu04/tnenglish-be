@@ -36,6 +36,13 @@ public class VocabularyAdminContentController {
         return ResponseEntity.ok(ApiResponse.success("Danh sách từ quản trị", content.words(id, keyword, page, size)));
     }
 
+    @GetMapping("/word-sets/{id}/words")
+    public ResponseEntity<ApiResponse<CatalogResponses.PageResponse<AdminContentService.WordRow>>> wordSetWords(
+            @PathVariable long id, @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return ResponseEntity.ok(ApiResponse.success("Danh sách từ trong bài quản trị", content.wordSetWords(id, keyword, page, size)));
+    }
+
     @GetMapping("/collections/{id}/word-sets")
     public ResponseEntity<ApiResponse<CatalogResponses.PageResponse<AdminContentService.WordSetRow>>> wordSets(
             @PathVariable long id, @RequestParam(required = false) String keyword,

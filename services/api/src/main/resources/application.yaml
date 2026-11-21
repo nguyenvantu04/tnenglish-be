@@ -5,7 +5,8 @@ spring:
   application:
     name: tnenglish-api
   datasource:
-    url: jdbc:sqlserver://localhost:1433;databaseName=tnenglish;encrypt=false;trustServerCertificate=true
+    url: "jdbc:sqlserver://localhost:1433;databaseName=tnenglish;enc\
+      rypt=false;trustServerCertificate=true"
     username: sa
     password: 123456a@
   jpa:
@@ -25,10 +26,16 @@ spring:
       port: 6379
 
 jwt:
-  secret-key: your-256-bit-secret-key-at-least-64-characters-long-for-hs512-signing
+  secret-key: "your-256-bit-secret-key-at-least-64-characters-long-for-hs\
+    512-signing"
   expiration: 86400000
   refresh-expiration: 604800000
 app:
+  topics:
+    enabled: ${TOPICS_ENABLED:false}
+    owner-url: ${TOPICS_OWNER_URL:http://localhost:8081}
+    internal-token: ${TOPICS_INTERNAL_TOKEN:}
+    sync-delay-ms: ${TOPICS_SYNC_DELAY_MS:30000}
   auth-service:
     base-url: ${AUTH_SERVICE_URL:http://localhost:8083}
     internal-token: ${INTERNAL_API_TOKEN:dev-internal-token-change-me}
@@ -39,7 +46,8 @@ app:
     enabled: true
   upload:
     dir: ${DICTATION_UPLOAD_ROOT:./uploads}
-    allowed-types: image/jpeg,image/png,image/gif,image/webp,audio/mpeg,audio/wav,audio/ogg
+    allowed-types: "image/jpeg,image/png,image/gif,image/webp,audio/mpeg,audio\
+      /wav,audio/ogg"
 premium:
   packages:
     one-month-amount-vnd: 50000
