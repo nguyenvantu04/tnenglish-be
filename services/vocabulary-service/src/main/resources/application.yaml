@@ -49,6 +49,7 @@ app:
     # Vocabulary microservice đã là owner duy nhất sau cutover; local mặc định cho phép ghi.
     # Môi trường production vẫn có thể khóa khẩn cấp bằng VOCABULARY_WRITES_ENABLED=false.
     writes-enabled: ${VOCABULARY_WRITES_ENABLED:true}
+    admin-writes-enabled: ${VOCABULARY_ADMIN_WRITES_ENABLED:true}
     internal-token: ${VOCABULARY_INTERNAL_TOKEN:}
     auth-service:
       base-url: ${AUTH_SERVICE_URL:http://localhost:8083}
