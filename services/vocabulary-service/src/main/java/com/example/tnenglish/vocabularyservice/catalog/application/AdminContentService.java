@@ -32,7 +32,7 @@ public class AdminContentService {
     private final boolean writesEnabled;
 
     public AdminContentService(ObjectMapper mapper,
-            @Value("${app.vocabulary.admin-writes-enabled:false}") boolean writesEnabled) {
+            @Value("${app.vocabulary.admin-writes-enabled:${tnenglish.vocabulary.admin-writes-enabled:true}}") boolean writesEnabled) {
         this.mapper = mapper;
         this.writesEnabled = writesEnabled;
     }
@@ -202,7 +202,7 @@ public class AdminContentService {
         String slug = stem + "-" + UUID.randomUUID().toString().replace("-", "");
         Instant now = Instant.now();
         VocabularyCollectionEntity row = VocabularyCollectionEntity.createCore(draft.name(), slug, draft.description(),
-                draft.thumbnailUrl(), draft.accessLevel(), now);
+                draft.thumbnailUrl(), draft.accessLevel(), draft.level(), now);
         em.persist(row);
         audit("VocabularyCollectionCreated", row.getId(), actor, 0, 1, now);
         em.flush();
@@ -217,7 +217,7 @@ public class AdminContentService {
     public CollectionContent collectionContent(long id) {
         VocabularyCollectionEntity row = requireCollection(id, false);
         return new CollectionContent(id, new AdminCollectionDraft(row.getContentVersion(), row.getName(),
-                row.getDescription(), row.getThumbnailUrl()));
+                row.getDescription(), row.getThumbnailUrl(), row.getLevel()));
     }
 
     @Transactional
@@ -230,10 +230,10 @@ public class AdminContentService {
         Instant now = Instant.now();
         int changed = em.createQuery("""
                 update VocabularyCollectionEntity c set c.name=:name, c.description=:description,
-                c.thumbnailUrl=:thumbnail, c.contentVersion=c.contentVersion+1, c.updatedAt=:now
+                c.thumbnailUrl=:thumbnail, c.level=:level, c.contentVersion=c.contentVersion+1, c.updatedAt=:now
                 where c.id=:id and c.contentVersion=:version
                 """).setParameter("name", draft.name()).setParameter("description", draft.description())
-                .setParameter("thumbnail", draft.thumbnailUrl()).setParameter("now", now)
+                .setParameter("thumbnail", draft.thumbnailUrl()).setParameter("level", draft.level()).setParameter("now", now)
                 .setParameter("id", id).setParameter("version", draft.expectedVersion()).executeUpdate();
         if (changed != 1) conflict();
         audit("VocabularyCollectionEdited", id, actor, draft.expectedVersion(), draft.expectedVersion() + 1, now);

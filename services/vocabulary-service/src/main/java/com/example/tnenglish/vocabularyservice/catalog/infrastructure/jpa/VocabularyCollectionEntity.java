@@ -54,12 +54,17 @@ public class VocabularyCollectionEntity {
 
     /** New collections are drafts even when the database default is published. */
     public static VocabularyCollectionEntity createCore(String name, String slug, String description,
-            String thumbnailUrl, String accessLevel, Instant now) {
+            String thumbnailUrl, String accessLevel, String level, Instant now) {
         VocabularyCollectionEntity row = new VocabularyCollectionEntity();
         row.name = name; row.slug = slug; row.description = description; row.thumbnailUrl = thumbnailUrl;
-        row.accessLevel = accessLevel; row.published = false; row.displayOrder = 0; row.contentVersion = 1;
+        row.accessLevel = accessLevel; row.level = level; row.published = false; row.displayOrder = 0; row.contentVersion = 1;
         row.createdAt = now; row.updatedAt = now;
         return row;
+    }
+
+    public static VocabularyCollectionEntity createCore(String name, String slug, String description,
+            String thumbnailUrl, String accessLevel, Instant now) {
+        return createCore(name, slug, description, thumbnailUrl, accessLevel, null, now);
     }
 
     public Long getId() { return id; }

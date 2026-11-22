@@ -6,7 +6,11 @@ import com.example.tnenglish.vocabularyservice.exception.VocabularyErrorCode;
 import java.net.URI;
 
 /** Presentation-only collection edit; route, access, publication and grouping are not editable here. */
-public record AdminCollectionDraft(int expectedVersion, String name, String description, String thumbnailUrl) {
+public record AdminCollectionDraft(int expectedVersion, String name, String description, String thumbnailUrl, String level) {
+    public AdminCollectionDraft(int expectedVersion, String name, String description, String thumbnailUrl) {
+        this(expectedVersion, name, description, thumbnailUrl, null);
+    }
+
     public AdminCollectionDraft validated() {
         if (expectedVersion < 1) invalid();
         String title = text(name, 200);
@@ -19,7 +23,12 @@ public record AdminCollectionDraft(int expectedVersion, String name, String desc
                         || uri.getHost() == null || uri.getUserInfo() != null) invalid();
             } catch (IllegalArgumentException ex) { invalid(); }
         }
-        return new AdminCollectionDraft(expectedVersion, title, text(description, 1000), image);
+        String lvl = text(level, 10);
+        if (lvl != null) {
+            lvl = lvl.toUpperCase(java.util.Locale.ROOT);
+            if (!java.util.Set.of("A1", "A2", "B1", "B2", "C1", "C2").contains(lvl)) invalid();
+        }
+        return new AdminCollectionDraft(expectedVersion, title, text(description, 1000), image, lvl);
     }
 
     private static String text(String value, int max) {
