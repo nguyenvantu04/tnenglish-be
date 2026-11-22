@@ -1,0 +1,24 @@
+# Preview biệt lập: không chạy tác vụ dọn dữ liệu hoặc nghe queue của stack dùng chung.
+server:
+  port: 18082
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: none
+  sql:
+    init:
+      mode: never
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
+      direct:
+        auto-startup: false
+app:
+  shadowing:
+    cleanup-enabled: false
+    upload-dir: ./preview-uploads/shadowing
+  auth-service:
+    base-url: http://localhost:18083
+  dictation:
+    base-url: http://localhost:18084

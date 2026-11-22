@@ -23,6 +23,7 @@ import java.util.List;
  * </ol>
  */
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.shadowing.cleanup-enabled", havingValue = "true", matchIfMissing = true)
 @FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
 @Slf4j
 public class ShadowingCleanupScheduler {
