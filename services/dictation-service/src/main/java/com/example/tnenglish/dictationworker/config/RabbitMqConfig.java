@@ -25,7 +25,7 @@ public class RabbitMqConfig {
     public static final String DLX = "dictation.dlx";
     public static final String DL_ROUTING_KEY = "dictation.video-download.dl";
     public static final String COMPLETED_DLQ = "dictation.processing.completed.dlq";
-    public static final String COMPLETED_DL_ROUTING_KEY = "dictation.processing.completed.dead";
+    public static final String COMPLETED_DL_ROUTING_KEY = "dictation.processing.completed.dl";
 
     @Bean
     DirectExchange dictationExchange() {
