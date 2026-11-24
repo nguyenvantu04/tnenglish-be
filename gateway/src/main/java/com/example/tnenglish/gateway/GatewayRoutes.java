@@ -24,7 +24,8 @@ public class GatewayRoutes {
             @Value("${services.shadowing.url:http://localhost:8082}") String shadowingUrl,
             @Value("${services.auth.url:http://localhost:8083}") String authUrl,
             @Value("${services.dictation.url:http://localhost:8084}") String dictationUrl,
-            @Value("${services.vocabulary.url:http://localhost:8085}") String vocabularyUrl) {
+            @Value("${services.vocabulary.url:http://localhost:8085}") String vocabularyUrl,
+            @Value("${services.speaking.url:http://localhost:8086}") String speakingUrl) {
         return builder.routes()
                 .route("block-internal", route -> route.path("/internal", "/internal/**")
                         .filters(filters -> filters.setStatus(404))
@@ -49,6 +50,9 @@ public class GatewayRoutes {
                 .route("vocabulary-service", route -> route
                         .path("/vocabulary", "/vocabulary/**")
                         .uri(vocabularyUrl))
+                .route("speaking-service", route -> route
+                        .path("/speaking/**", "/admin/speaking/**")
+                        .uri(speakingUrl))
                 .route("api-service", route -> route
                         .path("/**")
                         .uri(apiUrl))

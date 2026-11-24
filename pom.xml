@@ -19,5 +19,6 @@
         <module>services/shadowing-service</module>
         <module>services/auth-service</module>
         <module>services/vocabulary-service</module>
+        <module>services/speaking-service</module>
     </modules>
 </project>

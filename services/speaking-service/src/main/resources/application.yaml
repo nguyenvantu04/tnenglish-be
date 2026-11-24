@@ -1,0 +1,80 @@
+server:
+  port: ${SERVER_PORT:8086}
+spring:
+  application:
+    name: tnenglish-speaking-service
+  datasource:
+    url: >-
+      ${SPEAKING_DB_URL:jdbc:sqlserver://localhost:1433;
+      databaseName=tnenglish_speaking;encrypt=true;
+      trustServerCertificate=true}
+    username: ${SPEAKING_DB_USER:sa}
+    password: ${SPEAKING_DB_PASSWORD:123456a@}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        use_nationalized_character_data: true
+        type:
+          preferred_instant_jdbc_type: TIMESTAMP
+        jdbc:
+          time_zone: UTC
+    open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 8MB
+      max-request-size: 8MB
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        acknowledge-mode: auto
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+tnenglish:
+  jwt:
+    # Dấu \ cuối dòng trong chuỗi quoted nối khóa, không chèn dấu cách.
+    secret-key: "${JWT_SECRET_KEY:your-256-bit-secret-key-at-least-64-\
+      characters-long-for-hs512-signing}"
+  security:
+    enabled: true
+    permit-all: /error,/actuator/health,/internal/speaking/**
+  exception-handler:
+    enabled: true
+app:
+  speaking:
+    # Đọc thư viện local; các tính năng trả phí bên dưới vẫn tắt.
+    catalog-enabled: ${SPEAKING_CATALOG_ENABLED:true}
+    realtime-enabled: ${SPEAKING_REALTIME_ENABLED:false}
+    turn-based-enabled: ${SPEAKING_TURN_BASED_ENABLED:false}
+    reports-enabled: ${SPEAKING_REPORTS_ENABLED:false}
+    new-sessions-enabled: ${SPEAKING_NEW_SESSIONS_ENABLED:false}
+    daily-quota-seconds: ${SPEAKING_DAILY_QUOTA_SECONDS:1800}
+    gemini-api-key: ${GEMINI_API_KEY:}
+    gemini-model: ${SPEAKING_GEMINI_MODEL:}
+    groq-api-key: ${GROQ_API_KEY:}
+    text-base-url: ${SPEAKING_TEXT_BASE_URL:}
+    text-api-key: ${SPEAKING_TEXT_API_KEY:}
+    text-model: ${SPEAKING_TEXT_MODEL:}
+    eleven-labs-api-key: ${ELEVENLABS_API_KEY:}
+    eleven-labs-voice: ${SPEAKING_ELEVENLABS_VOICE:}
+    auth-base-url: ${AUTH_SERVICE_URL:http://localhost:8083}
+    # Khớp auth local; production phải đặt cùng secret riêng ở hai service.
+    internal-token: ${INTERNAL_API_TOKEN:dev-internal-token-change-me}
+    topics-base-url: ${TOPICS_OWNER_URL:http://localhost:8081}
+    topics-token: ${TOPICS_INTERNAL_TOKEN:}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

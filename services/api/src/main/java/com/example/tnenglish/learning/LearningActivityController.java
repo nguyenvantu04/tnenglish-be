@@ -32,16 +32,22 @@ public class LearningActivityController {
     private final RestClient contentClient;
     private final String dictationUrl;
     private final String vocabularyUrl;
+    private final String speakingUrl;
+    private final String speakingToken;
     private final TransactionTemplate accountingTransaction;
 
     public LearningActivityController(JdbcTemplate jdbc, CurrentUserProvider users,
             @Value("${app.learning.dictation-url:http://localhost:8084}") String dictationUrl,
-            @Value("${app.learning.vocabulary-url:http://localhost:8085}") String vocabularyUrl) {
+            @Value("${app.learning.vocabulary-url:http://localhost:8085}") String vocabularyUrl,
+            @Value("${app.learning.speaking-url:http://localhost:8086}") String speakingUrl,
+            @Value("${app.learning.speaking-token:}") String speakingToken) {
         this.jdbc = jdbc;
         this.accountingTransaction = new TransactionTemplate(new DataSourceTransactionManager(Objects.requireNonNull(jdbc.getDataSource())));
         this.users = users;
         this.dictationUrl = dictationUrl;
         this.vocabularyUrl = vocabularyUrl;
+        this.speakingUrl = speakingUrl;
+        this.speakingToken = speakingToken;
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(1000);
         factory.setReadTimeout(2000);
@@ -54,12 +60,18 @@ public class LearningActivityController {
             try { UUID.fromString(body.contentRef()); }
             catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY); }
             path = vocabularyUrl + "/vocabulary/me/sessions/" + body.contentRef();
+        } else if ("SPEAKING".equals(body.skill())) {
+            try { UUID.fromString(body.contentRef()); }
+            catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY); }
+            path = speakingUrl + "/internal/speaking/sessions/" + body.contentRef() + "/access";
         } else {
             if (!body.contentRef().matches("[1-9][0-9]{0,17}")) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY);
             path = dictationUrl + "/dictation-lessons/" + body.contentRef();
         }
         try {
-            contentClient.get().uri(path).header("Authorization", request.getHeader("Authorization")).retrieve().toBodilessEntity();
+            var call = contentClient.get().uri(path).header("Authorization", request.getHeader("Authorization"));
+            if ("SPEAKING".equals(body.skill())) call = call.header("X-Speaking-User", users.getCurrentUserId()).header("X-Internal-Token", speakingToken);
+            call.retrieve().toBodilessEntity();
         } catch (RestClientException ex) {
             // Do not turn denied, deleted, unpublished or unavailable content into a successful clock.
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Không thể xác minh nội dung học");
@@ -73,7 +85,7 @@ public class LearningActivityController {
                 "message", error.getReason() == null ? "Activity request rejected" : error.getReason()));
     }
 
-    public record Start(@NotBlank @Pattern(regexp = "DICTATION|SHADOWING|VOCABULARY") String skill,
+    public record Start(@NotBlank @Pattern(regexp = "DICTATION|SHADOWING|VOCABULARY|SPEAKING") String skill,
                         @NotBlank @Pattern(regexp = "[A-Za-z0-9-]{1,64}") String contentRef) {}
     public record Tick(@NotNull @Min(0) @Max(14400) Integer activeSeconds) {}
     /** activeSeconds is credited time; processedSeconds acknowledges even uncredited overlap. */
