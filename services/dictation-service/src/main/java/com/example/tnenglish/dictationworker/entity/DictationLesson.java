@@ -32,7 +32,7 @@ public class DictationLesson {
     @Column(length = 1000)
     String description;
 
-    @Column(name = "youtube_url", nullable = false, length = 500)
+    @Column(name = "youtube_url", length = 500)
     String youtubeUrl;
 
     @Column(name = "audio_url", length = 500)

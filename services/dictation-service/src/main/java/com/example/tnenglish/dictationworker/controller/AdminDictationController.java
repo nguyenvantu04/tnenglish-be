@@ -64,6 +64,16 @@ public class AdminDictationController {
         return ResponseEntity.ok(ApiResponse.success("Cập nhật trạng thái thành công", data));
     }
 
+    @PostMapping(value = "/audio", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<DictationLessonResponse>> createAudio(
+            @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
+            @RequestParam String title,
+            @RequestParam(required = false) com.example.tnenglish.dictationworker.enums.Level level,
+            @RequestParam(required = false) Long categoryId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+                "Đã nhận audio để xử lý", dictationService.createFromAudio(file, title, level, categoryId)));
+    }
+
     @PostMapping("/auto")
     public ResponseEntity<ApiResponse<DictationLessonResponse>> createAuto(
             @RequestBody @Valid DictationLessonAutoCreateRequest request) {

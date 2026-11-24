@@ -339,9 +339,31 @@ public class MediaProcessingService {
         }
 
         try {
-            validateYoutubeUrl(message.youtubeUrl());
-            String audioUrl = downloadAudio(message.youtubeUrl(), message.lessonId());
-            String thumbnailUrl = downloadThumbnail(message.youtubeUrl(), message.lessonId());
+            boolean uploaded = message.uploadedAudio() != null;
+            String audioUrl;
+            String thumbnailUrl;
+            if (uploaded) {
+                if (!message.uploadedAudio().matches("source\\.(mp3|wav|ogg|m4a|webm)")) {
+                    throw new IllegalArgumentException("Nguồn audio không hợp lệ");
+                }
+                Path directory = lessonDirectory(message.lessonId());
+                Path source = directory.resolve(message.uploadedAudio());
+                Path output = directory.resolve("full.mp3");
+                String extension = message.uploadedAudio().substring("source.".length());
+                String demuxer = "m4a".equals(extension) ? "mov" : "webm".equals(extension) ? "matroska" : extension;
+                runProcess(new ProcessBuilder(ffmpegPath, "-nostdin", "-y", "-protocol_whitelist", "file,pipe",
+                        "-f", demuxer, "-i", source.toString(), "-vn", "-ac", "1", "-ar", "16000", "-b:a", "64k",
+                        output.toString()), DOWNLOAD_TIMEOUT_SECONDS, "normalize uploaded audio");
+                if (!Files.exists(output) || Files.size(output) == 0 || Files.size(output) > 24L * 1024 * 1024) {
+                    throw new IllegalArgumentException("Audio sau chuẩn hóa không hợp lệ");
+                }
+                audioUrl = "dictation/" + message.lessonId() + "/full.mp3";
+                thumbnailUrl = null;
+            } else {
+                validateYoutubeUrl(message.youtubeUrl());
+                audioUrl = downloadAudio(message.youtubeUrl(), message.lessonId());
+                thumbnailUrl = downloadThumbnail(message.youtubeUrl(), message.lessonId());
+            }
 
             // Ưu tiên Groq Cloud Whisper (chuẩn xác, không bị đè sub, không mất từ).
             // Nếu chưa cấu hình key hoặc gọi lỗi, transcribeWithGroq trả null và ta fallback
@@ -360,6 +382,7 @@ public class MediaProcessingService {
                 log.info("Groq Whisper cung cấp {} câu ({} mốc thời gian theo từ) cho lesson {}",
                         sentences.size(), groq.wordCues().size(), message.lessonId());
             } else {
+                if (uploaded) throw new IllegalStateException("Không nhận dạng được audio. Kiểm tra cấu hình Whisper và thử lại.");
                 String subtitleUrl = downloadSubtitles(message.youtubeUrl(), message.lessonId());
                 subtitlesAvailable = subtitleUrl != null;
                 sentences = subtitlesAvailable ? buildSentences(subtitleUrl) : List.of();

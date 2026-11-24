@@ -15,6 +15,9 @@ public enum DictationErrorCode implements ErrorCodeContract {
     DICTATION_SUBTITLE_PARSE_FAILED(10008, "Parse phụ đề thất bại", HttpStatus.INTERNAL_SERVER_ERROR),
     DICTATION_LESSON_HAS_SUBMISSIONS(10009, "Bài nghe đã có học sinh làm, không thể sửa hoặc xóa vĩnh viễn", HttpStatus.CONFLICT),
     DICTATION_LESSON_PROCESSING(10010, "Bài nghe đang được xử lý, không thể sửa lúc này", HttpStatus.CONFLICT),
+    DICTATION_AUDIO_UPLOAD_INVALID(10011, "Audio phải là MP3/WAV/OGG/M4A/WebM, có nội dung và không quá 20 MB", HttpStatus.BAD_REQUEST),
+    DICTATION_AUDIO_UPLOAD_FAILED(10012, "Không lưu được audio, vui lòng thử lại", HttpStatus.INTERNAL_SERVER_ERROR),
+    DICTATION_AUDIO_TITLE_REQUIRED(10013, "Tiêu đề audio là bắt buộc, tối đa 255 ký tự", HttpStatus.BAD_REQUEST),
     UNAUTHENTICATED(9001, "Bạn cần đăng nhập để thực hiện thao tác này", HttpStatus.UNAUTHORIZED),
     FORBIDDEN(9002, "Bạn không có quyền truy cập tài nguyên này", HttpStatus.FORBIDDEN);
 

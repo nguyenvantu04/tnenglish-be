@@ -57,6 +57,7 @@ public class DictationImplement implements DictationService {
     CurrentUserIdProvider currentUserProvider;
     DictationVideoDownloadPublisher videoDownloadPublisher;
     DictationFileStorage fileStorageService;
+    com.example.tnenglish.dictationworker.storage.DictationAudioUpload audioUpload;
 
 
 
@@ -85,6 +86,33 @@ public class DictationImplement implements DictationService {
                 request.youtubeUrl()
         ));
 
+        return dictationMapper.toDictationLessonResponse(lesson);
+    }
+
+    @Override
+    @Transactional
+    public DictationLessonResponse createFromAudio(org.springframework.web.multipart.MultipartFile file, String title,
+            com.example.tnenglish.dictationworker.enums.Level level, Long categoryId) {
+        if (title == null || title.isBlank() || title.trim().length() > 255) {
+            throw new AppException(DictationErrorCode.DICTATION_AUDIO_TITLE_REQUIRED);
+        }
+        String actor = currentUserProvider.getCurrentUserId();
+        DictationLesson lesson = new DictationLesson();
+        lesson.setTitle(title.trim());
+        lesson.setLevel(level);
+        lesson.setCategoryId(categoryId);
+        lesson.setStatus(DictationStatus.PROCESSING);
+        lesson.setCreatedById(actor);
+        lesson = lessonRepository.saveAndFlush(lesson);
+        Long id = lesson.getId();
+        String staged = audioUpload.store(id, file);
+        org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+            new org.springframework.transaction.support.TransactionSynchronization() {
+                @Override public void afterCompletion(int status) {
+                    if (status != STATUS_COMMITTED) audioUpload.remove(id, staged);
+                }
+            });
+        videoDownloadPublisher.publishAfterCommit(new DictationVideoDownloadMessage(id, actor, null, staged));
         return dictationMapper.toDictationLessonResponse(lesson);
     }
 
@@ -145,6 +173,14 @@ public class DictationImplement implements DictationService {
         }
 
         lessonRepository.delete(lesson);
+        org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+            new org.springframework.transaction.support.TransactionSynchronization() {
+                @Override public void afterCommit() {
+                    for (String ext : java.util.List.of("mp3", "wav", "ogg", "m4a", "webm")) {
+                        audioUpload.remove(id, "source." + ext);
+                    }
+                }
+            });
     }
 
     @Override

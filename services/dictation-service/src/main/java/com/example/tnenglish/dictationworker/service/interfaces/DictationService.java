@@ -24,6 +24,9 @@ public interface DictationService {
 
     DictationLessonResponse createFromSubtitles(DictationLessonAutoCreateRequest request);
 
+    DictationLessonResponse createFromAudio(org.springframework.web.multipart.MultipartFile file, String title,
+            com.example.tnenglish.dictationworker.enums.Level level, Long categoryId);
+
     PageResponse<DictationLessonResponse> listForAdmin(Pageable pageable);
 
     DictationLessonResponse getByIdForAdmin(Long id);
