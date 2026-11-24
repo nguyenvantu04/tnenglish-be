@@ -78,6 +78,23 @@ public class WordEntity {
         return row;
     }
 
+    /** Initializes optional editorial content on a newly created word, never answer metadata. */
+    public void initializeContent(String pronunciation, String exampleSentence, String audioUrl, String imageUrl, String partOfSpeech, String level, String pronunciationUs, String pronunciationUk, String audioUsUrl, String audioUkUrl, String exampleTranslation, String exampleAudioUrl, String definitionEn) {
+        this.pronunciation = pronunciation;
+        this.exampleSentence = exampleSentence;
+        this.audioUrl = audioUrl;
+        this.imageUrl = imageUrl;
+        this.partOfSpeech = partOfSpeech;
+        this.level = level;
+        this.pronunciationUs = pronunciationUs;
+        this.pronunciationUk = pronunciationUk;
+        this.audioUsUrl = audioUsUrl;
+        this.audioUkUrl = audioUkUrl;
+        this.exampleTranslation = exampleTranslation;
+        this.exampleAudioUrl = exampleAudioUrl;
+        this.definitionEn = definitionEn;
+    }
+
     public Long getId() { return id; }
     public String getWord() { return word; }
     public String getMeaning() { return meaning; }
@@ -86,7 +103,8 @@ public class WordEntity {
     public String getAudioUrl() { return audioUrl; }
     public String getImageUrl() { return imageUrl; }
     public String getPartOfSpeech() { return partOfSpeech; }
-    public String getLevel() { return level; }
+    /** Compatibility projection; the legacy column is no longer a classification source. */
+    public String getLevel() { return wordSet.getCefrLevel(); }
     public WordSetEntity getWordSet() { return wordSet; }
     public String getPronunciationUs() { return pronunciationUs; }
     public String getPronunciationUk() { return pronunciationUk; }

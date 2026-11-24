@@ -227,6 +227,12 @@ public class AdminContentService {
         VocabularyCollectionEntity row = requireCollection(id, true);
         em.refresh(row);
         if (row.getContentVersion() != draft.expectedVersion()) conflict();
+        // Preserve effective levels when switching a single-level collection to MULTI.
+        if ("MULTI".equals(draft.level()) && row.getLevel() != null && !"MULTI".equals(row.getLevel())) {
+            em.createQuery("update WordSetEntity s set s.cefrLevel=:level where s.collection.id=:id")
+                    .setParameter("level", row.getLevel()).setParameter("id", id).executeUpdate();
+        }
+        if (row.isPublished() && "MULTI".equals(draft.level())) requireClassifiedUnits(id);
         Instant now = Instant.now();
         int changed = em.createQuery("""
                 update VocabularyCollectionEntity c set c.name=:name, c.description=:description,
@@ -322,6 +328,12 @@ public class AdminContentService {
         em.refresh(row, LockModeType.PESSIMISTIC_WRITE);
         if (parent.getContentVersion() != draft.expectedCollectionVersion()
                 || !row.getCollection().getId().equals(collectionId)) conflict();
+        if (parent.getLevel() != null && !"MULTI".equals(parent.getLevel())) {
+            throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
+        }
+        if (parent.isPublished() && draft.cefrLevel() == null) {
+            throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
+        }
         Instant now = Instant.now();
         int changed = em.createQuery("""
                 update WordSetEntity s set s.cefrLevel=:level, s.updatedAt=:now
@@ -342,12 +354,17 @@ public class AdminContentService {
         return wordSetLevel(id);
     }
 
-    public record WordSetContent(long id, long collectionId, AdminWordSetDraft draft) {}
+    public record WordSetContent(long id, long collectionId, AdminWordSetDraft draft, String collectionLevel, String effectiveLevel) {
+        public WordSetContent(long id, long collectionId, AdminWordSetDraft draft) {
+            this(id, collectionId, draft, "MULTI", null);
+        }
+    }
 
     public WordSetContent wordSetContent(long id) {
         WordSetEntity row = requireWordSet(id);
         return new WordSetContent(id, row.getCollection().getId(), new AdminWordSetDraft(
-                row.getCollection().getContentVersion(), row.getName(), row.getDescription()));
+                row.getCollection().getContentVersion(), row.getName(), row.getDescription()),
+                row.getCollection().getLevel() == null ? "MULTI" : row.getCollection().getLevel(), row.getCefrLevel());
     }
 
     @Transactional
@@ -409,6 +426,29 @@ public class AdminContentService {
         long id = set.getId();
         em.clear();
         return wordSetContent(id);
+    }
+
+    /** Create all editable lesson metadata atomically; retain core creation for existing callers. */
+    @Transactional
+    public WordSetContent createWordSetWithDetails(long collectionId, AdminWordSetCreateDraft input, String actor) {
+        requireWrite(actor);
+        if (input == null) throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
+        AdminWordSetCreateDraft draft = input.validated();
+        WordSetContent created = createWordSet(collectionId,
+                new AdminWordSetDraft(draft.expectedCollectionVersion(), draft.name(), draft.description()), actor);
+        int version = created.draft().expectedCollectionVersion();
+        VocabularyCollectionEntity parent = requireCollection(collectionId, true);
+        if ((parent.getLevel() == null || "MULTI".equals(parent.getLevel())) && draft.cefrLevel() != null) {
+            version = updateWordSetLevel(created.id(), new AdminWordSetLevelDraft(version, draft.cefrLevel()), actor)
+                    .draft().expectedCollectionVersion();
+        }
+        if (draft.groupKey() != null) {
+            updateWordSetGroup(created.id(), new AdminWordSetGroupDraft(version, draft.groupKey(),
+                    draft.groupLabel(), draft.groupSortOrder()), actor);
+        }
+        parent = requireCollection(collectionId, true);
+        if (parent.isPublished() && (parent.getLevel() == null || "MULTI".equals(parent.getLevel()))) requireClassifiedUnits(collectionId);
+        return wordSetContent(created.id());
     }
 
     public record MovedWordSet(long id, long collectionId, int collectionVersion, int displayOrder) {}
@@ -550,6 +590,7 @@ public class AdminContentService {
                 || parent.getContentVersion() != draft.expectedCollectionVersion()) conflict();
         Instant now = Instant.now();
         WordEntity word = WordEntity.createCore(set, draft.word(), draft.meaning(), now);
+        word.initializeContent(draft.pronunciation(), draft.exampleSentence(), draft.audioUrl(), draft.imageUrl(), draft.partOfSpeech(), draft.level(), draft.pronunciationUs(), draft.pronunciationUk(), draft.audioUsUrl(), draft.audioUkUrl(), draft.exampleTranslation(), draft.exampleAudioUrl(), draft.definitionEn());
         em.persist(word);
         int changed = em.createQuery("""
                 update VocabularyCollectionEntity c set c.contentVersion=c.contentVersion+1, c.updatedAt=:now
@@ -587,7 +628,7 @@ public class AdminContentService {
                 update WordEntity w set w.word=:word, w.meaning=:meaning,
                 w.pronunciation=:pronunciation, w.exampleSentence=:exampleSentence,
                 w.audioUrl=:audioUrl, w.imageUrl=:imageUrl, w.partOfSpeech=:partOfSpeech,
-                w.level=:level, w.pronunciationUs=:pronunciationUs, w.pronunciationUk=:pronunciationUk,
+                w.pronunciationUs=:pronunciationUs, w.pronunciationUk=:pronunciationUk,
                 w.audioUsUrl=:audioUsUrl, w.audioUkUrl=:audioUkUrl,
                 w.exampleTranslation=:exampleTranslation, w.exampleAudioUrl=:exampleAudioUrl,
                 w.definitionEn=:definitionEn, w.contentVersion=w.contentVersion+1, w.updatedAt=:now
@@ -597,7 +638,7 @@ public class AdminContentService {
                 .setParameter("pronunciation", draft.pronunciation())
                 .setParameter("exampleSentence", draft.exampleSentence())
                 .setParameter("audioUrl", draft.audioUrl()).setParameter("imageUrl", draft.imageUrl())
-                .setParameter("partOfSpeech", draft.partOfSpeech()).setParameter("level", draft.level())
+                .setParameter("partOfSpeech", draft.partOfSpeech())
                 .setParameter("pronunciationUs", draft.pronunciationUs())
                 .setParameter("pronunciationUk", draft.pronunciationUk())
                 .setParameter("audioUsUrl", draft.audioUsUrl()).setParameter("audioUkUrl", draft.audioUkUrl())
@@ -622,6 +663,7 @@ public class AdminContentService {
         em.refresh(row);
         if (row.getContentVersion() != expectedVersion) conflict();
         if (published) {
+            if (row.getLevel() == null || "MULTI".equals(row.getLevel())) requireClassifiedUnits(id);
             // SQL TRIM only removes spaces on supported databases, not tabs/newlines.
             // Validate scalar pages with Java whitespace semantics; keep memory bounded
             // and the existing parent lock throughout validation and publication.
@@ -656,6 +698,13 @@ public class AdminContentService {
         em.flush();
         em.clear();
         return collection(id);
+    }
+
+    private void requireClassifiedUnits(long collectionId) {
+        Long missing = em.createQuery("select count(s) from WordSetEntity s where s.collection.id=:id and "
+                + "(s.cefrLevel is null or s.cefrLevel not in ('A1','A2','B1','B2','C1','C2'))", Long.class)
+                .setParameter("id", collectionId).getSingleResult();
+        if (missing > 0) throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
     }
 
     private VocabularyCollectionEntity requireCollection(long id, boolean lock) {

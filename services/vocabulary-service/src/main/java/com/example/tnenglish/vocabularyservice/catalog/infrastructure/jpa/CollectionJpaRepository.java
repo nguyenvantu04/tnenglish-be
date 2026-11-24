@@ -21,7 +21,9 @@ public interface CollectionJpaRepository extends JpaRepository<VocabularyCollect
                     select 1 from c.categories cat where cat.id = :categoryId))
               and (:categorySlug is null or exists (
                     select 1 from c.categories cat where cat.slug = :categorySlug))
-              and (:level is null or upper(c.level) = upper(:level))
+              and (:level is null or upper(c.level) = upper(:level)
+                   or ((c.level is null or c.level = 'MULTI') and exists (
+                       select 1 from WordSetEntity s where s.collection.id=c.id and s.cefrLevel=:level)))
               and (:topicId is null or exists (
                     select 1 from CollectionTopicLink link where link.collectionId = c.id and link.topicId = :topicId))
             """)

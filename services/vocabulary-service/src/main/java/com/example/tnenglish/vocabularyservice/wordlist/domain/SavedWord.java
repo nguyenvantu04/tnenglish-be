@@ -27,7 +27,7 @@ public record SavedWord(
 
     /** Nguồn hợp lệ, khớp CHECK constraint CK_usw_source của 032. */
     public static final Set<String> SOURCES =
-            Set.of("MANUAL", "DICTATION", "SHADOWING", "READING", "VOCABULARY", "OTHER");
+            Set.of("MANUAL", "DICTATION", "SHADOWING", "READING", "VOCABULARY", "SPEAKING", "OTHER");
 
     /** Trả lời đúng liên tiếp bao nhiêu lần thì coi là đã thuộc. */
     public static final int MASTERY_STREAK = 3;

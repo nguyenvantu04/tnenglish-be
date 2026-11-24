@@ -60,7 +60,11 @@ public class WordSetEntity {
     public String getGroupKey() { return groupKey; }
     public String getGroupLabel() { return groupLabel; }
     public Integer getGroupSortOrder() { return groupSortOrder; }
-    public String getCefrLevel() { return cefrLevel; }
+    /** Effective learning level: single-level collections always own the level. */
+    public String getCefrLevel() {
+        String inherited = collection.getLevel();
+        return inherited != null && !"MULTI".equals(inherited) ? inherited : cefrLevel;
+    }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

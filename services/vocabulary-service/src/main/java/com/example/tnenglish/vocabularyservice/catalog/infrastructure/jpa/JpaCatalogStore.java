@@ -107,6 +107,15 @@ public class JpaCatalogStore implements CatalogStore {
     }
 
     @Override
+    public PageSlice<WordSetRecord> wordSets(long collectionId, int page, int size, String level) {
+        if (level == null) return wordSets(collectionId, page, size);
+        Page<WordSetEntity> result = wordSets.findAtLevel(collectionId, level,
+                PageRequest.of(page, size, Sort.by("displayOrder").ascending().and(Sort.by("id"))));
+        Map<Long, Long> counts = counts(emptySafe(result.getContent().stream().map(WordSetEntity::getId).toList(), words::countByWordSetIds));
+        return new PageSlice<>(result.getContent().stream().map(s -> toWordSet(s, counts.getOrDefault(s.getId(), 0L))).toList(), result.getTotalElements());
+    }
+
+    @Override
     public Optional<WordRecord> word(long id) {
         return words.findById(id).map(this::toWord);
     }

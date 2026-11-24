@@ -61,10 +61,10 @@ public class VocabularyAdminContentController {
     @PostMapping("/collections/{id}/word-sets")
     public ResponseEntity<ApiResponse<AdminContentService.WordSetContent>> createWordSet(
             @PathVariable long id,
-            @RequestBody com.example.tnenglish.vocabularyservice.catalog.application.AdminWordSetDraft draft,
+            @RequestBody com.example.tnenglish.vocabularyservice.catalog.application.AdminWordSetCreateDraft draft,
             @AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.status(201).body(ApiResponse.success("Đã thêm bài từ vựng",
-                content.createWordSet(id, draft, actor(jwt))));
+                content.createWordSetWithDetails(id, draft, actor(jwt))));
     }
 
     @PostMapping("/word-sets/{id}/import/preview")

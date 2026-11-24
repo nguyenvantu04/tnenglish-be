@@ -82,11 +82,15 @@ public class CatalogQueryService {
     }
 
     public PageResponse<WordSetResponse> listWordSets(long collectionId, Integer page, Integer size) {
+        return listWordSets(collectionId, page, size, null);
+    }
+
+    public PageResponse<WordSetResponse> listWordSets(long collectionId, Integer page, Integer size, String level) {
         PageBounds bounds = PageBounds.parse(page, size);
         Learner learner = Learner.fromSecurityContext();
         CollectionRecord collection = store.collection(collectionId).orElse(null);
         require(protectedDecision(collection, learner, false));
-        PageSlice<WordSetRecord> slice = store.wordSets(collectionId, bounds.page(), bounds.size());
+        PageSlice<WordSetRecord> slice = store.wordSets(collectionId, bounds.page(), bounds.size(), blank(level));
         return PageResponse.of(slice.items().stream().map(this::toWordSet).toList(), bounds, slice.totalElements());
     }
 

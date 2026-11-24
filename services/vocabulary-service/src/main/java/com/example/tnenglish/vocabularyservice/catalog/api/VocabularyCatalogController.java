@@ -65,10 +65,11 @@ public class VocabularyCatalogController {
     public ResponseEntity<ApiResponse<PageResponse<WordSetResponse>>> wordSets(
             @RequestParam(required = false) Long collectionId,
             @RequestParam(required = false) Long vocabularySetId,
+            @RequestParam(required = false) String level,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
         long id = collectionId != null ? collectionId : required(vocabularySetId);
-        return ok("Lấy danh sách nhóm từ thành công", catalog.listWordSets(id, page, size));
+        return ok("Lấy danh sách nhóm từ thành công", catalog.listWordSets(id, page, size, level));
     }
 
     @GetMapping("/word-sets/{id}")

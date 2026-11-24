@@ -22,6 +22,11 @@ public interface CatalogStore {
 
     PageSlice<WordSetRecord> wordSets(long collectionId, int page, int size);
 
+    default PageSlice<WordSetRecord> wordSets(long collectionId, int page, int size, String level) {
+        if (level == null) return wordSets(collectionId, page, size);
+        throw new UnsupportedOperationException("Level-filtered units not implemented by this store");
+    }
+
     Optional<WordRecord> word(long id);
 
     PageSlice<WordRecord> words(WordFilter filter, int page, int size);

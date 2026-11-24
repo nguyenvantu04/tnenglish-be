@@ -17,7 +17,7 @@ public record AdminContentDraft(
         return new AdminContentDraft(expectedVersion,
                 text(word, 100, true), text(meaning, 255, true), text(pronunciation, 255, false),
                 text(exampleSentence, 1000, false), media(audioUrl), media(imageUrl),
-                text(partOfSpeech, 20, false), text(level, 20, false),
+                text(partOfSpeech, 20, false), null,
                 text(pronunciationUs, 255, false), text(pronunciationUk, 255, false),
                 media(audioUsUrl), media(audioUkUrl), text(exampleTranslation, 1000, false),
                 media(exampleAudioUrl), text(definitionEn, 1000, false));
