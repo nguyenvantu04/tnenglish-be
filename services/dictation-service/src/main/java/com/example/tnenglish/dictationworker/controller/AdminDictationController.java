@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.*;
 public class AdminDictationController {
 
     DictationService dictationService;
+    com.example.tnenglish.dictationworker.topics.DictationModuleLessonCreator moduleCreator;
 
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<DictationLessonResponse>>> list(
@@ -69,15 +70,17 @@ public class AdminDictationController {
             @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
             @RequestParam String title,
             @RequestParam(required = false) com.example.tnenglish.dictationworker.enums.Level level,
-            @RequestParam(required = false) Long categoryId) {
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) Long topicId) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
-                "Đã nhận audio để xử lý", dictationService.createFromAudio(file, title, level, categoryId)));
+                "Đã nhận audio để xử lý", moduleCreator.audio(file, title, level, categoryId, topicId)));
     }
 
     @PostMapping("/auto")
     public ResponseEntity<ApiResponse<DictationLessonResponse>> createAuto(
-            @RequestBody @Valid DictationLessonAutoCreateRequest request) {
-        DictationLessonResponse data = dictationService.createFromSubtitles(request);
+            @RequestBody @Valid DictationLessonAutoCreateRequest request,
+            @RequestParam(required = false) Long topicId) {
+        DictationLessonResponse data = moduleCreator.youtube(request, topicId);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Tạo bài nghe tự động thành công", data));
     }

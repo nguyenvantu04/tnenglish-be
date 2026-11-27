@@ -47,9 +47,29 @@ public class SpeakingController {
     @GetMapping("/options")
     public ApiResponse<Map<String, Object>> options() { return ApiResponse.success("Tùy chọn luyện nói", sessions.options(users.id())); }
 
+    @GetMapping("/voices/{voiceName}/preview")
+    public ResponseEntity<byte[]> voicePreview(@PathVariable String voiceName) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.valueOf("audio/wav"))
+                .header(HttpHeaders.CACHE_CONTROL, "private, max-age=86400")
+                .body(sessions.voicePreview(users.id(), voiceName));
+    }
+
+    @GetMapping("/categories")
+    public ApiResponse<List<com.example.tnenglish.common.topics.TopicSnapshot.Topic>> categories() {
+        return ApiResponse.success("Danh mục luyện nói", catalog.categories());
+    }
+
     @GetMapping("/scenarios")
-    public ApiResponse<List<Map<String, Object>>> scenarios(@RequestParam(required = false) String level) {
-        return ApiResponse.success("Tình huống đã xuất bản", catalog.published(level));
+    public ApiResponse<?> scenarios(@RequestParam(required = false) String level,
+                                    @RequestParam(required = false) Long topicId,
+                                    @RequestParam(required = false) String lessonMode,
+                                    @RequestParam(required = false) String q,
+                                    @RequestParam(required = false) Integer page,
+                                    @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.success("Tình huống đã xuất bản", page == null
+                ? catalog.published(level, topicId, lessonMode, q)
+                : catalog.publishedPage(level, topicId, lessonMode, q, page, size));
     }
 
     @GetMapping("/scenarios/{id}")
@@ -61,12 +81,18 @@ public class SpeakingController {
     public ResponseEntity<ApiResponse<Map<String, Object>>> create(@RequestHeader(value = "Idempotency-Key", required = false) String key,
                                                                   @Valid @RequestBody Create body) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Đã tạo phiên",
-                sessions.create(users.id(), body.scenarioId(), body.supportMode(), body.durationSeconds(), key, body.ageConfirmed())));
+                sessions.create(users.id(), body.scenarioId(), body.supportMode(), body.durationSeconds(), key, body.ageConfirmed(),
+                        body.voiceName(), body.lessonMode(), body.level(), body.topic())));
     }
 
     @GetMapping("/sessions")
-    public ApiResponse<Map<String, Object>> history(@RequestParam(defaultValue = "0") int page) {
-        return ApiResponse.success("Lịch sử luyện nói", sessions.history(users.id(), page));
+    public ApiResponse<Map<String, Object>> history(@RequestParam(defaultValue = "0") int page,
+                                                   @RequestParam(required = false) String mode,
+                                                   @RequestParam(required = false) String lessonMode,
+                                                   @RequestParam(required = false) String status,
+                                                   @RequestParam(required = false) java.time.LocalDate from,
+                                                   @RequestParam(required = false) java.time.LocalDate to) {
+        return ApiResponse.success("Lịch sử luyện nói", sessions.history(users.id(), page, mode, lessonMode, status, from, to));
     }
 
     @GetMapping("/sessions/{id}")
@@ -106,14 +132,29 @@ public class SpeakingController {
         return ApiResponse.success("Đã chuyển sang luyện theo lượt", sessions.fallback(users.id(), id));
     }
 
+    @PostMapping("/sessions/{id}/realtime/return")
+    public ApiResponse<Map<String, Object>> returnToRealtime(@PathVariable UUID id) {
+        return ApiResponse.success("Đã chuyển lại chế độ nói", sessions.returnToRealtime(users.id(), id));
+    }
+
     @PostMapping(value = "/sessions/{id}/transcriptions", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ApiResponse<Map<String, Object>> transcribe(@PathVariable UUID id, @RequestParam MultipartFile audio) throws java.io.IOException {
-        return ApiResponse.success("Đã nhận dạng giọng nói", sessions.transcribe(users.id(), id, audio.getBytes(), audio.getContentType()));
+    public ApiResponse<Map<String, Object>> transcribe(@PathVariable UUID id, @RequestHeader("Idempotency-Key") String key, @RequestParam MultipartFile audio) throws java.io.IOException {
+        return ApiResponse.success("Đã nhận dạng giọng nói", sessions.transcribe(users.id(), id, key, audio.getBytes(), audio.getContentType()));
     }
 
     @PostMapping("/sessions/{id}/answers")
     public ApiResponse<Map<String, Object>> answer(@PathVariable UUID id, @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody Answer body) {
-        return ApiResponse.success("Đã lưu lượt nói", sessions.answer(users.id(), id, body.expectedVersion(), key, body.inputMode(), body.text()));
+        return ApiResponse.success("Đã lưu lượt nói", sessions.answer(users.id(), id, body.expectedVersion(), key, body.inputMode(), body.text(), body.transcriptionId()));
+    }
+
+    @PostMapping("/sessions/{id}/next-question")
+    public ApiResponse<Map<String, Object>> nextQuestion(@PathVariable UUID id, @RequestBody NextQuestion body) {
+        return ApiResponse.success("Đã chuyển câu hỏi", sessions.nextQuestion(users.id(), id, body.currentQuestionId()));
+    }
+
+    @PostMapping("/sessions/{id}/hint")
+    public ApiResponse<Map<String, Object>> hint(@PathVariable UUID id) {
+        return ApiResponse.success("Gợi ý từ nội dung phiên", sessions.hint(users.id(), id));
     }
 
     @GetMapping("/sessions/{id}/conversation")
@@ -159,8 +200,10 @@ public class SpeakingController {
         return ApiResponse.success("Đã xóa phiên");
     }
 
-    public record Create(@NotNull UUID scenarioId, String supportMode, @Min(300) @Max(900) int durationSeconds, boolean ageConfirmed) {}
-    public record Answer(@Min(1) int expectedVersion, String inputMode, String text) {}
+    public record Create(UUID scenarioId, String supportMode, @Min(300) @Max(900) int durationSeconds,
+                         boolean ageConfirmed, String voiceName, String lessonMode, String level, String topic) {}
+    public record NextQuestion(String currentQuestionId) {}
+    public record Answer(@Min(1) int expectedVersion, String inputMode, String text, UUID transcriptionId) {}
     public record Finish(String reason, boolean syncIncomplete) {}
     public record Correction(String text) {}
     public record EventBatch(List<SessionService.IncomingEvent> events) {}

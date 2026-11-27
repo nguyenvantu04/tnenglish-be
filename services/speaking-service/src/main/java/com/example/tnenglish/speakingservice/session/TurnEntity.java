@@ -25,6 +25,8 @@ public class TurnEntity {
     private String rawText;
     @Column(name = "corrected_text", columnDefinition = "nvarchar(max)")
     private String correctedText;
+    @Column(name = "feedback_json", columnDefinition = "nvarchar(max)")
+    private String feedbackJson;
     @Column(nullable = false)
     private boolean interrupted;
     @Column(nullable = false)
@@ -43,6 +45,8 @@ public class TurnEntity {
     public String getInputMode() { return inputMode; }
     public String getRawText() { return rawText; }
     public String getCorrectedText() { return correctedText; }
+    public String getFeedbackJson() { return feedbackJson; }
+    public void setFeedbackJson(String value) { feedbackJson = value; }
     public boolean isInterrupted() { return interrupted; }
     public boolean isTruncated() { return truncated; }
     public String getCorrelationId() { return correlationId; }

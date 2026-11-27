@@ -26,6 +26,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-autoconfigure</artifactId>
         </dependency>
+        <!-- Hạ tầng JDBC tái sử dụng; dữ liệu danh mục vẫn thuộc DB riêng của từng service. -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-jdbc</artifactId>
+        </dependency>
         <!-- Security dùng chung: stateless JWT resource server (HS512). -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

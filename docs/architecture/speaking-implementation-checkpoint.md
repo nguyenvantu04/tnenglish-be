@@ -1,6 +1,8 @@
 # Speaking — independent implementation checkpoint
 
-Updated2026-11-24 after source completion/review. Supersedes the earlier catalog-only partial handover.
+> **Historical v1 checkpoint.** Later on 2026-11-24 the owner approved **Base + WebRTC Gemini**. Current source, SQL052–054 and verification limits are documented in [speaking-base-webrtc-checkpoint.md](speaking-base-webrtc-checkpoint.md). The runtime/process/browser statements below are historical evidence for the earlier implementation only, not validation of the new source or a claim that its worker/migrations ran.
+
+Updated2026-11-24 after earlier source completion/review. Supersedes the earlier catalog-only partial handover.
 
 ## Acceptance boundary
 

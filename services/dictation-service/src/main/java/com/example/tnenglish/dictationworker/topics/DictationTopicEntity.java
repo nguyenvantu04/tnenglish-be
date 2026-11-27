@@ -4,7 +4,7 @@ import com.example.tnenglish.common.topics.TopicSnapshot;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "topics")
+@Table(name = "module_topics")
 public class DictationTopicEntity {
     @Id private Long id;
     @Column(nullable = false, length = 100) private String name;

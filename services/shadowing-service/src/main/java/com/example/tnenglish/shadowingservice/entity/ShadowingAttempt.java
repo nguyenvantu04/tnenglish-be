@@ -60,11 +60,11 @@ public class ShadowingAttempt {
     @Column(name = "user_id", nullable = false, length = 36)
     String userId;
 
-    /** ID bài học dictation chứa câu (khớp dictation_lessons.id). */
+    /** ID bài thuộc shadowing_lessons; ID chuyển đổi ban đầu được giữ nguyên. */
     @Column(name = "lesson_id", nullable = false)
     Long lessonId;
 
-    /** ID câu người dùng đọc theo (khớp dictation_sentences.id). */
+    /** ID câu thuộc shadowing_sentences, kể cả câu đã lưu trữ để bảo toàn lịch sử. */
     @Column(name = "sentence_id", nullable = false)
     Long sentenceId;
 

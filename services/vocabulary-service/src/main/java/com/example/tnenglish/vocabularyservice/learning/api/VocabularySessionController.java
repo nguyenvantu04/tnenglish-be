@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -66,6 +67,32 @@ public class VocabularySessionController {
                 body.source(), body.sourceId(), body.intent(), body.mode(), body.limit(), body.seed() == null ? 1L : body.seed()),
                 lookup -> loadEligible(learner, body, lookup));
         return ResponseEntity.ok(ApiResponse.success("Đã tạo phiên học", view));
+    }
+
+    public record SessionAvailability(java.util.Map<String, Long> counts, int maxSessionWords) { }
+
+    @GetMapping("/availability")
+    public ResponseEntity<ApiResponse<SessionAvailability>> availability(
+            @RequestParam String source,
+            @RequestParam(required = false) Long sourceId,
+            @RequestParam String intent) {
+        Learner learner = Learner.fromSecurityContext();
+        validateCreate(new CreateSessionBody(source, sourceId, intent, "FLASHCARD", 1, 1L));
+        SessionAvailability result = sessions.availability(learner, lookup -> {
+            assertParentAccess(learner, source, sourceId, lookup);
+            boolean excludePremium = lookup != EntitlementLookup.PREMIUM && !learner.admin();
+            java.time.Instant cutoff = SessionEngine.endOfToday(clock);
+            java.util.Map<String, Long> counts = new java.util.LinkedHashMap<>();
+            for (String mode : List.of("FLASHCARD", "TYPING", "LISTENING", "REVERSE", "CLOZE", "MIXED")) {
+                long count = List.of("TYPING", "REVERSE", "MIXED").contains(mode)
+                        ? counts.get("FLASHCARD")
+                        : words.count(new EligibleWordSource.Selection(learner.userId(), source, sourceId,
+                                intent, excludePremium, cutoff, SessionEngine.MAX_LIMIT, 1L, mode));
+                counts.put(mode, count);
+            }
+            return new SessionAvailability(counts, SessionEngine.MAX_LIMIT);
+        });
+        return ResponseEntity.ok(ApiResponse.success("Số từ khả dụng", result));
     }
 
     @GetMapping("/{id}")
@@ -149,8 +176,20 @@ public class VocabularySessionController {
             Long sourceId,
             @NotBlank String intent,
             @NotBlank String mode,
-            Integer limit,
+            @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = WholeWordCountDeserializer.class) Integer limit,
             Long seed) {
+    }
+
+    /** Không để Jackson tự cắt số thập phân thành số nguyên hoặc nhận chuỗi số. */
+    public static class WholeWordCountDeserializer extends com.fasterxml.jackson.databind.JsonDeserializer<Integer> {
+        @Override
+        public Integer deserialize(com.fasterxml.jackson.core.JsonParser parser,
+                com.fasterxml.jackson.databind.DeserializationContext context) throws java.io.IOException {
+            if (!parser.hasToken(com.fasterxml.jackson.core.JsonToken.VALUE_NUMBER_INT)) {
+                return (Integer) context.handleUnexpectedToken(Integer.class, parser);
+            }
+            return parser.getIntValue();
+        }
     }
 
     private void validateCreate(CreateSessionBody body) {

@@ -12,7 +12,6 @@ import com.example.tnenglish.vocabularyservice.learning.application.ProgressQuer
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,14 +47,10 @@ public class JpaProgressQueryStore implements ProgressQueryStore {
 
     @Override
     public PageResponse<LearnedWordResponse> findLearned(String userId, String status, String sort, PageBounds bounds) {
-        Sort sortOrder = "ALPHABETICAL".equalsIgnoreCase(sort)
-                ? Sort.by("w.word").ascending()
-                : Sort.by("p.lastReviewedAt").descending();
-
-        Page<Object[]> rows = progressRepository.findLearnedWithWords(
-                userId,
-                status,
-                PageRequest.of(bounds.page(), bounds.size(), sortOrder));
+        PageRequest pageRequest = PageRequest.of(bounds.page(), bounds.size());
+        Page<Object[]> rows = "ALPHABETICAL".equalsIgnoreCase(sort)
+                ? progressRepository.findLearnedWithWordsAlphabetical(userId, status, pageRequest)
+                : progressRepository.findLearnedWithWordsRecent(userId, status, pageRequest);
 
         List<LearnedWordResponse> items = new ArrayList<>();
         for (Object[] row : rows.getContent()) {

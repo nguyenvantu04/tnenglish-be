@@ -19,6 +19,8 @@ public class ScenarioEntity {
     private String status;
     @Column(nullable = false, length = 8)
     private String level;
+    @Column(name = "lesson_mode", nullable = false, length = 20)
+    private String lessonMode = "ROLEPLAY";
     @Column(nullable = false, length = 160)
     private String title;
     @Column(nullable = false, length = 500)
@@ -37,6 +39,12 @@ public class ScenarioEntity {
     private String topicIdsJson;
     @Column(name = "published_version")
     private Integer publishedVersion;
+    @Column(name = "draft_revision", nullable = false)
+    private int draftRevision = 1;
+    @Column(name = "published_revision")
+    private Integer publishedRevision;
+    @Column(name = "content_json", nullable = false, columnDefinition = "nvarchar(max)")
+    private String contentJson = "{}";
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
     @Column(name = "updated_at", nullable = false)
@@ -46,6 +54,8 @@ public class ScenarioEntity {
     public String getSlug() { return slug; }
     public String getStatus() { return status; }
     public String getLevel() { return level; }
+    public String getLessonMode() { return lessonMode; }
+    public void setLessonMode(String value) { lessonMode = value == null || value.isBlank() ? "ROLEPLAY" : value; }
     public String getTitle() { return title; }
     public String getSummary() { return summary; }
     public String getLearnerRole() { return learnerRole; }
@@ -55,6 +65,12 @@ public class ScenarioEntity {
     public String getGoalsJson() { return goalsJson; }
     public String getTopicIdsJson() { return topicIdsJson; }
     public Integer getPublishedVersion() { return publishedVersion; }
+    public int getDraftRevision() { return draftRevision; }
+    public Integer getPublishedRevision() { return publishedRevision; }
+    public String getContentJson() { return contentJson; }
+    public void setDraftRevision(int value) { draftRevision = value; }
+    public void setPublishedRevision(Integer value) { publishedRevision = value; }
+    public void setContentJson(String value) { contentJson = value; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 

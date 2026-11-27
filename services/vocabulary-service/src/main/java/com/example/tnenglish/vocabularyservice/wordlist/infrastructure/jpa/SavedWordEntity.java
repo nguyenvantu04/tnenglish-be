@@ -33,6 +33,8 @@ public class SavedWordEntity {
     private String partOfSpeech;
     @Column(name = "audio_url", length = 500)
     private String audioUrl;
+    @Column(name = "image_url", length = 500)
+    private String imageUrl;
     @Column(length = 1000)
     private String note;
     @Column(name = "context_sentence", length = 1000)
@@ -74,6 +76,7 @@ public class SavedWordEntity {
         this.pronunciation = word.pronunciation();
         this.partOfSpeech = word.partOfSpeech();
         this.audioUrl = word.audioUrl();
+        this.imageUrl = word.imageUrl();
         this.note = word.note();
         this.contextSentence = word.contextSentence();
         this.source = word.source();
@@ -90,7 +93,7 @@ public class SavedWordEntity {
     public SavedWord toDomain() {
         return new SavedWord(id, userId, word, wordNormalized, meaning, pronunciation, partOfSpeech, audioUrl, note,
                 contextSentence, source, sourceRef, vocabularyId, mastered, reviewCount, correctStreak,
-                lastReviewedAt, createdAt, updatedAt);
+                lastReviewedAt, createdAt, updatedAt, imageUrl);
     }
 
     public Long getId() { return id; }

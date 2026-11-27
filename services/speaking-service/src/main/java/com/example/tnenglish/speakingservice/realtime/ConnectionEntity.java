@@ -25,6 +25,8 @@ public class ConnectionEntity {
     private Instant expiresAt;
     @Column(name = "resume_handle", length = 500)
     private String resumeHandle;
+    @Column(name = "worker_id")
+    private UUID workerId;
     @Column(name = "last_activity_at", nullable = false)
     private Instant lastActivityAt;
     @Column(name = "created_at", nullable = false)
@@ -37,6 +39,8 @@ public class ConnectionEntity {
     public String getModelName() { return modelName; }
     public Instant getExpiresAt() { return expiresAt; }
     public String getResumeHandle() { return resumeHandle; }
+    public UUID getWorkerId() { return workerId; }
+    public void setWorkerId(UUID value) { workerId = value; }
     public Instant getLastActivityAt() { return lastActivityAt; }
     public void setId(UUID id) { this.id = id; }
     public void setSessionId(UUID sessionId) { this.sessionId = sessionId; }

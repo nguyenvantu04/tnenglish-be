@@ -65,6 +65,11 @@ public class SessionApplicationService {
         resolveActive(learner);
     }
 
+    /** Availability is read-only: no session, receipt or review schedule is written. */
+    public <T> T availability(Learner learner, Function<EntitlementLookup, T> query) {
+        return query.apply(resolveActive(learner));
+    }
+
     public SessionView create(Learner learner, UUID idempotencyKey, CreateCommand command, List<EligibleWord> words) {
         return create(learner, idempotencyKey, command, lookup -> words);
     }
@@ -98,6 +103,12 @@ public class SessionApplicationService {
                 PlannedSession planned = engine.plan(new PlanInput(
                         UUID.randomUUID(), learner.userId(), command.source(), command.sourceId(), command.intent(),
                         command.mode(), command.limit(), command.seed(), allowed, progress), clock);
+                // Kiểm tra lại số từ sau khi chọn theo tiến độ hiện tại, trước mọi ghi phiên.
+                // Giữ nguyên thuật toán chọn từ, SM2 và các lượt lặp của engine.
+                if ("WORD_SET".equals(command.source()) && command.limit() != null && planned.items().stream()
+                        .map(SessionItem::vocabularyId).distinct().count() < command.limit()) {
+                    throw new AppException(VocabularyErrorCode.INSUFFICIENT_ELIGIBLE_WORDS);
+                }
                 Map<Long, EligibleWordSource.WordAccess> locked = view.lockCreateCatalog(
                         command.source(), command.sourceId(),
                         planned.items().stream().map(SessionItem::vocabularyId).distinct().toList());

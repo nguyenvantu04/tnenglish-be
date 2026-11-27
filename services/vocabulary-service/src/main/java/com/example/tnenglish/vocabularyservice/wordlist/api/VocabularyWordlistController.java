@@ -76,7 +76,7 @@ public class VocabularyWordlistController {
     public ResponseEntity<ApiResponse<SaveWordResponse>> save(@Valid @RequestBody SaveWordBody body) {
         SaveResult result = wordlist.save(Learner.fromSecurityContext(), new SaveCommand(
                 body.word(), body.meaning(), body.pronunciation(), body.partOfSpeech(), body.note(),
-                body.contextSentence(), body.source(), body.sourceRef()));
+                body.contextSentence(), body.source(), body.sourceRef(), body.imageUrl()));
         SaveWordResponse response = new SaveWordResponse(SavedWordResponse.of(result.word()), result.created());
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
                 .body(ApiResponse.success(result.created() ? "Đã lưu từ vào sổ" : "Từ đã có trong sổ", response));
@@ -86,7 +86,8 @@ public class VocabularyWordlistController {
     public ResponseEntity<ApiResponse<SavedWordResponse>> update(
             @PathVariable long id, @Valid @RequestBody UpdateWordBody body) {
         SavedWord updated = wordlist.update(Learner.fromSecurityContext(), id, new UpdateCommand(
-                body.meaning(), body.pronunciation(), body.partOfSpeech(), body.note(), body.mastered()));
+                body.meaning(), body.pronunciation(), body.partOfSpeech(), body.note(), body.mastered(),
+                body.contextSentence(), body.imageUrl(), Boolean.TRUE.equals(body.replaceImage())));
         return ResponseEntity.ok(ApiResponse.success("Đã cập nhật từ", SavedWordResponse.of(updated)));
     }
 
@@ -97,11 +98,54 @@ public class VocabularyWordlistController {
     }
 
     @GetMapping("/practice")
-    public ResponseEntity<ApiResponse<List<SavedWordResponse>>> practice(@RequestParam(required = false) Integer limit) {
-        List<SavedWordResponse> items = wordlist.practice(Learner.fromSecurityContext(), limit).stream()
+    public ResponseEntity<ApiResponse<List<SavedWordResponse>>> practice(
+            @RequestParam(required = false) Integer limit,
+            @RequestParam(required = false, defaultValue = "true") Boolean unmasteredOnly) {
+        List<SavedWordResponse> items = wordlist.practice(Learner.fromSecurityContext(), limit, unmasteredOnly).stream()
                 .map(SavedWordResponse::of)
                 .toList();
         return ResponseEntity.ok(ApiResponse.success("Từ cần ôn", items));
+    }
+
+    @GetMapping("/practice/availability")
+    public ResponseEntity<ApiResponse<WordlistService.PracticeAvailability>> practiceAvailability(
+            @RequestParam(defaultValue = "true") boolean unmasteredOnly) {
+        return ResponseEntity.ok(ApiResponse.success("Số từ theo chế độ ôn",
+                wordlist.practiceAvailability(Learner.fromSecurityContext(), unmasteredOnly)));
+    }
+
+    @GetMapping("/practice/plan")
+    public ResponseEntity<ApiResponse<List<PracticeItemResponse>>> practicePlan(
+            @RequestParam(defaultValue = "10") int limit,
+            @RequestParam(defaultValue = "true") boolean unmasteredOnly,
+            @RequestParam(defaultValue = "FLASHCARD") String mode,
+            @RequestParam(defaultValue = "1") long seed) {
+        var items = wordlist.practicePlan(Learner.fromSecurityContext(), limit, unmasteredOnly, mode, seed).stream()
+                .map(item -> new PracticeItemResponse(SavedWordResponse.of(item.word()), item.itemMode(), item.clozePrompt()))
+                .toList();
+        return ResponseEntity.ok(ApiResponse.success("Câu hỏi ôn sổ từ", items));
+    }
+
+    public record PracticeItemResponse(SavedWordResponse word, String itemMode, String clozePrompt) {
+    }
+
+    @PostMapping("/import")
+    public ResponseEntity<ApiResponse<BatchImportResponse>> importBatch(
+            @Valid @RequestBody BatchImportBody body) {
+        var items = body.items().stream()
+                .map(i -> new WordlistService.BatchImportItem(
+                        i.word(), i.meaning(), i.pronunciation(), i.partOfSpeech(), i.note(), i.contextSentence(), i.imageUrl()))
+                .toList();
+        WordlistService.BatchImportResult result = wordlist.importBatch(Learner.fromSecurityContext(), items);
+        BatchImportResponse response = new BatchImportResponse(
+                result.totalProcessed(),
+                result.createdCount(),
+                result.updatedCount(),
+                result.skippedCount(),
+                result.savedWords().stream().map(SavedWordResponse::of).toList());
+        return ResponseEntity.ok(ApiResponse.success(
+                String.format("Nhập thành công: %d từ mới, %d từ cập nhật", result.createdCount(), result.updatedCount()),
+                response));
     }
 
     @PostMapping("/{id}/review")
@@ -119,7 +163,8 @@ public class VocabularyWordlistController {
             @Size(max = 1000) String note,
             @Size(max = 1000) String contextSentence,
             @Size(max = 20) String source,
-            @Size(max = 200) String sourceRef) {
+            @Size(max = 200) String sourceRef,
+            @Size(max = 500) String imageUrl) {
     }
 
     public record UpdateWordBody(
@@ -127,10 +172,35 @@ public class VocabularyWordlistController {
             @Size(max = 255) String pronunciation,
             @Size(max = 20) String partOfSpeech,
             @Size(max = 1000) String note,
-            Boolean mastered) {
+            Boolean mastered,
+            @Size(max = 1000) String contextSentence,
+            @Size(max = 500) String imageUrl,
+            Boolean replaceImage) {
     }
 
     public record ReviewBody(@NotNull Boolean correct) {
+    }
+
+    public record BatchImportItemBody(
+            @NotBlank @Size(max = 200) String word,
+            @Size(max = 500) String meaning,
+            @Size(max = 255) String pronunciation,
+            @Size(max = 20) String partOfSpeech,
+            @Size(max = 1000) String note,
+            @Size(max = 1000) String contextSentence,
+            @Size(max = 500) String imageUrl) {
+    }
+
+    public record BatchImportBody(
+            @NotNull @Size(min = 1, max = 500) List<@Valid BatchImportItemBody> items) {
+    }
+
+    public record BatchImportResponse(
+            int totalProcessed,
+            int createdCount,
+            int updatedCount,
+            int skippedCount,
+            List<SavedWordResponse> savedWords) {
     }
 
     public record SaveWordResponse(SavedWordResponse word, boolean created) {
@@ -153,12 +223,13 @@ public class VocabularyWordlistController {
             int correctStreak,
             Instant lastReviewedAt,
             Instant createdAt,
-            Instant updatedAt) {
+            Instant updatedAt,
+            String imageUrl) {
         static SavedWordResponse of(SavedWord w) {
             return new SavedWordResponse(w.id(), w.word(), w.meaning(), w.pronunciation(), w.partOfSpeech(),
                     w.audioUrl(), w.note(), w.contextSentence(), w.source(), w.sourceRef(), w.vocabularyId(),
                     w.mastered(), w.reviewCount(), w.correctStreak(), w.lastReviewedAt(), w.createdAt(),
-                    w.updatedAt());
+                    w.updatedAt(), w.imageUrl());
         }
     }
 }

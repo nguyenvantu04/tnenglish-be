@@ -41,6 +41,18 @@ public class ShadowingAttemptService {
     private final int maxDurationSeconds;
     private final int dailyAttemptCap;
     private final ShadowingScoringAccessService scoringAccess;
+    private com.example.tnenglish.shadowingservice.catalog.ShadowingCatalogService catalog;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ShadowingAttemptService(ShadowingAttemptRepository attempts, ShadowingFileStorage storage,
+            DictationApiClient legacy, ShadowingScoringPublisher publisher, CurrentUserIdProvider users,
+            ShadowingScoringAccessService access,
+            @Value("${app.shadowing.max-duration-seconds:120}") int duration,
+            @Value("${app.shadowing.daily-attempt-cap:100}") int cap,
+            com.example.tnenglish.shadowingservice.catalog.ShadowingCatalogService catalog) {
+        this(attempts, storage, legacy, publisher, users, access, duration, cap);
+        this.catalog = catalog;
+    }
 
     public ShadowingAttemptService(
             ShadowingAttemptRepository attemptRepository,
@@ -79,8 +91,16 @@ public class ShadowingAttemptService {
             throw new AppException(ShadowingErrorCode.PREMIUM_REQUIRED);
         }
 
-        // 1. Đề bài từ api — nguồn sự thật duy nhất về transcript + trạng thái publish.
-        DictationSentenceClientDto sentence = dictationApiClient.fetchSentence(sentenceId);
+        // 1. Runtime uses only the service-owned catalog. Legacy constructor remains for existing callers.
+        if (sentenceId == null || sentenceId <= 0) throw new AppException(ShadowingErrorCode.SENTENCE_NOT_FOUND);
+        DictationSentenceClientDto sentence;
+        try {
+            sentence = catalog == null ? dictationApiClient.fetchSentence(sentenceId) : catalog.scoringSentence(sentenceId);
+        } catch (org.springframework.web.server.ResponseStatusException ex) {
+            throw new AppException(ShadowingErrorCode.SENTENCE_NOT_FOUND);
+        }
+        if (lessonId != null && !lessonId.equals(sentence.lessonId()))
+            throw new AppException(ShadowingErrorCode.SENTENCE_NOT_FOUND);
         if (sentence.transcript() == null || sentence.transcript().isBlank()) {
             throw new AppException(ShadowingErrorCode.SENTENCE_NOT_FOUND);
         }
@@ -107,7 +127,7 @@ public class ShadowingAttemptService {
         }
 
         // 4. Row PENDING + publish job sau commit (consumer chỉ thấy row đã commit).
-        Long effectiveLessonId = lessonId != null ? lessonId : sentence.lessonId();
+        Long effectiveLessonId = sentence.lessonId();
         ShadowingAttempt attempt = attemptRepository.save(ShadowingAttempt.builder()
                 .userId(userId)
                 .lessonId(effectiveLessonId != null ? effectiveLessonId : sentenceId)

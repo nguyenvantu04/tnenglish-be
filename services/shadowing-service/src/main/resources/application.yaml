@@ -52,7 +52,7 @@ tnenglish:
     enabled: true
     # Handshake WS tự xác thực bằng token trong interceptor; file ghi âm public theo UUID.
     permit-all: /error,/ws-shadow,/ws-shadow/**
-    permit-get: /shadowing/audio/**
+    permit-get: /shadowing/audio/**,/shadowing/lessons,/shadowing/lessons/**,/shadowing/topics,/shadowing/catalog-media/**
   websocket:
     enabled: true
     endpoint: /ws-shadow

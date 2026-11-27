@@ -22,24 +22,26 @@ public class AnswerTransactions {
     private final ProviderBudget budget;
     private final JdbcTemplate jdbc;
     private final AnswerClaimRepository claims;
+    private final TranscriptionTransactions transcriptions;
 
-    public AnswerTransactions(SessionRepository sessions, TurnRepository turns, ProviderBudget budget, JdbcTemplate jdbc, AnswerClaimRepository claims) {
+    public AnswerTransactions(SessionRepository sessions, TurnRepository turns, ProviderBudget budget, JdbcTemplate jdbc, AnswerClaimRepository claims, TranscriptionTransactions transcriptions) {
         this.sessions = sessions;
         this.turns = turns;
         this.budget = budget;
         this.jdbc = jdbc;
         this.claims = claims;
+        this.transcriptions = transcriptions;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public AnswerClaim claim(String userId, UUID sessionId, int expectedVersion, String key, String mode, String text) {
+    public AnswerClaim claim(String userId, UUID sessionId, int expectedVersion, String key, String mode, String text, UUID transcriptionId) {
         lock(userId);
         SessionEntity session = sessions.findByIdAndUserIdAndDeletedAtIsNull(sessionId, userId)
                 .orElseThrow(() -> new AppException(SpeakingErrorCode.SPEAKING_SESSION_NOT_FOUND));
         if (!"IN_PROGRESS".equals(session.getStatus()) || !"TURN_BASED".equals(session.getMode())) {
             throw new AppException(SpeakingErrorCode.SESSION_NOT_STARTABLE);
         }
-        String hash = hash(mode + "|" + text);
+        String hash = hash(mode + "|" + text + (transcriptionId == null ? "" : "|" + transcriptionId));
         var existing = claims.findBySessionIdAndRequestKey(sessionId, key);
         if (existing.isPresent()) return replayClaim(session, existing.get(), hash);
         if (claims.findBySessionIdAndStatus(sessionId, "PROCESSING").filter(item -> item.getLeaseUntil().isAfter(Instant.now())).isPresent()) {
@@ -57,12 +59,13 @@ public class AnswerTransactions {
         }
         if (turns.countBySessionId(sessionId) >= 24) throw new AppException(SpeakingErrorCode.QUOTA_EXCEEDED);
         if (expectedVersion != session.getConversationVersion()) throw new AppException(SpeakingErrorCode.ANSWER_OUT_OF_SEQUENCE);
+        String trustedMode = transcriptions.consume(sessionId, transcriptionId, key, mode, text);
         TurnEntity turn = new TurnEntity();
         turn.setId(UUID.randomUUID());
         turn.setSessionId(sessionId);
         turn.setTurnOrder(turns.countBySessionId(sessionId) + 1);
         turn.setRole("USER");
-        turn.setInputMode(mode);
+        turn.setInputMode(trustedMode);
         turn.setRawText(text);
         turn.setRequestKey(key);
         turn.setCreatedAt(Instant.now());
@@ -82,7 +85,7 @@ public class AnswerTransactions {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public AnswerClaim persist(String userId, UUID sessionId, AnswerClaim claim, String reply) {
+    public AnswerClaim persist(String userId, UUID sessionId, AnswerClaim claim, String reply, String feedbackJson) {
         lock(userId);
         SessionEntity session = sessions.findByIdAndUserIdAndDeletedAtIsNull(sessionId, userId)
                 .orElseThrow(() -> new AppException(SpeakingErrorCode.SPEAKING_SESSION_NOT_FOUND));
@@ -102,6 +105,7 @@ public class AnswerTransactions {
         assistant.setRole("ASSISTANT");
         assistant.setInputMode("TEXT");
         assistant.setRawText(reply);
+        assistant.setFeedbackJson(feedbackJson);
         assistant.setCreatedAt(Instant.now());
         turns.saveAndFlush(assistant);
         AnswerClaimEntity stored = claims.findById(claim.id()).filter(item -> claim.token().equals(item.getClaimToken()))
@@ -182,7 +186,9 @@ public class AnswerTransactions {
     }
 
     private AnswerClaim replay(SessionEntity session, TurnEntity prior, String mode, String text) {
-        if (!text.equals(prior.getRawText()) || !mode.equals(prior.getInputMode())) {
+        // A VOICE request may have been downgraded to TEXT when its stored STT transcript was edited.
+        boolean sameMode = mode.equals(prior.getInputMode()) || ("VOICE".equals(mode) && "TEXT".equals(prior.getInputMode()));
+        if (!text.equals(prior.getRawText()) || !sameMode) {
             throw new AppException(SpeakingErrorCode.EVENT_CONFLICT);
         }
         TurnEntity assistant = turns.findBySessionIdOrderByTurnOrderAsc(session.getId()).stream()
@@ -193,9 +199,7 @@ public class AnswerTransactions {
     }
 
     private void lock(String userId) {
-        Integer code = jdbc.queryForObject(
-                "DECLARE @result int; EXEC @result = sp_getapplock ?, 'Exclusive', 'Transaction', 5000; SELECT @result",
-                Integer.class, "speaking-user:" + userId);
-        if (code == null || code < 0) throw new AppException(SpeakingErrorCode.AUTH_UNAVAILABLE);
+        com.example.tnenglish.speakingservice.usage.SpeakingAppLocks.acquire(
+                jdbc, "speaking-user:" + userId, 5000, SpeakingErrorCode.AUTH_UNAVAILABLE);
     }
 }

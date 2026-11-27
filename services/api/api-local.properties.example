@@ -1,0 +1,6 @@
+# Copy to .local/api-local.properties in the checkout root.
+# Java API automatically imports this Git-ignored local file.
+# Keep .local/secrets/topics-token matching Speaking/Docker local setup.
+TOPICS_INTERNAL_TOKEN=${topics-token}
+spring.jpa.hibernate.ddl-auto=none
+app.init-admin.enabled=false

@@ -1,6 +1,8 @@
 # Speaking — chuẩn bị và chạy thủ công
 
-Cập nhật 2026-11-24. Đây là hướng dẫn chạy, **không phải bằng chứng end-to-end đã hoạt động**. Không chứa secret hoặc SQL. Agent không chạy test/lint/build nghiệm thu; compilation đã thực hiện chỉ để nạp dev preview được duyệt.
+Cập nhật 2026-11-24. Đây là hướng dẫn chạy, **không phải bằng chứng end-to-end đã hoạt động**. Không chứa secret hoặc SQL. Agent không chạy test/lint/build nghiệm thu; compilation trước đây chỉ để nạp dev preview v1 được duyệt.
+
+> **Cập nhật Base + WebRTC Gemini:** source mới cần review/migration052–054 và restart được owner duyệt riêng trước khi sử dụng. Chưa thực thi các migration hoặc khởi động backend/worker mới. Đọc [checkpoint hiện tại](speaking-base-webrtc-checkpoint.md) và [worker README](../../services/speaking-agent/README.md) trước các lệnh v1 bên dưới. Realtime mục B phía dưới mô tả **legacy direct WSS**; với WebRTC dùng LiveKit named worker và config ở README, không dùng ephemeral-token/resume WSS cho worker. Model text hiện phải hỗ trợ JSON object response. SDK đã cài với lifecycle scripts tắt; chưa xác minh native audio runtime. Frontend source mới xem ở4201 cần đăng nhập hợp lệ riêng;4200 đang hiển thị bản UI cũ. Không coi runbook này là quyền cho agent chạy SQL/provider/restart.
 
 ## 1. Trạng thái bàn giao
 

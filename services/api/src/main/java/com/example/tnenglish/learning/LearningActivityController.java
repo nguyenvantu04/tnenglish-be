@@ -40,7 +40,7 @@ public class LearningActivityController {
             @Value("${app.learning.dictation-url:http://localhost:8084}") String dictationUrl,
             @Value("${app.learning.vocabulary-url:http://localhost:8085}") String vocabularyUrl,
             @Value("${app.learning.speaking-url:http://localhost:8086}") String speakingUrl,
-            @Value("${app.learning.speaking-token:}") String speakingToken) {
+            @Value("${app.learning.speaking-token:${app.auth-service.internal-token:}}") String speakingToken) {
         this.jdbc = jdbc;
         this.accountingTransaction = new TransactionTemplate(new DataSourceTransactionManager(Objects.requireNonNull(jdbc.getDataSource())));
         this.users = users;

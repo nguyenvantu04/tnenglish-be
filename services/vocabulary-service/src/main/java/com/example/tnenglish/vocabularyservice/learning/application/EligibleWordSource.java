@@ -21,6 +21,11 @@ public interface EligibleWordSource {
         return load(selection.source(), selection.sourceId(), selection.excludePremium(), selection.limit());
     }
 
+    /** Read-only availability; production adapters must count the same pool as select(). */
+    default long count(Selection selection) {
+        return select(selection).stream().map(EligibleWord::id).distinct().count();
+    }
+
     record Selection(
             String userId,
             String source,

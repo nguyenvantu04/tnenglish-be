@@ -1,0 +1,66 @@
+# LiveKit server local cho phát triển Speaking, không dùng production.
+# LiveKit + worker; Java vẫn chạy trên host (IDE). Image không chứa key.
+# Chạy speaking-docker.cmd up; secrets ở .local/secrets (Git ignore).
+# Hoặc đặt TN_SPEAKING_SECRETS_DIR và TN_LIVEKIT_CONFIG rồi chạy docker compose.
+# Cổng chỉ bind loopback: 7880 signalling, 7881 ICE/TCP, 7882 ICE/UDP.
+services:
+  livekit:
+    image: livekit/livekit-server:${TN_LIVEKIT_TAG:-v1.9}
+    container_name: tnenglish-livekit
+    command: ["--config", "/etc/livekit.yaml"]
+    restart: "no"
+    ports:
+      - "127.0.0.1:7880:7880"
+      - "127.0.0.1:7881:7881"
+      - "127.0.0.1:7882:7882/udp"
+    volumes:
+      - "${TN_LIVEKIT_CONFIG:?Set TN_LIVEKIT_CONFIG}:/etc/livekit.yaml:ro"
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tnenglish-speaking-worker:local
+    container_name: tnenglish-speaking-worker
+    init: true
+    restart: "no"
+    depends_on:
+      livekit:
+        condition: service_started
+    # Shared network namespace keeps 127.0.0.1 ICE candidates reachable by
+    # both the host browser (published ports) and the container worker.
+    network_mode: "service:livekit"
+    environment:
+      SPEAKING_AGENT_ENABLED: "true"
+      LIVEKIT_URL: ws://127.0.0.1:7880
+      SPEAKING_SERVICE_URL: http://host.docker.internal:8086
+      SPEAKING_ALLOW_DOCKER_HOST: "true"
+      SPEAKING_AGENT_NAME: tnenglish-speaking
+    secrets:
+      - livekit-api-key
+      - livekit-api-secret
+      - speaking-agent-token
+      - gemini-api-key
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "2"
+
+secrets:
+  livekit-api-key:
+    file: "${TN_SPEAKING_SECRETS_DIR:?Set secrets directory}/livekit-api-key"
+  livekit-api-secret:
+    file: "${TN_SPEAKING_SECRETS_DIR:?Set secrets directory}/livekit-api-secret"
+  speaking-agent-token:
+    file: "${TN_SPEAKING_SECRETS_DIR:?Set secret dir}/speaking-agent-token"
+  gemini-api-key:
+    file: "${TN_SPEAKING_SECRETS_DIR:?Set secrets directory}/gemini-api-key"

@@ -1,0 +1,16 @@
+{
+  "name": "@tnenglish/speaking-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.16.0" },
+  "scripts": {
+    "dev": "tsx src/agent.ts dev --log-level warn",
+    "start": "tsx src/agent.ts start --log-level warn"
+  },
+  "dependencies": {
+    "@livekit/agents": "1.10.1",
+    "@livekit/agents-plugin-google": "1.10.1",
+    "tsx": "4.21.0"
+  }
+}

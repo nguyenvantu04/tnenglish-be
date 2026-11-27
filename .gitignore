@@ -34,6 +34,11 @@ build/
 
 ### Local secrets ###
 .env
+/.local/
+
+### Learner-uploaded public image assets (runtime only) ###
+/uploads/wordlist-images/
+/uploads/shadowing/catalog/
 
 ### System & Assistant runtime files ###
 .DS_Store

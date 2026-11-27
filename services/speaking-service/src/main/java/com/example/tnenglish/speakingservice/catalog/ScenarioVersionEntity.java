@@ -22,6 +22,8 @@ public class ScenarioVersionEntity {
     private int versionNo;
     @Column(nullable = false, length = 8)
     private String level;
+    @Column(name = "lesson_mode", nullable = false, length = 20)
+    private String lessonMode = "ROLEPLAY";
     @Column(nullable = false, length = 160)
     private String title;
     @Column(nullable = false, length = 500)
@@ -40,12 +42,16 @@ public class ScenarioVersionEntity {
     private String topicIdsJson;
     @Column(name = "prompt_version", nullable = false, length = 40)
     private String promptVersion;
+    @Column(name = "content_json", nullable = false, columnDefinition = "nvarchar(max)")
+    private String contentJson = "{}";
     @Column(name = "published_at", nullable = false)
     private Instant publishedAt;
 
     public UUID getScenarioId() { return scenarioId; }
     public int getVersionNo() { return versionNo; }
     public String getLevel() { return level; }
+    public String getLessonMode() { return lessonMode; }
+    public void setLessonMode(String value) { lessonMode = value == null || value.isBlank() ? "ROLEPLAY" : value; }
     public String getTitle() { return title; }
     public String getSummary() { return summary; }
     public String getLearnerRole() { return learnerRole; }
@@ -55,6 +61,9 @@ public class ScenarioVersionEntity {
     public String getGoalsJson() { return goalsJson; }
     public String getTopicIdsJson() { return topicIdsJson; }
     public String getPromptVersion() { return promptVersion; }
+    public String getContentJson() { return contentJson; }
+    public Instant getPublishedAt() { return publishedAt; }
+    public void setContentJson(String value) { contentJson = value; }
     public void setScenarioId(UUID scenarioId) { this.scenarioId = scenarioId; }
     public void setVersionNo(int versionNo) { this.versionNo = versionNo; }
     public void setLevel(String level) { this.level = level; }

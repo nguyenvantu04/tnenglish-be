@@ -13,7 +13,11 @@ public interface SavedWordStore {
     }
 
     /** Gợi ý từ catalog (từ điển nội bộ) để tự điền nghĩa/phiên âm/audio. */
-    record CatalogHint(Long vocabularyId, String meaning, String pronunciation, String partOfSpeech, String audioUrl) {
+    record CatalogHint(Long vocabularyId, String meaning, String pronunciation, String partOfSpeech,
+                       String audioUrl, String imageUrl, String contextSentence) {
+        public CatalogHint(Long vocabularyId, String meaning, String pronunciation, String partOfSpeech, String audioUrl) {
+            this(vocabularyId, meaning, pronunciation, partOfSpeech, audioUrl, null, null);
+        }
     }
 
     /**
@@ -35,6 +39,11 @@ public interface SavedWordStore {
 
     /** Từ chưa thuộc, ưu tiên lâu chưa ôn nhất. */
     List<SavedWord> practiceCandidates(String userId, int limit);
+
+    /** Tất cả từ của người học, ưu tiên lâu chưa ôn nhất. */
+    default List<SavedWord> allPracticeCandidates(String userId, int limit) {
+        return practiceCandidates(userId, limit);
+    }
 
     Optional<CatalogHint> lookupCatalog(String wordNormalized);
 }

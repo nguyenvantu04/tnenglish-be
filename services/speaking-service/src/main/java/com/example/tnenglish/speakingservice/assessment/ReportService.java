@@ -10,13 +10,19 @@ import com.example.tnenglish.speakingservice.session.TurnEntity;
 import com.example.tnenglish.speakingservice.session.TurnRepository;
 import com.example.tnenglish.speakingservice.usage.ProviderBudget;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PreDestroy;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
@@ -25,6 +31,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 @Service
 public class ReportService {
@@ -40,9 +48,16 @@ public class ReportService {
     private final JdbcTemplate jdbc;
     private final ProviderBudget budget;
     private final TransactionTemplate tx;
+    private final com.example.tnenglish.speakingservice.operations.RuntimeSettingsService settings;
+    private final com.example.tnenglish.speakingservice.usage.SpeakingUsageLogger usage;
+    private final ExecutorService reportExecutor = Executors.newVirtualThreadPerTaskExecutor();
+    @Value("${spring.rabbitmq.listener.simple.auto-startup:true}")
+    private boolean rabbitListenerEnabled = true;
 
     public ReportService(ReportRepository reports, OutboxRepository outbox, SessionRepository sessions, TurnRepository turns,
-                         ProviderClients providers, SpeakingProperties properties, ObjectMapper mapper, RabbitTemplate rabbit, JdbcTemplate jdbc, ProviderBudget budget, PlatformTransactionManager transactions) {
+                         ProviderClients providers, SpeakingProperties properties, ObjectMapper mapper, RabbitTemplate rabbit, JdbcTemplate jdbc, ProviderBudget budget, PlatformTransactionManager transactions,
+                         com.example.tnenglish.speakingservice.operations.RuntimeSettingsService settings,
+                         com.example.tnenglish.speakingservice.usage.SpeakingUsageLogger usage) {
         this.reports = reports;
         this.outbox = outbox;
         this.sessions = sessions;
@@ -54,36 +69,106 @@ public class ReportService {
         this.jdbc = jdbc;
         this.budget = budget;
         this.tx = new TransactionTemplate(transactions);
+        this.settings = settings;
+        this.usage = usage;
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        reportExecutor.shutdownNow();
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onReportRequested(SpeakingReportRequestedEvent event) {
+        if (event == null || event.sessionId() == null || !settings.reportsEnabled()) return;
+        reportExecutor.submit(() -> claimAndDispatchSession(event.sessionId()));
+    }
+
+    private void claimAndDispatchSession(UUID sessionId) {
+        if (!settings.reportsEnabled()) return;
+        SessionEntity session = sessions.findById(sessionId).orElse(null);
+        if (session == null || session.getDeletedAt() != null) return;
+        OutboxEntity job = outbox.findBySessionIdAndTranscriptRevision(sessionId, session.getTranscriptRevision()).orElse(null);
+        if (job == null || !"PENDING".equals(job.getStatus())) return;
+        UUID claim = UUID.randomUUID();
+        int claimed = jdbc.update("UPDATE speaking_outbox SET status='CLAIMED', claim_token=?, next_attempt_at=? WHERE id=? AND status='PENDING'",
+                claim.toString(), java.sql.Timestamp.from(Instant.now().plusSeconds(60)), job.getId().toString());
+        if (claimed != 1) return;
+        if (rabbitListenerEnabled) {
+            publishConfirmed(job, claim);
+        } else {
+            consume(job.getSessionId() + ":" + job.getTranscriptRevision() + ":" + claim);
+        }
     }
 
     public Map<String, Object> read(String userId, UUID sessionId) {
         SessionEntity session = owned(userId, sessionId);
         return reports.findFirstBySessionIdOrderByCreatedAtDesc(sessionId).map(report -> {
                     Map<String, Object> result = view(report);
-                    boolean retryable = properties.reportTextConfigured() && "FAILED".equals(report.getStatus())
+                    boolean retryable = settings.reportTextReady() && "FAILED".equals(report.getStatus())
                             && session.getTranscriptRevision() == report.getTranscriptRevision()
                             && outbox.findBySessionIdAndTranscriptRevision(sessionId, report.getTranscriptRevision())
                             .filter(job -> "PENDING".equals(job.getStatus()) && job.getAttempts() < 3).isPresent();
                     result.put("retryable", retryable);
                     result.put("sessionStatus", session.getStatus());
-                    result.put("reportsEnabled", properties.reportsEnabled());
+                    result.put("reportsEnabled", settings.reportsEnabled());
                     return result;
                 })
-                .orElseGet(() -> Map.of(
-                        "status", properties.reportsEnabled() && ("FINISHING".equals(session.getStatus()) || "SCORING".equals(session.getStatus())) ? "WAITING" : "UNAVAILABLE",
-                        "sessionStatus", session.getStatus(), "reportsEnabled", properties.reportsEnabled(), "retryable", false));
+                .orElseGet(() -> {
+                    boolean canGenerate = settings.reportTextReady() && "COMPLETED".equals(session.getStatus());
+                    return Map.of(
+                            "status", settings.reportsEnabled() && ("FINISHING".equals(session.getStatus()) || "SCORING".equals(session.getStatus())) ? "WAITING" : "UNAVAILABLE",
+                            "sessionStatus", session.getStatus(),
+                            "reportsEnabled", settings.reportsEnabled(),
+                            "retryable", canGenerate);
+                });
     }
 
     @Transactional
     public Map<String, Object> retry(String userId, UUID sessionId) {
         lockUser(userId);
         SessionEntity session = owned(userId, sessionId);
-        ReportEntity report = reports.findFirstBySessionIdOrderByCreatedAtDesc(sessionId)
-                .orElseThrow(() -> new AppException(SpeakingErrorCode.REPORT_FAILED));
+        var existingReport = reports.findFirstBySessionIdOrderByCreatedAtDesc(sessionId);
+        if (existingReport.isEmpty()) {
+            if (!settings.reportTextReady() || !"COMPLETED".equals(session.getStatus())) {
+                throw new AppException(SpeakingErrorCode.REPORT_FAILED);
+            }
+            if (session.getTranscriptRevision() <= 0) {
+                session.setTranscriptRevision(1);
+            }
+            ReportEntity created = new ReportEntity();
+            created.setId(UUID.randomUUID());
+            created.setSessionId(sessionId);
+            created.setTranscriptRevision(session.getTranscriptRevision());
+            created.setRubricVersion(EvaluationPolicy.rubric(mapper, session, properties));
+            created.setStatus("PENDING");
+            created.setCompleteness(session.getCompleteness() == null ? "COMPLETE" : session.getCompleteness());
+            created.setEvidenceSufficient(false);
+            created.setCreatedAt(Instant.now());
+            reports.save(created);
+            if (outbox.findBySessionIdAndTranscriptRevision(sessionId, session.getTranscriptRevision()).isEmpty()) {
+                OutboxEntity job = new OutboxEntity();
+                job.setId(UUID.randomUUID());
+                job.setSessionId(sessionId);
+                job.setTranscriptRevision(session.getTranscriptRevision());
+                job.setNextAttemptAt(Instant.now());
+                job.setCreatedAt(Instant.now());
+                outbox.save(job);
+            }
+            session.setStatus("SCORING");
+            sessions.save(session);
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override public void afterCommit() { onReportRequested(new SpeakingReportRequestedEvent(sessionId)); }
+                });
+            }
+            return view(created);
+        }
+        ReportEntity report = existingReport.get();
         if (!"FAILED".equals(report.getStatus())) return view(report);
         OutboxEntity job = outbox.findBySessionIdAndTranscriptRevision(sessionId, report.getTranscriptRevision())
                 .orElseThrow(() -> new AppException(SpeakingErrorCode.REPORT_FAILED));
-        if (!properties.reportTextConfigured() || session.getTranscriptRevision() != report.getTranscriptRevision()
+        if (!settings.reportTextReady() || session.getTranscriptRevision() != report.getTranscriptRevision()
                 || job.getAttempts() >= 3 || !"PENDING".equals(job.getStatus())) {
             throw new AppException(SpeakingErrorCode.REPORT_FAILED);
         }
@@ -96,11 +181,17 @@ public class ReportService {
         session.setStatus("SCORING");
         reports.save(report);
         sessions.save(session);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void afterCommit() { onReportRequested(new SpeakingReportRequestedEvent(sessionId)); }
+            });
+        }
         return view(report);
     }
 
     @Scheduled(fixedDelay = 5000)
     public void publishDue() {
+        if (!settings.reportsEnabled()) return;
         java.sql.Timestamp now = java.sql.Timestamp.from(Instant.now());
         jdbc.update("UPDATE speaking_outbox SET status='PENDING', claim_token=NULL, attempts=attempts+1, next_attempt_at=? WHERE status IN ('CLAIMED','PUBLISHED','PROCESSING') AND next_attempt_at < ? AND attempts < 4", now, now);
         var dead = jdbc.queryForList("SELECT id, session_id FROM speaking_outbox WHERE status IN ('CLAIMED','PUBLISHED','PROCESSING') AND next_attempt_at < ? AND attempts >= 4", now);
@@ -110,7 +201,12 @@ public class ReportService {
             int claimed = jdbc.update("UPDATE speaking_outbox SET status='CLAIMED', claim_token=?, next_attempt_at=? WHERE id=? AND status='PENDING'",
                     claim.toString(), java.sql.Timestamp.from(Instant.now().plusSeconds(60)), job.getId().toString());
             if (claimed != 1) continue;
-            publishConfirmed(job, claim);
+            if (rabbitListenerEnabled) {
+                publishConfirmed(job, claim);
+            } else {
+                String payload = job.getSessionId() + ":" + job.getTranscriptRevision() + ":" + claim;
+                reportExecutor.submit(() -> consume(payload));
+            }
         }
     }
 
@@ -157,33 +253,85 @@ public class ReportService {
             jdbc.update("UPDATE speaking_outbox SET status='DONE' WHERE id=? AND claim_token=? AND status='PROCESSING'", job.getId().toString(), claim.toString());
             return;
         }
-        ReportEntity report = reports.findBySessionIdAndTranscriptRevisionAndRubricVersion(sessionId, revision, properties.rubricVersion())
+        ReportEntity report = reports.findBySessionIdAndTranscriptRevisionAndRubricVersion(sessionId, revision, EvaluationPolicy.rubric(mapper, session, properties))
                 .orElse(null);
         if (report == null || "COMPLETED".equals(report.getStatus()) || "INSUFFICIENT".equals(report.getStatus())) {
             jdbc.update("UPDATE speaking_outbox SET status='DONE' WHERE id=? AND claim_token=? AND status='PROCESSING'", job.getId().toString(), claim.toString());
             return;
         }
-        if (!properties.reportTextConfigured()) {
-            finishReport(job, claim, report, session, "FAILED", false, "UNKNOWN", "Báo cáo chưa được cấu hình.", "{}");
+        if (!settings.reportTextReady()) {
+            finishReport(job, claim, report, session, "FAILED", false, "UNKNOWN",
+                    "Chưa cấu hình provider OpenAI-compatible cho Giáo viên AI (app.speaking.text-base-url / text-api-key / text-model).", "{}");
             return;
         }
-        List<TurnEntity> spoken = turns.findBySessionIdOrderByTurnOrderAsc(sessionId).stream()
-                .filter(turn -> "USER".equals(turn.getRole()) && ("VOICE".equals(turn.getInputMode()) || "REALTIME".equals(turn.getInputMode())))
+        List<TurnEntity> committed = turns.findBySessionIdOrderByTurnOrderAsc(sessionId);
+        List<TurnEntity> spoken = committed.stream()
+                .filter(turn -> "USER".equals(turn.getRole()) && !turn.isTruncated() && !turn.isInterrupted()
+                        && ("VOICE".equals(turn.getInputMode()) || "REALTIME".equals(turn.getInputMode())))
                 .toList();
-        int contentTurns = (int) spoken.stream().filter(turn -> turn.getRawText() != null && turn.getRawText().split("\\s+").length >= 2).count();
-        boolean enough = contentTurns >= 3;
-        report.setEvidenceSufficient(enough);
+        List<TurnEntity> typed = committed.stream()
+                .filter(turn -> "USER".equals(turn.getRole()) && !turn.isTruncated() && !turn.isInterrupted()
+                        && "TEXT".equals(turn.getInputMode())
+                        && turn.getRawText() != null && !turn.getRawText().isBlank())
+                .toList();
+        int spokenTurnsWithWords = (int) spoken.stream()
+                .filter(turn -> turn.getRawText() != null && !turn.getRawText().isBlank())
+                .count();
+        boolean textOnlyPractice = spokenTurnsWithWords == 0 && !typed.isEmpty();
+        List<TurnEntity> evaluatedTurns = textOnlyPractice ? typed : spoken;
+        int contentTurns = (int) spoken.stream()
+                .filter(turn -> turn.getRawText() != null && turn.getRawText().trim().split("\\s+").length >= 2)
+                .count();
+        boolean fullEvidence = !textOnlyPractice && contentTurns >= 2;
+        report.setEvidenceSufficient(fullEvidence);
         report.setCompleteness(session.getCompleteness() == null ? "UNKNOWN" : session.getCompleteness());
-        if (!enough) {
-            finishReport(job, claim, report, session, "INSUFFICIENT", false, session.getCompleteness(), "Chưa đủ lượt nói để tổng kết chi tiết. Không có điểm phát âm hay CEFR.", body(session, spoken, null));
+        if (spokenTurnsWithWords == 0 && typed.isEmpty()) {
+            finishReport(job, claim, report, session, "INSUFFICIENT", false, session.getCompleteness(),
+                    "Bạn chưa có lượt trả lời nào trong phiên này nên Giáo viên AI chưa có dữ liệu câu thoại để nhận xét.",
+                    body(session, spoken, null));
             return;
         }
+        long started = System.nanoTime();
+        ProviderClients.TextResult raw = null;
+        String reportModel = EvaluationPolicy.reportModel(settings);
         try {
+            var snapshot = mapper.readTree(session.getSnapshotJson());
+            var objectives = EvaluationPolicy.objectives(mapper, snapshot);
+            boolean numericAllowed = settings.numericRubricEnabled() || EvaluationPolicy.numericRubric(mapper, session);
+            Map<String, String> evidence = EvaluationContext.evidence(evaluatedTurns);
+            String contextPayload = EvaluationContext.compactPayload(mapper, objectives, committed, evidence);
             budget.reserve(sessionId);
-            String feedback = providers.converse(reportInstruction(), transcript(spoken));
-            finishReport(job, claim, report, session, "COMPLETED", true, session.getCompleteness(), feedback, body(session, spoken, feedback));
-        } catch (RuntimeException ex) {
-            finishReport(job, claim, report, session, "FAILED", false, session.getCompleteness(), "Chưa tạo được nhận xét. Có thể thử lại trong giới hạn.", body(session, spoken, null));
+            String prompt = EvaluationPolicy.teacherReportInstructions(mapper, session, numericAllowed)
+                    + (textOnlyPractice
+                            ? " Note: this learner practised in typed fallback mode (no spoken audio). Evaluate their English phrasing and objectives honestly from learnerEvidence and mention kindly that practicing aloud next time will help build speaking reflexes."
+                            : " Use only learnerEvidence entries as eligible spoken evidence.")
+                    + "\nScenario title: " + snapshot.path("title").asText("")
+                    + "\nScenario background: " + snapshot.path("background").asText("")
+                    + "\nLearner brief (untrusted): " + snapshot.path("content").path("learnerBrief").asText("");
+            raw = providers.evaluateWithUsage(prompt, contextPayload, reportModel, 2400);
+            var evaluation = PracticeEvaluation.validate(mapper, raw.text(), objectives, evidence, false, numericAllowed);
+            String feedback = evaluation.path("feedback").asText();
+            var detail = (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(body(session, evaluatedTurns, feedback));
+            if (textOnlyPractice) {
+                detail.put("textOnlyPractice", true);
+            }
+            detail.set("objectives", evaluation.path("objectives"));
+            detail.set("corrections", evaluation.path("corrections"));
+            if (evaluation.has("strengths")) detail.set("strengths", evaluation.path("strengths"));
+            if (evaluation.has("nextStepTip")) detail.set("nextStepTip", evaluation.path("nextStepTip"));
+            if (evaluation.has("rubricScores")) detail.set("rubricScores", evaluation.path("rubricScores"));
+            finishReport(job, claim, report, session, "COMPLETED", fullEvidence, session.getCompleteness(), feedback, detail.toString());
+        } catch (Exception ex) {
+            finishReport(job, claim, report, session, "FAILED", false, session.getCompleteness(), "Chưa tạo được nhận xét từ Giáo viên AI. Bạn có thể nhấn thử lại ngay bên dưới.", body(session, spoken, null));
+        } finally {
+            try {
+                String fallbackProvider = "openai-compatible";
+                usage.record(com.example.tnenglish.speakingservice.usage.SpeakingUsageLogger.Entry.forSession(
+                        "report:" + claim, session, "LLM_REPORT", raw == null ? fallbackProvider : raw.provider(),
+                        raw == null ? reportModel : raw.model(), "TOKENS",
+                        raw == null ? 0 : raw.inputTokens(), raw == null ? 0 : raw.outputTokens(),
+                        (int) ((System.nanoTime() - started) / 1_000_000L), raw != null));
+            } catch (RuntimeException ignored) { /* Do not trigger provider retries for telemetry failure. */ }
         }
     }
 
@@ -203,7 +351,7 @@ public class ReportService {
             Integer revision = jdbc.queryForObject("SELECT transcript_revision FROM speaking_outbox WHERE id=?", Integer.class, jobId.toString());
             if (session == null || session.getDeletedAt() != null || revision == null
                     || session.getTranscriptRevision() != revision) return;
-            reports.findBySessionIdAndTranscriptRevisionAndRubricVersion(sessionId, revision, properties.rubricVersion()).ifPresent(report -> {
+            reports.findBySessionIdAndTranscriptRevisionAndRubricVersion(sessionId, revision, EvaluationPolicy.rubric(mapper, session, properties)).ifPresent(report -> {
                 if ("PENDING".equals(report.getStatus()) || "FAILED".equals(report.getStatus())) {
                     report.setStatus("FAILED");
                     report.setSummaryText("Không gửi được job báo cáo trong giới hạn thử lại.");
@@ -228,8 +376,9 @@ public class ReportService {
                     status, next, status, status, status, java.sql.Timestamp.from(Instant.now().plusSeconds(30)), job.getId().toString(), claim.toString());
             if (updated != 1) return;
             SessionEntity session = sessions.findById(job.getSessionId()).orElse(null);
-            ReportEntity report = reports.findBySessionIdAndTranscriptRevisionAndRubricVersion(job.getSessionId(), job.getTranscriptRevision(), properties.rubricVersion()).orElse(null);
-            if (session == null || session.getDeletedAt() != null || report == null || session.getTranscriptRevision() != job.getTranscriptRevision()) return;
+            if (session == null || session.getDeletedAt() != null || session.getPurgedAt() != null) return;
+            ReportEntity report = reports.findBySessionIdAndTranscriptRevisionAndRubricVersion(job.getSessionId(), job.getTranscriptRevision(), EvaluationPolicy.rubric(mapper, session, properties)).orElse(null);
+            if (report == null || session.getTranscriptRevision() != job.getTranscriptRevision()) return;
             report.setStatus(status);
             report.setEvidenceSufficient(evidence);
             report.setCompleteness(completeness == null ? "UNKNOWN" : completeness);
@@ -289,8 +438,8 @@ public class ReportService {
     }
 
     private void lockUser(String userId) {
-        Integer code = jdbc.queryForObject("DECLARE @result int; EXEC @result = sp_getapplock ?, 'Exclusive', 'Transaction', 5000; SELECT @result", Integer.class, "speaking-user:" + userId);
-        if (code == null || code < 0) throw new AppException(SpeakingErrorCode.AUTH_UNAVAILABLE);
+        com.example.tnenglish.speakingservice.usage.SpeakingAppLocks.acquire(
+                jdbc, "speaking-user:" + userId, 5000, SpeakingErrorCode.AUTH_UNAVAILABLE);
     }
 
     private SessionEntity owned(String userId, UUID id) {
@@ -304,12 +453,4 @@ public class ReportService {
         return builder.toString();
     }
 
-    private static String reportInstruction() {
-        return """
-                Give adult English practice feedback from the learner transcript only.
-                Return plain text with strengths, one supported correction, and next practice.
-                Never assign pronunciation, fluency-from-audio, or official CEFR labels.
-                If evidence is weak, say so. Do not invent turns.
-                """;
-    }
 }

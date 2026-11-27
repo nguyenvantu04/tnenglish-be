@@ -10,4 +10,8 @@ public interface ScenarioRepository extends JpaRepository<ScenarioEntity, UUID> 
     List<ScenarioEntity> findByStatusOrderByTitleAsc(String status);
     Optional<ScenarioEntity> findBySlug(String slug);
     long countByStatus(String status);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select s from ScenarioEntity s where s.id = :id")
+    Optional<ScenarioEntity> lockById(@org.springframework.data.repository.query.Param("id") UUID id);
 }

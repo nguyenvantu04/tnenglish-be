@@ -202,7 +202,7 @@ public final class SessionEngine {
         Map<Long, ProgressState> progress = input.progress();
         // Filter before due/new ordering, CRAM shuffle and limit.
         List<EligibleWord> pool = new ArrayList<>(input.words().stream().filter(word ->
-                (!"LISTENING".equals(input.mode()) || (word.audioUrl() != null && !word.audioUrl().isBlank()))
+                (!"LISTENING".equals(input.mode()) || canListen(word))
                 && (!"CLOZE".equals(input.mode()) || makeClozePrompt(word.word(), word.example()) != null)).toList());
         if ("CRAM".equals(input.intent())) {
             pool.sort(Comparator.comparingLong(EligibleWord::id));
@@ -481,7 +481,7 @@ public final class SessionEngine {
         viable.add("FLASHCARD");
         viable.add("REVERSE");
         viable.add("TYPING");
-        if (word.audioUrl() != null && !word.audioUrl().isBlank()) {
+        if (canListen(word)) {
             viable.add("LISTENING");
         }
         if (word.example() != null && containsWord(word.example(), word.word())) {
@@ -489,6 +489,12 @@ public final class SessionEngine {
         }
         int idx = (int) Math.abs((seed + position * 31L) % viable.size());
         return viable.get(idx);
+    }
+
+    /** Ưu tiên bản ghi âm; từ có chữ vẫn nghe được bằng TTS tiếng Anh của thiết bị. */
+    public static boolean canListen(EligibleWord word) {
+        return (word.audioUrl() != null && !word.audioUrl().isBlank())
+                || (word.word() != null && word.word().codePoints().anyMatch(Character::isLetter));
     }
 
     public static String makeClozePrompt(String word, String example) {

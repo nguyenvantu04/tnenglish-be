@@ -48,4 +48,12 @@ public interface SavedWordJpaRepository extends JpaRepository<SavedWordEntity, L
             order by case when s.lastReviewedAt is null then 0 else 1 end, s.lastReviewedAt asc, s.createdAt asc
             """)
     List<SavedWordEntity> practiceCandidates(@Param("userId") String userId, Pageable pageable);
+
+    /** Tất cả từ của người dùng, ưu tiên chưa từng ôn (null) trước, rồi lâu chưa ôn nhất. */
+    @Query("""
+            select s from SavedWordEntity s
+            where s.userId = :userId
+            order by case when s.lastReviewedAt is null then 0 else 1 end, s.lastReviewedAt asc, s.createdAt asc
+            """)
+    List<SavedWordEntity> allPracticeCandidates(@Param("userId") String userId, Pageable pageable);
 }

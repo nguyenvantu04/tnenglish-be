@@ -6,6 +6,7 @@ import com.example.tnenglish.vocabularyservice.catalog.application.PageBounds;
 import com.example.tnenglish.vocabularyservice.catalog.domain.Learner;
 import com.example.tnenglish.vocabularyservice.exception.VocabularyErrorCode;
 import com.example.tnenglish.vocabularyservice.learning.application.VocabularyWriteGate;
+import com.example.tnenglish.vocabularyservice.learning.domain.SessionEngine;
 import com.example.tnenglish.vocabularyservice.wordlist.application.SavedWordStore.CatalogHint;
 import com.example.tnenglish.vocabularyservice.wordlist.application.SavedWordStore.PageSlice;
 import com.example.tnenglish.vocabularyservice.wordlist.domain.SavedWord;
@@ -23,7 +24,7 @@ import java.util.Optional;
 public class WordlistService {
     /** Trần số từ mỗi người học để tránh lạm dụng bộ nhớ. */
     public static final int MAX_WORDS_PER_USER = 5000;
-    public static final int MAX_PRACTICE = 30;
+    public static final int MAX_PRACTICE = 50;
 
     private final SavedWordStore store;
     private final VocabularyWriteGate writeGate;
@@ -43,13 +44,44 @@ public class WordlistService {
             String note,
             String contextSentence,
             String source,
-            String sourceRef) {
+            String sourceRef,
+            String imageUrl) {
+        public SaveCommand(String word, String meaning, String pronunciation, String partOfSpeech,
+                           String note, String contextSentence, String source, String sourceRef) {
+            this(word, meaning, pronunciation, partOfSpeech, note, contextSentence, source, sourceRef, null);
+        }
     }
 
-    public record UpdateCommand(String meaning, String pronunciation, String partOfSpeech, String note, Boolean mastered) {
+    public record UpdateCommand(String meaning, String pronunciation, String partOfSpeech, String note,
+                                Boolean mastered, String contextSentence, String imageUrl, boolean replaceImage) {
+        public UpdateCommand(String meaning, String pronunciation, String partOfSpeech, String note, Boolean mastered) {
+            this(meaning, pronunciation, partOfSpeech, note, mastered, null, null, false);
+        }
     }
 
     public record SaveResult(SavedWord word, boolean created) {
+    }
+
+    public record BatchImportItem(
+            String word,
+            String meaning,
+            String pronunciation,
+            String partOfSpeech,
+            String note,
+            String contextSentence,
+            String imageUrl) {
+        public BatchImportItem(String word, String meaning, String pronunciation, String partOfSpeech,
+                               String note, String contextSentence) {
+            this(word, meaning, pronunciation, partOfSpeech, note, contextSentence, null);
+        }
+    }
+
+    public record BatchImportResult(
+            int totalProcessed,
+            int createdCount,
+            int updatedCount,
+            int skippedCount,
+            List<SavedWord> savedWords) {
     }
 
     public record Counts(long total, long learning, long mastered) {
@@ -113,6 +145,7 @@ public class WordlistService {
         String partOfSpeech = clean(command.partOfSpeech(), 20);
         String note = clean(command.note(), 1000);
         String context = clean(command.contextSentence(), 1000);
+        String imageUrl = WordImagePolicy.clean(command.imageUrl());
         String sourceRef = clean(command.sourceRef(), 200);
         Instant now = clock.instant();
 
@@ -127,6 +160,9 @@ public class WordlistService {
                     current.mastered(),
                     current.updatedAt());
             merged = merged.withContextIfMissing(context, source, sourceRef, now);
+            if (merged.imageUrl() == null && imageUrl != null) {
+                merged = merged.withMediaAndContext(imageUrl, merged.contextSentence(), now);
+            }
             if (!merged.equals(current)) {
                 merged = store.save(merged);
             }
@@ -157,7 +193,8 @@ public class WordlistService {
                 0,
                 null,
                 now,
-                now);
+                now,
+                firstNonBlank(imageUrl, hint == null ? null : hint.imageUrl()));
         return new SaveResult(store.save(created), true);
     }
 
@@ -173,6 +210,10 @@ public class WordlistService {
                 command.note() == null ? current.note() : clean(command.note(), 1000),
                 command.mastered() == null ? current.mastered() : command.mastered(),
                 clock.instant());
+        updated = updated.withMediaAndContext(
+                command.replaceImage() ? WordImagePolicy.clean(command.imageUrl()) : current.imageUrl(),
+                command.contextSentence() == null ? current.contextSentence() : clean(command.contextSentence(), 1000),
+                clock.instant());
         return store.save(updated);
     }
 
@@ -185,12 +226,142 @@ public class WordlistService {
     }
 
     public List<SavedWord> practice(Learner learner, Integer limit) {
+        return practice(learner, limit, true);
+    }
+
+    public List<SavedWord> practice(Learner learner, Integer limit, Boolean unmasteredOnly) {
         String userId = requireUser(learner);
         int resolved = limit == null ? 10 : limit;
         if (resolved < 1 || resolved > MAX_PRACTICE) {
             throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
         }
-        return store.practiceCandidates(userId, resolved);
+        if (Boolean.FALSE.equals(unmasteredOnly)) {
+            return store.allPracticeCandidates(userId, resolved);
+        }
+        List<SavedWord> candidates = store.practiceCandidates(userId, resolved);
+        if (candidates.isEmpty()) {
+            candidates = store.allPracticeCandidates(userId, resolved);
+        }
+        return candidates;
+    }
+
+    public record PracticeItem(SavedWord word, String itemMode, String clozePrompt) {
+    }
+
+    public record PracticeAvailability(java.util.Map<String, Long> counts, int maxSessionWords) {
+    }
+
+    private static final List<String> PRACTICE_MODES = List.of(
+            "FLASHCARD", "TYPING", "LISTENING", "REVERSE", "CLOZE", "MIXED");
+
+    /** Đếm toàn bộ sổ thuộc chủ sở hữu, trước khi cắt số từ của phiên và không đổi phạm vi ngầm. */
+    public PracticeAvailability practiceAvailability(Learner learner, boolean learningOnly) {
+        List<SavedWord> pool = practicePool(requireUser(learner), learningOnly);
+        return availabilityFor(pool);
+    }
+
+    public PracticeAvailability availabilityFor(List<SavedWord> pool) {
+        java.util.Map<String, Long> counts = new java.util.LinkedHashMap<>();
+        for (String mode : PRACTICE_MODES) {
+            counts.put(mode, pool.stream().filter(word -> practiceEligible(word, mode)).count());
+        }
+        return new PracticeAvailability(counts, MAX_PRACTICE);
+    }
+
+    /** Dùng chung quy tắc câu hỏi của SessionEngine; không ghi vào tiến độ SRS/catalog. */
+    public List<PracticeItem> practicePlan(Learner learner, int limit, boolean learningOnly, String mode, long seed) {
+        String userId = requireUser(learner);
+        return planFor(practicePool(userId, learningOnly), limit, mode, seed);
+    }
+
+    public List<PracticeItem> planFor(List<SavedWord> pool, int limit, String mode, long seed) {
+        if (limit < 1 || limit > MAX_PRACTICE || !PRACTICE_MODES.contains(mode)) {
+            throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
+        }
+        List<SavedWord> eligible = pool.stream()
+                .filter(word -> practiceEligible(word, mode)).limit(limit).toList();
+        if (eligible.size() < limit) {
+            throw new AppException(VocabularyErrorCode.INSUFFICIENT_ELIGIBLE_WORDS);
+        }
+        java.util.List<PracticeItem> items = new java.util.ArrayList<>();
+        for (int i = 0; i < eligible.size(); i++) {
+            SavedWord word = eligible.get(i);
+            String itemMode = SessionEngine.resolveItemMode(mode, practiceWord(word), i, seed);
+            items.add(new PracticeItem(word, itemMode, "CLOZE".equals(itemMode)
+                    ? SessionEngine.makeClozePrompt(word.word(), word.contextSentence()) : null));
+        }
+        return items;
+    }
+
+    private List<SavedWord> practicePool(String userId, boolean learningOnly) {
+        // Hạn mức sổ đã được chặn ở 5000 từ; lọc mode trước khi lấy tối đa 50 từ.
+        return learningOnly ? store.practiceCandidates(userId, MAX_WORDS_PER_USER)
+                : store.allPracticeCandidates(userId, MAX_WORDS_PER_USER);
+    }
+
+    private static boolean practiceEligible(SavedWord word, String mode) {
+        if (word.word() == null || word.word().isBlank()) return false;
+        if ("LISTENING".equals(mode)) return SessionEngine.canListen(practiceWord(word));
+        if ("CLOZE".equals(mode)) {
+            return SessionEngine.makeClozePrompt(word.word(), word.contextSentence()) != null;
+        }
+        // Các câu hỏi đảo nghĩa/gõ từ và MIXED cần nghĩa để không tạo câu hỏi rỗng.
+        return word.meaning() != null && !word.meaning().isBlank();
+    }
+
+    private static SessionEngine.EligibleWord practiceWord(SavedWord word) {
+        return new SessionEngine.EligibleWord(word.id(), word.word(), word.meaning(), word.pronunciation(),
+                0, false, true, word.contextSentence(), word.imageUrl(), word.audioUrl());
+    }
+
+    /**
+     * Nhập hàng loạt từ vựng (từ file Excel/CSV).
+     * Bỏ qua dòng lỗi lẻ để không chặn toàn bộ file của người học.
+     */
+    public BatchImportResult importBatch(Learner learner, List<BatchImportItem> items) {
+        requireUser(learner);
+        writeGate.assertEnabled();
+        if (items == null || items.isEmpty()) {
+            return new BatchImportResult(0, 0, 0, 0, List.of());
+        }
+        int created = 0;
+        int updated = 0;
+        int skipped = 0;
+        java.util.List<SavedWord> savedList = new java.util.ArrayList<>();
+        for (BatchImportItem item : items) {
+            if (item == null || item.word() == null || item.word().isBlank()) {
+                skipped++;
+                continue;
+            }
+            try {
+                SaveResult res = save(learner, new SaveCommand(
+                        item.word(),
+                        item.meaning(),
+                        item.pronunciation(),
+                        item.partOfSpeech(),
+                        item.note(),
+                        item.contextSentence(),
+                        "MANUAL",
+                        "EXCEL_IMPORT",
+                        item.imageUrl()));
+                if (res.created()) {
+                    created++;
+                } else {
+                    updated++;
+                }
+                if (savedList.size() < 100) {
+                    savedList.add(res.word());
+                }
+            } catch (AppException e) {
+                if (e.getErrorCode() == VocabularyErrorCode.WORDLIST_FULL) {
+                    throw e;
+                }
+                skipped++;
+            } catch (Exception e) {
+                skipped++;
+            }
+        }
+        return new BatchImportResult(items.size(), created, updated, skipped, savedList);
     }
 
     public SavedWord review(Learner learner, long id, boolean correct) {

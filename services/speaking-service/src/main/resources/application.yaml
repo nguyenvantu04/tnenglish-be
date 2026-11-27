@@ -10,6 +10,9 @@ spring:
       trustServerCertificate=true}
     username: ${SPEAKING_DB_USER:sa}
     password: ${SPEAKING_DB_PASSWORD:123456a@}
+  sql:
+    init:
+      mode: never
   jpa:
     hibernate:
       ddl-auto: validate
@@ -31,11 +34,13 @@ spring:
     username: ${RABBITMQ_USERNAME:guest}
     password: ${RABBITMQ_PASSWORD:guest}
     publisher-confirm-type: correlated
+    # Reports are disabled in this demo; do not start broker listeners.
     publisher-returns: true
     template:
       mandatory: true
     listener:
       simple:
+        auto-startup: false
         acknowledge-mode: auto
         default-requeue-rejected: false
         retry:
@@ -53,27 +58,48 @@ tnenglish:
     enabled: true
 app:
   speaking:
-    # Đọc thư viện local; các tính năng trả phí bên dưới vẫn tắt.
-    catalog-enabled: ${SPEAKING_CATALOG_ENABLED:true}
-    realtime-enabled: ${SPEAKING_REALTIME_ENABLED:false}
-    turn-based-enabled: ${SPEAKING_TURN_BASED_ENABLED:false}
-    reports-enabled: ${SPEAKING_REPORTS_ENABLED:false}
-    new-sessions-enabled: ${SPEAKING_NEW_SESSIONS_ENABLED:false}
-    daily-quota-seconds: ${SPEAKING_DAILY_QUOTA_SECONDS:1800}
-    gemini-api-key: ${GEMINI_API_KEY:}
-    gemini-model: ${SPEAKING_GEMINI_MODEL:}
+    # DEMO ONLY: real local credentials inline at owner request.
+    # Do not publish this source/JAR; rotate keys before any public sharing.
+    catalog-enabled: true
+    realtime-enabled: true
+    webrtc:
+      enabled: true
+      url: "ws://localhost:7880"
+      api-key: "tnlocalzANPf-_j"
+      api-secret: >-
+        w3J7T3dvHZOSTFLM5Nc1jMPc9JOB8tF_JDZZbfHPUSNJzy7_LT6vtOiY9OdYGVgl
+      agent-token: >-
+        QgbU4XSCctSxoxWNP8auGBUDhUzWa8kezMSN6IYB7oEo78-PwJMG_c9gJ1CfZlbj
+      agent-name: "tnenglish-speaking"
+      model: "gemini-2.5-flash-native-audio-preview-12-2025"
+    # No configured STT/text/TTS providers for this demo route.
+    turn-based-enabled: false
+    reports-enabled: true
+    new-sessions-enabled: true
+    daily-quota-seconds: 1800
+    retention-days: 30
+    gemini-api-key: "AQ.Ab8RN6JIQbNN2ZeqloF0E7CxCcpXtKBq_kP0rRnZPTFol_sbRw"
+    gemini-model: "gemini-2.5-flash-native-audio-preview-12-2025"
     groq-api-key: ${GROQ_API_KEY:}
-    text-base-url: ${SPEAKING_TEXT_BASE_URL:}
-    text-api-key: ${SPEAKING_TEXT_API_KEY:}
-    text-model: ${SPEAKING_TEXT_MODEL:}
+    # Provider chuẩn OpenAI-compatible cho nhận xét & Giáo viên AI.
+    # Gemini Live ở trên chỉ dùng cho hội thoại giọng nói realtime.
+    # Hỗ trợ bất kỳ endpoint OpenAI-compatible (HTTPS hoặc localhost).
+    # Mặc định demo local; biến môi trường vẫn được ưu tiên.
+    text-base-url: ${SPEAKING_TEXT_BASE_URL:http://localhost:8317/v1}
+    text-api-key: ${SPEAKING_TEXT_API_KEY:sk-cpa123456}
+    text-model: ${SPEAKING_TEXT_MODEL:gpt-6.1-sol}
     eleven-labs-api-key: ${ELEVENLABS_API_KEY:}
     eleven-labs-voice: ${SPEAKING_ELEVENLABS_VOICE:}
-    auth-base-url: ${AUTH_SERVICE_URL:http://localhost:8083}
+    auth-base-url: "http://localhost:8083"
     # Khớp auth local; production phải đặt cùng secret riêng ở hai service.
     internal-token: ${INTERNAL_API_TOKEN:dev-internal-token-change-me}
-    topics-base-url: ${TOPICS_OWNER_URL:http://localhost:8081}
-    topics-token: ${TOPICS_INTERNAL_TOKEN:}
+    topics-base-url: "http://localhost:8081"
+    topics-token: >-
+      OBRqlQtsWo9cLDS84HhPlTAbtjTPvkolOZrBwJsePmozCqYLp3OrbeuzK7bU4NIM
 management:
+  health:
+    rabbit:
+      enabled: false
   endpoints:
     web:
       exposure:

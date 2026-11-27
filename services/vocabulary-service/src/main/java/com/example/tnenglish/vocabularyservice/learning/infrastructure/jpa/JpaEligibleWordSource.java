@@ -57,6 +57,26 @@ public class JpaEligibleWordSource implements EligibleWordSource {
         return byIds(ordered);
     }
 
+    @Override
+    public long count(Selection selection) {
+        // Không cắt ở giới hạn phiên: dùng đúng bộ lọc due/new, audio và cloze của select().
+        if ("DAILY_DUE".equals(selection.source())) {
+            return dueIds(selection, Integer.MAX_VALUE).stream().distinct().count();
+        }
+        if (!"WORD_SET".equals(selection.source()) || selection.sourceId() == null) return 0;
+        if ("CRAM".equals(selection.intent())) {
+            var query = em.createQuery(
+                    "select w.id from WordEntity w join w.wordSet ws join ws.collection c "
+                            + "where ws.id = :setId and c.published = true "
+                            + "and (:excludePremium = false or c.accessLevel <> 'PREMIUM') order by w.id", Long.class)
+                    .setParameter("setId", selection.sourceId())
+                    .setParameter("excludePremium", selection.excludePremium());
+            return eligibleIds(query, selection, Integer.MAX_VALUE).stream().distinct().count();
+        }
+        return java.util.stream.Stream.concat(dueIds(selection, Integer.MAX_VALUE).stream(),
+                newIds(selection, Integer.MAX_VALUE).stream()).distinct().count();
+    }
+
     private List<Long> dueIds(Selection selection, int limit) {
         if (limit <= 0 || selection.userId() == null || selection.cutoff() == null) {
             return List.of();
@@ -121,7 +141,7 @@ public class JpaEligibleWordSource implements EligibleWordSource {
             if (ids.isEmpty()) break;
             for (EligibleWord word : byIds(ids)) {
                 boolean valid = "LISTENING".equals(selection.mode())
-                        ? word.audioUrl() != null && !word.audioUrl().isBlank()
+                        ? com.example.tnenglish.vocabularyservice.learning.domain.SessionEngine.canListen(word)
                         : com.example.tnenglish.vocabularyservice.learning.domain.SessionEngine
                                 .makeClozePrompt(word.word(), word.example()) != null;
                 if (valid) eligible.add(word.id());

@@ -1,0 +1,27 @@
+# Copy once to .local/speaking-local.properties in the checkout root.
+# IDE working directory: be-tnenglish; override root with TN_SPEAKING_LOCAL_DIR.
+# Java imports it automatically; no manual .env import needed.
+# Secret files in .local/secrets/: livekit-api-key, livekit-api-secret,
+# speaking-agent-token, topics-token, gemini-api-key. Never commit their contents.
+SPEAKING_CATALOG_ENABLED=true
+SPEAKING_NEW_SESSIONS_ENABLED=true
+SPEAKING_REALTIME_ENABLED=true
+SPEAKING_WEBRTC_ENABLED=true
+LIVEKIT_URL=ws://localhost:7880
+SPEAKING_AGENT_NAME=tnenglish-speaking
+SPEAKING_GEMINI_MODEL=gemini-2.5-flash-native-audio-preview-12-2025
+LIVEKIT_API_KEY=${livekit-api-key}
+LIVEKIT_API_SECRET=${livekit-api-secret}
+SPEAKING_AGENT_TOKEN=${speaking-agent-token}
+GEMINI_API_KEY=${gemini-api-key}
+TOPICS_INTERNAL_TOKEN=${topics-token}
+AUTH_SERVICE_URL=http://localhost:8083
+TOPICS_OWNER_URL=http://localhost:8081
+SPEAKING_DAILY_QUOTA_SECONDS=1800
+app.speaking.retention-days=30
+spring.jpa.hibernate.ddl-auto=validate
+spring.sql.init.mode=never
+spring.rabbitmq.listener.simple.auto-startup=false
+management.health.rabbit.enabled=false
+SPEAKING_TURN_BASED_ENABLED=false
+SPEAKING_REPORTS_ENABLED=false

@@ -86,12 +86,20 @@ public class JpaSavedWordStore implements SavedWordStore {
                 .toList();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<SavedWord> allPracticeCandidates(String userId, int limit) {
+        return repository.allPracticeCandidates(userId, PageRequest.of(0, limit)).stream()
+                .map(SavedWordEntity::toDomain)
+                .toList();
+    }
+
     /** Tra catalog theo từ (không phân biệt hoa thường). Chỉ lấy từ thuộc bộ đã publish. */
     @Override
     @Transactional(readOnly = true)
     public Optional<CatalogHint> lookupCatalog(String wordNormalized) {
         List<Object[]> rows = entityManager.createQuery("""
-                        select w.id, w.meaning, w.pronunciation, w.partOfSpeech, w.audioUrl
+                        select w.id, w.meaning, w.pronunciation, w.partOfSpeech, w.audioUrl, w.imageUrl, w.exampleSentence
                         from WordEntity w
                         where lower(w.word) = :word and w.wordSet.collection.published = true
                         order by w.id asc
@@ -104,6 +112,6 @@ public class JpaSavedWordStore implements SavedWordStore {
         }
         Object[] row = rows.get(0);
         return Optional.of(new CatalogHint((Long) row[0], (String) row[1], (String) row[2], (String) row[3],
-                (String) row[4]));
+                (String) row[4], (String) row[5], (String) row[6]));
     }
 }

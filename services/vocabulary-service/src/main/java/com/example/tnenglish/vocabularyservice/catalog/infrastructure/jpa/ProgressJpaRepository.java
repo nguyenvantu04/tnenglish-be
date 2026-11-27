@@ -26,7 +26,30 @@ public interface ProgressJpaRepository extends JpaRepository<UserVocabularyProgr
 
     @Query(value = "select p, w, ws, c from UserVocabularyProgressEntity p, WordEntity w join w.wordSet ws join ws.collection c "
             + "where p.vocabularyId = w.id and p.userId = :userId "
-            + "and (:status is null or :status = 'ALL' or p.status = :status) and p.status <> 'NEW'",
+            + "and (:status is null or :status = 'ALL' or p.status = :status) and p.status <> 'NEW' "
+            + "order by w.word asc",
+            countQuery = "select count(p) from UserVocabularyProgressEntity p "
+            + "where p.userId = :userId and (:status is null or :status = 'ALL' or p.status = :status) and p.status <> 'NEW'")
+    Page<Object[]> findLearnedWithWordsAlphabetical(
+            @Param("userId") String userId,
+            @Param("status") String status,
+            Pageable pageable);
+
+    @Query(value = "select p, w, ws, c from UserVocabularyProgressEntity p, WordEntity w join w.wordSet ws join ws.collection c "
+            + "where p.vocabularyId = w.id and p.userId = :userId "
+            + "and (:status is null or :status = 'ALL' or p.status = :status) and p.status <> 'NEW' "
+            + "order by p.lastReviewedAt desc",
+            countQuery = "select count(p) from UserVocabularyProgressEntity p "
+            + "where p.userId = :userId and (:status is null or :status = 'ALL' or p.status = :status) and p.status <> 'NEW'")
+    Page<Object[]> findLearnedWithWordsRecent(
+            @Param("userId") String userId,
+            @Param("status") String status,
+            Pageable pageable);
+
+    @Query(value = "select p, w, ws, c from UserVocabularyProgressEntity p, WordEntity w join w.wordSet ws join ws.collection c "
+            + "where p.vocabularyId = w.id and p.userId = :userId "
+            + "and (:status is null or :status = 'ALL' or p.status = :status) and p.status <> 'NEW' "
+            + "order by p.lastReviewedAt desc",
             countQuery = "select count(p) from UserVocabularyProgressEntity p "
             + "where p.userId = :userId and (:status is null or :status = 'ALL' or p.status = :status) and p.status <> 'NEW'")
     Page<Object[]> findLearnedWithWords(

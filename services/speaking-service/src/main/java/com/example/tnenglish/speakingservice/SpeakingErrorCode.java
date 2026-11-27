@@ -17,6 +17,7 @@ public enum SpeakingErrorCode implements ErrorCodeContract {
     FEATURE_DISABLED(403, "Tính năng đang tắt"),
     CONSENT_REQUIRED(422, "Cần xác nhận 18+ và đồng ý xử lý dữ liệu"),
     CONFLICT(409, "Yêu cầu xung đột với trạng thái hiện tại"),
+    REVISION_CONFLICT(409, "Bản nháp đã thay đổi; tải lại trước khi lưu hoặc xuất bản"),
     EVENT_CONFLICT(409, "Sự kiện bị trùng mã nhưng khác nội dung"),
     RESUME_UNAVAILABLE(409, "Không thể tiếp tục kết nối realtime"),
     ANSWER_OUT_OF_SEQUENCE(409, "Câu trả lời không khớp phiên bản hội thoại"),
