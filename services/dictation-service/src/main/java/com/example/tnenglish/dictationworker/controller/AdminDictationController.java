@@ -1,6 +1,7 @@
 package com.example.tnenglish.dictationworker.controller;
 
 import com.example.tnenglish.dictationworker.dto.request.DictationLessonAutoCreateRequest;
+import com.example.tnenglish.dictationworker.dto.request.DictationLessonManualCreateRequest;
 import com.example.tnenglish.dictationworker.dto.request.DictationLessonUpdateRequest;
 import com.example.tnenglish.dictationworker.dto.request.DictationStatusUpdateRequest;
 import com.example.tnenglish.common.dto.ApiResponse;
@@ -83,5 +84,30 @@ public class AdminDictationController {
         DictationLessonResponse data = moduleCreator.youtube(request, topicId);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Tạo bài nghe tự động thành công", data));
+    }
+
+    @PostMapping("/manual")
+    public ResponseEntity<ApiResponse<DictationLessonResponse>> createManual(
+            @RequestBody @Valid DictationLessonManualCreateRequest request,
+            @RequestParam(required = false) Long topicId) {
+        DictationLessonResponse data = moduleCreator.manual(request, topicId);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Tạo bài nghe thủ công thành công", data));
+    }
+
+    @PostMapping(value = "/{id}/audio", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<DictationLessonResponse>> uploadManualLessonAudio(
+            @PathVariable Long id,
+            @RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
+        DictationLessonResponse data = dictationService.uploadManualLessonAudio(id, file);
+        return ResponseEntity.ok(ApiResponse.success("Tải lên audio bài nghe thành công", data));
+    }
+
+    @PostMapping(value = "/{id}/sentence-audio", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> uploadManualSentenceAudio(
+            @PathVariable Long id,
+            @RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
+        java.util.Map<String, Object> data = dictationService.uploadManualSentenceAudio(id, file);
+        return ResponseEntity.ok(ApiResponse.success("Tải lên audio câu thành công", data));
     }
 }

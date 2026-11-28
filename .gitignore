@@ -36,6 +36,10 @@ build/
 .env
 /.local/
 
+### Local ONNX alignment models (downloaded on demand / runtime) ###
+/models/*.onnx
+/models/*.onnx.tmp
+
 ### Learner-uploaded public image assets (runtime only) ###
 /uploads/wordlist-images/
 /uploads/shadowing/catalog/

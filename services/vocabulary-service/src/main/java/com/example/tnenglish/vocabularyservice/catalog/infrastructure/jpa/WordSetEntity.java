@@ -63,7 +63,8 @@ public class WordSetEntity {
     /** Effective learning level: single-level collections always own the level. */
     public String getCefrLevel() {
         String inherited = collection.getLevel();
-        return inherited != null && !"MULTI".equals(inherited) ? inherited : cefrLevel;
+        if (com.example.tnenglish.common.classification.CefrLevels.inherits(inherited)) return inherited;
+        return "NON_CEFR".equals(inherited) ? null : cefrLevel;
     }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

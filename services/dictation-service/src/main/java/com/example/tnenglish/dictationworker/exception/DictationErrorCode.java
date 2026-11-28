@@ -12,12 +12,15 @@ public enum DictationErrorCode implements ErrorCodeContract {
     DICTATION_SPLIT_FAILED(10005, "Cắt audio thất bại", HttpStatus.INTERNAL_SERVER_ERROR),
     DICTATION_AUDIO_NOT_FOUND(10006, "File audio không tồn tại", HttpStatus.NOT_FOUND),
     DICTATION_PROCESS_TIMEOUT(10007, "Xử lý audio quá thời gian cho phép", HttpStatus.INTERNAL_SERVER_ERROR),
-    DICTATION_SUBTITLE_PARSE_FAILED(10008, "Parse phụ đề thất bại", HttpStatus.INTERNAL_SERVER_ERROR),
     DICTATION_LESSON_HAS_SUBMISSIONS(10009, "Bài nghe đã có học sinh làm, không thể sửa hoặc xóa vĩnh viễn", HttpStatus.CONFLICT),
     DICTATION_LESSON_PROCESSING(10010, "Bài nghe đang được xử lý, không thể sửa lúc này", HttpStatus.CONFLICT),
     DICTATION_AUDIO_UPLOAD_INVALID(10011, "Audio phải là MP3/WAV/OGG/M4A/WebM, có nội dung và không quá 20 MB", HttpStatus.BAD_REQUEST),
     DICTATION_AUDIO_UPLOAD_FAILED(10012, "Không lưu được audio, vui lòng thử lại", HttpStatus.INTERNAL_SERVER_ERROR),
     DICTATION_AUDIO_TITLE_REQUIRED(10013, "Tiêu đề audio là bắt buộc, tối đa 255 ký tự", HttpStatus.BAD_REQUEST),
+    DICTATION_SENTENCE_INVALID(10014, "Mốc thời gian hoặc nội dung câu không hợp lệ (bắt đầu >= 0 và kết thúc > bắt đầu)", HttpStatus.BAD_REQUEST),
+    DICTATION_PUBLISH_INCOMPLETE(10015, "Cần ít nhất 1 câu và nguồn audio/YouTube trước khi xuất bản", HttpStatus.BAD_REQUEST),
+    DICTATION_SETTINGS_INVALID(10016, "Cấu hình Chính tả không hợp lệ", HttpStatus.BAD_REQUEST),
+    DICTATION_SETTINGS_CONFLICT(10017, "Cấu hình đã được người khác cập nhật. Vui lòng tải lại trước khi lưu", HttpStatus.CONFLICT),
     UNAUTHENTICATED(9001, "Bạn cần đăng nhập để thực hiện thao tác này", HttpStatus.UNAUTHORIZED),
     FORBIDDEN(9002, "Bạn không có quyền truy cập tài nguyên này", HttpStatus.FORBIDDEN);
 

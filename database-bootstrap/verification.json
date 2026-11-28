@@ -1,0 +1,38 @@
+{
+  "package_id": "tnenglish-clean-2026-11-28-v1",
+  "verified_date": "2026-11-28",
+  "verification_scope": "SQL database bootstrap and packaged media only, not application end-to-end startup",
+  "environment": "SQL Server 2022, Windows integrated authentication, Microsoft sqlcmd, Python 3.13",
+  "installer_sha256": "3d3d5548de260635b772e241058215ba766342aaff2c64d697060cf246fac526",
+  "manifest_sha256_lf": "b706e47381805e40760cbadfd22bfc3c0e23a1191a1bf5a113273242a12bcd0e",
+  "observed_results": {
+    "fresh_install_exit_code": 0,
+    "fresh_install_new_databases": 6,
+    "fresh_followup_verify_only_exit_code": 0,
+    "existing_clean_install_rerun_exit_code": 0,
+    "existing_clean_rerun_databases_created": 0,
+    "existing_clean_followup_verify_only_exit_code": 0,
+    "business_tables": 88,
+    "business_columns": 787,
+    "schema_and_seed_differences": 0,
+    "vocabulary_entries": 8223,
+    "vocabulary_units": 443,
+    "vocabulary_collections": 8,
+    "duplicate_word_groups_within_unit": 0,
+    "packaged_and_installed_media_hashes_matched": 19,
+    "source_catalog_tables_unchanged": 42,
+    "preexisting_unrecognized_database_refused_before_writes": true
+  },
+  "comparison_rules": [
+    "Logical column order and definitions, not historic sys.columns.column_id gaps.",
+    "Full PK/UNIQUE/index/FK/CHECK definitions; ignore only SQL Server system-assigned names. Explicit names are preserved.",
+    "Data fingerprints normalize CRLF to LF only; SQL/media file hashes are byte-exact."
+  ],
+  "limits": [
+    "No application service was pointed to scratch databases; full application startup and end-to-end flows were not verified.",
+    "No unit, integration, e2e tests, lint or build run.",
+    "SQL authentication, other SQL Server versions, other machines and other OSes not runtime-verified.",
+    "External images may require Internet. AI/STT/WebRTC/payment credentials and recipient admin account require separate setup.",
+    "No real users, tokens, payments, learner history or private recordings are included."
+  ]
+}

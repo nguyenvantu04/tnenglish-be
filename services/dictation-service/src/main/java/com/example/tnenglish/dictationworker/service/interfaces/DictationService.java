@@ -1,6 +1,7 @@
 package com.example.tnenglish.dictationworker.service.interfaces;
 
 import com.example.tnenglish.dictationworker.dto.request.DictationLessonAutoCreateRequest;
+import com.example.tnenglish.dictationworker.dto.request.DictationLessonManualCreateRequest;
 import com.example.tnenglish.dictationworker.dto.request.DictationLessonUpdateRequest;
 import com.example.tnenglish.dictationworker.dto.request.DictationSubmitRequest;
 import com.example.tnenglish.dictationworker.dto.response.DictationLessonResponse;
@@ -26,6 +27,12 @@ public interface DictationService {
 
     DictationLessonResponse createFromAudio(org.springframework.web.multipart.MultipartFile file, String title,
             com.example.tnenglish.dictationworker.enums.Level level, Long categoryId);
+
+    DictationLessonResponse createManual(DictationLessonManualCreateRequest request);
+
+    DictationLessonResponse uploadManualLessonAudio(Long id, org.springframework.web.multipart.MultipartFile file);
+
+    java.util.Map<String, Object> uploadManualSentenceAudio(Long id, org.springframework.web.multipart.MultipartFile file);
 
     PageResponse<DictationLessonResponse> listForAdmin(Pageable pageable);
 

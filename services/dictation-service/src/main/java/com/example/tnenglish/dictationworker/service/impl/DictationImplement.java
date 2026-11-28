@@ -1,6 +1,7 @@
 package com.example.tnenglish.dictationworker.service.impl;
 
 import com.example.tnenglish.dictationworker.dto.request.DictationLessonAutoCreateRequest;
+import com.example.tnenglish.dictationworker.dto.request.DictationLessonManualCreateRequest;
 import com.example.tnenglish.dictationworker.dto.request.DictationLessonUpdateRequest;
 import com.example.tnenglish.dictationworker.dto.request.DictationSentenceRequest;
 import com.example.tnenglish.dictationworker.dto.request.DictationSubmitRequest;
@@ -58,6 +59,7 @@ public class DictationImplement implements DictationService {
     DictationVideoDownloadPublisher videoDownloadPublisher;
     DictationFileStorage fileStorageService;
     com.example.tnenglish.dictationworker.storage.DictationAudioUpload audioUpload;
+    com.example.tnenglish.dictationworker.service.MediaProcessingService mediaProcessingService;
 
 
 
@@ -67,9 +69,10 @@ public class DictationImplement implements DictationService {
         String currentUserId = currentUserProvider.getCurrentUserId();
 
         DictationLesson lesson = new DictationLesson();
+        String trimmedUrl = request.youtubeUrl() == null ? null : request.youtubeUrl().trim();
         lesson.setTitle(resolveAutoLessonTitle(request));
         lesson.setDescription(null);
-        lesson.setYoutubeUrl(request.youtubeUrl());
+        lesson.setYoutubeUrl(trimmedUrl);
         lesson.setLevel(request.level());
         if (request.categoryId() != null) {
             lesson.setCategoryId(request.categoryId());
@@ -83,7 +86,7 @@ public class DictationImplement implements DictationService {
         videoDownloadPublisher.publishAfterCommit(new DictationVideoDownloadMessage(
                 lesson.getId(),
                 currentUserId,
-                request.youtubeUrl()
+                trimmedUrl
         ));
 
         return dictationMapper.toDictationLessonResponse(lesson);
@@ -118,37 +121,182 @@ public class DictationImplement implements DictationService {
 
     @Override
     @Transactional
+    public DictationLessonResponse createManual(DictationLessonManualCreateRequest request) {
+        String actor = currentUserProvider.getCurrentUserId();
+        String title = normalizeTitle(request.title());
+        if (title == null) {
+            throw new AppException(DictationErrorCode.DICTATION_AUDIO_TITLE_REQUIRED);
+        }
+        String youtubeUrl = normalizeOptionalYoutubeUrl(request.youtubeUrl());
+
+        DictationLesson lesson = new DictationLesson();
+        lesson.setTitle(title);
+        lesson.setDescription(StringUtils.hasText(request.description()) ? request.description().trim() : null);
+        lesson.setYoutubeUrl(youtubeUrl);
+        lesson.setLevel(request.level());
+        lesson.setCategoryId(request.categoryId());
+        lesson.setStatus(DictationStatus.DRAFT);
+        lesson.setCreatedById(actor);
+        lesson = lessonRepository.saveAndFlush(lesson);
+
+        if (request.sentences() != null && !request.sentences().isEmpty()) {
+            int idx = 0;
+            for (DictationSentenceRequest sr : request.sentences()) {
+                validateSentenceRequest(sr);
+                DictationSentence sentence = dictationMapper.toDictationSentence(sr);
+                sentence.setLesson(lesson);
+                sentence.setOrderIndex(idx++);
+                sentence.setTranscript(sr.transcript().trim());
+                sentence.setAudioUrl(sanitizeLessonSentenceAudioUrl(lesson.getId(), sr.audioUrl()));
+                lesson.getSentences().add(sentence);
+            }
+            lesson = lessonRepository.save(lesson);
+        }
+
+        return dictationMapper.toDictationLessonResponse(lesson);
+    }
+
+    @Override
+    @Transactional
+    public DictationLessonResponse uploadManualLessonAudio(Long id, org.springframework.web.multipart.MultipartFile file) {
+        DictationLesson lesson = findActiveOrThrow(id);
+        ensureLessonEditable(lesson);
+
+        String staged = audioUpload.storeNamed(id, "manual-source", file);
+        try {
+            String audioUrl = mediaProcessingService.normalizeStagedAudioToCbrMp3(id, staged, "full.mp3");
+            lesson.setAudioUrl(audioUrl);
+            lesson = lessonRepository.save(lesson);
+            return dictationMapper.toDictationLessonResponse(lesson);
+        } finally {
+            audioUpload.remove(id, staged);
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<String, Object> uploadManualSentenceAudio(Long id, org.springframework.web.multipart.MultipartFile file) {
+        DictationLesson lesson = findActiveOrThrow(id);
+        ensureLessonEditable(lesson);
+
+        String token = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        String staged = audioUpload.storeNamed(id, "raw-" + token, file);
+        String outputFileName = "sentence-" + token + ".mp3";
+        try {
+            String audioUrl = mediaProcessingService.normalizeStagedAudioToCbrMp3(id, staged, outputFileName);
+            double duration = mediaProcessingService.probeAudioDurationSeconds(id, outputFileName);
+            return Map.of("audioUrl", audioUrl, "durationSeconds", duration);
+        } finally {
+            audioUpload.remove(id, staged);
+        }
+    }
+
+    @Override
+    @Transactional
     public DictationLessonResponse update(Long id, DictationLessonUpdateRequest request) {
         DictationLesson lesson = findActiveOrThrow(id);
-
-        // Chặn sửa bài đang xử lý
-        if (lesson.getStatus() == DictationStatus.PROCESSING) {
-            throw new AppException(DictationErrorCode.DICTATION_LESSON_PROCESSING);
-        }
-
-        // Chặn sửa bài đã có học sinh làm → tránh orphanRemoval gây FK violation
-        long submissionCount = resultRepository.countBySentenceLessonId(lesson.getId());
-        if (submissionCount > 0) {
-            throw new AppException(DictationErrorCode.DICTATION_LESSON_HAS_SUBMISSIONS);
-        }
+        ensureLessonEditable(lesson);
 
         dictationMapper.updateDictationLesson(request, lesson);
+
+        if (request.youtubeUrl() != null) {
+            lesson.setYoutubeUrl(normalizeOptionalYoutubeUrl(request.youtubeUrl()));
+        }
 
         // Chủ đề (tuỳ chọn): null = giữ nguyên chủ đề cũ
         if (request.categoryId() != null) {
             lesson.setCategoryId(request.categoryId());
         }
 
+        // Giữ lại wordTimings cho những câu không thay đổi transcript & mốc thời gian
+        // khi admin chỉ chỉnh sửa 1–2 câu bị lệch trong bài.
+        Map<String, String> previousWordTimings = new java.util.HashMap<>();
+        for (DictationSentence existing : lesson.getSentences()) {
+            if (existing.getWordTimings() != null && !existing.getWordTimings().isBlank()) {
+                previousWordTimings.put(
+                        sentenceSignature(existing.getTranscript(), existing.getStartTime(), existing.getEndTime()),
+                        existing.getWordTimings());
+            }
+        }
+
         lesson.getSentences().clear();
 
+        int idx = 0;
         for (DictationSentenceRequest sr : request.sentences()) {
+            validateSentenceRequest(sr);
             DictationSentence sentence = dictationMapper.toDictationSentence(sr);
             sentence.setLesson(lesson);
-            sentence.setAudioUrl(null);
+            sentence.setOrderIndex(idx++);
+            String trimmedTranscript = sr.transcript().trim();
+            sentence.setTranscript(trimmedTranscript);
+            sentence.setAudioUrl(sanitizeLessonSentenceAudioUrl(lesson.getId(), sr.audioUrl()));
+            if (sentence.getWordTimings() == null || sentence.getWordTimings().isBlank()) {
+                String preserved = previousWordTimings.get(
+                        sentenceSignature(trimmedTranscript, sr.startTime(), sr.endTime()));
+                if (preserved != null) {
+                    sentence.setWordTimings(preserved);
+                }
+            }
             lesson.getSentences().add(sentence);
         }
 
+        if (lesson.getStatus() == DictationStatus.FAILED && !lesson.getSentences().isEmpty()) {
+            lesson.setStatus(DictationStatus.DRAFT);
+        }
+
         return dictationMapper.toDictationLessonResponse(lesson);
+    }
+
+    private void ensureLessonEditable(DictationLesson lesson) {
+        if (lesson.getStatus() == DictationStatus.PROCESSING) {
+            throw new AppException(DictationErrorCode.DICTATION_LESSON_PROCESSING);
+        }
+        long submissionCount = resultRepository.countBySentenceLessonId(lesson.getId());
+        if (submissionCount > 0) {
+            throw new AppException(DictationErrorCode.DICTATION_LESSON_HAS_SUBMISSIONS);
+        }
+    }
+
+    private static void validateSentenceRequest(DictationSentenceRequest sr) {
+        if (sr == null
+                || sr.startTime() == null || sr.endTime() == null
+                || !Double.isFinite(sr.startTime()) || !Double.isFinite(sr.endTime())
+                || sr.startTime() < 0 || sr.endTime() <= sr.startTime() || sr.endTime() > 86400
+                || !StringUtils.hasText(sr.transcript()) || sr.transcript().trim().length() > 2000) {
+            throw new AppException(DictationErrorCode.DICTATION_SENTENCE_INVALID);
+        }
+    }
+
+    private static String normalizeOptionalYoutubeUrl(String raw) {
+        if (!StringUtils.hasText(raw)) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        if (trimmed.length() > 500
+                || !trimmed.matches("^(https?://)?(www\\.|m\\.)?(youtube\\.com/(watch\\?([^\\s]*&)?v=|shorts/|live/|embed/)|youtu\\.be/)[a-zA-Z0-9_-]{11}.*$")) {
+            throw new AppException(DictationErrorCode.DICTATION_INVALID_YOUTUBE_URL);
+        }
+        return trimmed;
+    }
+
+    private static String sanitizeLessonSentenceAudioUrl(Long lessonId, String audioUrl) {
+        if (!StringUtils.hasText(audioUrl) || lessonId == null) {
+            return null;
+        }
+        String cleaned = audioUrl.trim();
+        String expectedPrefix = "dictation/" + lessonId + "/";
+        if (!cleaned.startsWith(expectedPrefix) || cleaned.contains("..")
+                || !cleaned.matches("^dictation/\\d+/[a-zA-Z0-9._-]+\\.mp3$")) {
+            return null;
+        }
+        return cleaned;
+    }
+
+    private static String sentenceSignature(String transcript, Double start, Double end) {
+        String text = transcript == null ? "" : transcript.trim();
+        long sMs = start == null ? -1 : Math.round(start * 1000.0);
+        long eMs = end == null ? -1 : Math.round(end * 1000.0);
+        return text + "|" + sMs + "|" + eMs;
     }
 
     @Override
@@ -188,6 +336,16 @@ public class DictationImplement implements DictationService {
     public DictationLessonResponse updateStatus(Long id, DictationStatus status) {
         DictationLesson lesson = lessonRepository.findById(id)
                 .orElseThrow(() -> new AppException(DictationErrorCode.DICTATION_LESSON_NOT_FOUND));
+        if (status == DictationStatus.PUBLISHED) {
+            boolean hasSentences = lesson.getSentences() != null && !lesson.getSentences().isEmpty();
+            boolean hasLessonMedia = StringUtils.hasText(lesson.getAudioUrl())
+                    || StringUtils.hasText(lesson.getYoutubeUrl());
+            boolean allSentencesHaveAudio = hasSentences && lesson.getSentences().stream()
+                    .allMatch(s -> StringUtils.hasText(s.getAudioUrl()));
+            if (!hasSentences || (!hasLessonMedia && !allSentencesHaveAudio)) {
+                throw new AppException(DictationErrorCode.DICTATION_PUBLISH_INCOMPLETE);
+            }
+        }
         lesson.setStatus(status);
         return dictationMapper.toDictationLessonResponse(lessonRepository.save(lesson));
     }

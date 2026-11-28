@@ -37,6 +37,10 @@ public class RabbitMqConfig {
     public static final String SHADOWING_DLX = "shadowing.dlx";
     public static final String SHADOWING_SCORING_DLQ = "shadowing.scoring.dlq";
     public static final String SHADOWING_SCORING_DL_ROUTING_KEY = "shadowing.scoring.dead";
+    public static final String SHADOWING_IMPORT_QUEUE = "shadowing.import.queue";
+    public static final String SHADOWING_IMPORT_ROUTING_KEY = "shadowing.import";
+    public static final String SHADOWING_IMPORT_DLQ = "shadowing.import.dlq";
+    public static final String SHADOWING_IMPORT_DL_ROUTING_KEY = "shadowing.import.dead";
 
     @Bean
     DirectExchange shadowingExchange() {
@@ -74,6 +78,34 @@ public class RabbitMqConfig {
         return BindingBuilder.bind(shadowingScoringDeadLetterQueue)
                 .to(shadowingDeadLetterExchange)
                 .with(SHADOWING_SCORING_DL_ROUTING_KEY);
+    }
+
+    @Bean
+    Queue shadowingImportQueue() {
+        return QueueBuilder.durable(SHADOWING_IMPORT_QUEUE)
+                .withArgument("x-dead-letter-exchange", SHADOWING_DLX)
+                .withArgument("x-dead-letter-routing-key", SHADOWING_IMPORT_DL_ROUTING_KEY)
+                .build();
+    }
+
+    @Bean
+    Binding shadowingImportBinding(Queue shadowingImportQueue, DirectExchange shadowingExchange) {
+        return BindingBuilder.bind(shadowingImportQueue)
+                .to(shadowingExchange)
+                .with(SHADOWING_IMPORT_ROUTING_KEY);
+    }
+
+    @Bean
+    Queue shadowingImportDeadLetterQueue() {
+        return QueueBuilder.durable(SHADOWING_IMPORT_DLQ).build();
+    }
+
+    @Bean
+    Binding shadowingImportDeadLetterBinding(
+            Queue shadowingImportDeadLetterQueue, DirectExchange shadowingDeadLetterExchange) {
+        return BindingBuilder.bind(shadowingImportDeadLetterQueue)
+                .to(shadowingDeadLetterExchange)
+                .with(SHADOWING_IMPORT_DL_ROUTING_KEY);
     }
 
     @Bean

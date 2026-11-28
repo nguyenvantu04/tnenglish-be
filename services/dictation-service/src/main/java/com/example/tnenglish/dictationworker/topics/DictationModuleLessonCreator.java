@@ -1,6 +1,7 @@
 package com.example.tnenglish.dictationworker.topics;
 
 import com.example.tnenglish.dictationworker.dto.request.DictationLessonAutoCreateRequest;
+import com.example.tnenglish.dictationworker.dto.request.DictationLessonManualCreateRequest;
 import com.example.tnenglish.dictationworker.dto.response.DictationLessonResponse;
 import com.example.tnenglish.dictationworker.enums.Level;
 import com.example.tnenglish.dictationworker.service.interfaces.DictationService;
@@ -29,6 +30,13 @@ public class DictationModuleLessonCreator {
     public DictationLessonResponse audio(MultipartFile file,String title,Level level,Long legacyCategoryId,Long topicId){
         validate(topicId);
         var result=lessons.createFromAudio(file,title,level,legacyCategoryId);
+        assign(result.id(),topicId);
+        return result;
+    }
+    @Transactional
+    public DictationLessonResponse manual(DictationLessonManualCreateRequest draft,Long topicId){
+        validate(topicId);
+        var result=lessons.createManual(draft);
         assign(result.id(),topicId);
         return result;
     }

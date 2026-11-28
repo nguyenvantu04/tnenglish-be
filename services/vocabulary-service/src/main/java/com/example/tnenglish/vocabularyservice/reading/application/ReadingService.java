@@ -80,7 +80,9 @@ public class ReadingService {
 
         Collections.shuffle(bank);
         String passage = String.join(" ", sentences);
-        String cefr = request.cefrLevel() != null ? request.cefrLevel() : "B1";
+        // Assembling example sentences does not establish the passage's CEFR level.
+        // Do not accept a client-supplied label or silently claim B1.
+        String cefr = null;
         String title = "Story Practice: " + selected.get(0).wordSetId();
         String topic = "VOCABULARY CONTEXT READING";
 

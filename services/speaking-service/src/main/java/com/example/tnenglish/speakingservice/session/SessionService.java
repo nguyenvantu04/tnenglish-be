@@ -1181,6 +1181,21 @@ public class SessionService {
         body.put("purpose", session.getPurpose());
         body.put("supportMode", session.getSupportMode());
         body.put("plannedSeconds", session.getPlannedSeconds());
+        // Metadata cho lịch sử: tách thời lượng buổi luyện thực tế khỏi thời lượng đã chọn.
+        // Chỉ trả thời gian đã chốt; không suy ra số giây người học thật sự nói.
+        body.put("createdAt", session.getCreatedAt() == null ? null : session.getCreatedAt().toString());
+        body.put("startedAt", session.getStartedAt() == null ? null : session.getStartedAt().toString());
+        body.put("finishedAt", session.getFinishedAt() == null ? null : session.getFinishedAt().toString());
+        body.put("endReason", session.getEndReason());
+        Long elapsedSeconds = null;
+        if (session.getStartedAt() != null && session.getFinishedAt() != null) {
+            Instant end = session.getFinishedAt();
+            if (session.getDeadlineAt() != null && end.isAfter(session.getDeadlineAt())) {
+                end = session.getDeadlineAt();
+            }
+            elapsedSeconds = Math.max(0L, java.time.Duration.between(session.getStartedAt(), end).getSeconds());
+        }
+        body.put("elapsedSeconds", elapsedSeconds);
         body.put("serverNow", Instant.now().toString());
         body.put("deadlineAt", session.getDeadlineAt() == null ? null : session.getDeadlineAt().toString());
         body.put("conversationVersion", session.getConversationVersion());

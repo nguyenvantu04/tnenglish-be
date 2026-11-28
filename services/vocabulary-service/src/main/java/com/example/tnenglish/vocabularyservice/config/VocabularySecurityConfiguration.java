@@ -93,6 +93,7 @@ public class VocabularySecurityConfiguration {
                                 "/vocabulary/collections",
                                 "/vocabulary/collections/**",
                                 "/vocabulary/topics",
+                                "/vocabulary/classification",
                                 "/vocabulary/categories",
                                 "/vocabulary/categories/**",
                                 "/vocabulary-sets",

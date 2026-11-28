@@ -75,20 +75,20 @@ public class DictationProcessingImplement implements DictationProcessingService 
         lesson.setAudioUrl(message.audioUrl());
         lesson.setThumbnailUrl(message.thumbnailUrl());
 
-        // ===== QA GATE: chặn bài không đạt mốc thời gian =====
-        // KHÔNG gắn câu vào lesson, commit trạng thái FAILED để bài không kẹt ở PROCESSING
-        // và cũng không lọt tới học viên.
+        // ===== QA CHECK (tư vấn — không hủy mất bài import) =====
+        // Bài sau import luôn ở trạng thái DRAFT (chưa xuất bản cho học viên).
+        // Nếu có 1-2 câu lệch nhẹ mốc thời gian hoặc thiếu mốc từ, vẫn lưu toàn bộ câu vào DRAFT
+        // kèm log cảnh báo để admin nghe kiểm tra và chỉnh tay thay vì mất trắng cả bài.
         if (message.subtitlesAvailable() && message.sentences() != null && !message.sentences().isEmpty()) {
             DictationWindowQuality.Report qa = DictationWindowQuality.validatePayloads(
                     message.sentences(),
                     MAX_PAD_BEFORE_SECONDS,
                     MAX_PAD_AFTER_SECONDS);
-            log.info("Lesson {} (worker) - {}", lesson.getId(), qa.summary());
             if (!qa.pass()) {
-                log.error("Lesson {} (worker) KHÔNG đạt QA gate mốc thời gian ⇒ chặn publish", lesson.getId());
-                lesson.setStatus(DictationStatus.FAILED);
-                lessonRepository.save(lesson);
-                return DictationStatus.FAILED;
+                log.warn("Lesson {} (worker) có câu cần rà soát mốc thời gian (vẫn lưu DRAFT): {}",
+                        lesson.getId(), qa.summary());
+            } else {
+                log.info("Lesson {} (worker) - {}", lesson.getId(), qa.summary());
             }
         }
 

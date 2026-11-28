@@ -228,7 +228,7 @@ public class AdminContentService {
         em.refresh(row);
         if (row.getContentVersion() != draft.expectedVersion()) conflict();
         // Preserve effective levels when switching a single-level collection to MULTI.
-        if ("MULTI".equals(draft.level()) && row.getLevel() != null && !"MULTI".equals(row.getLevel())) {
+        if ("MULTI".equals(draft.level()) && com.example.tnenglish.common.classification.CefrLevels.inherits(row.getLevel())) {
             em.createQuery("update WordSetEntity s set s.cefrLevel=:level where s.collection.id=:id")
                     .setParameter("level", row.getLevel()).setParameter("id", id).executeUpdate();
         }
@@ -328,10 +328,10 @@ public class AdminContentService {
         em.refresh(row, LockModeType.PESSIMISTIC_WRITE);
         if (parent.getContentVersion() != draft.expectedCollectionVersion()
                 || !row.getCollection().getId().equals(collectionId)) conflict();
-        if (parent.getLevel() != null && !"MULTI".equals(parent.getLevel())) {
+        if (!com.example.tnenglish.common.classification.CefrLevels.unitEditable(parent.getLevel())) {
             throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
         }
-        if (parent.isPublished() && draft.cefrLevel() == null) {
+        if (parent.isPublished() && "MULTI".equals(parent.getLevel()) && draft.cefrLevel() == null) {
             throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
         }
         Instant now = Instant.now();
@@ -364,7 +364,7 @@ public class AdminContentService {
         WordSetEntity row = requireWordSet(id);
         return new WordSetContent(id, row.getCollection().getId(), new AdminWordSetDraft(
                 row.getCollection().getContentVersion(), row.getName(), row.getDescription()),
-                row.getCollection().getLevel() == null ? "MULTI" : row.getCollection().getLevel(), row.getCefrLevel());
+                row.getCollection().getLevel() == null ? "UNKNOWN" : row.getCollection().getLevel(), row.getCefrLevel());
     }
 
     @Transactional
@@ -438,7 +438,7 @@ public class AdminContentService {
                 new AdminWordSetDraft(draft.expectedCollectionVersion(), draft.name(), draft.description()), actor);
         int version = created.draft().expectedCollectionVersion();
         VocabularyCollectionEntity parent = requireCollection(collectionId, true);
-        if ((parent.getLevel() == null || "MULTI".equals(parent.getLevel())) && draft.cefrLevel() != null) {
+        if (com.example.tnenglish.common.classification.CefrLevels.unitEditable(parent.getLevel()) && draft.cefrLevel() != null) {
             version = updateWordSetLevel(created.id(), new AdminWordSetLevelDraft(version, draft.cefrLevel()), actor)
                     .draft().expectedCollectionVersion();
         }
@@ -447,7 +447,7 @@ public class AdminContentService {
                     draft.groupLabel(), draft.groupSortOrder()), actor);
         }
         parent = requireCollection(collectionId, true);
-        if (parent.isPublished() && (parent.getLevel() == null || "MULTI".equals(parent.getLevel()))) requireClassifiedUnits(collectionId);
+        if (parent.isPublished() && "MULTI".equals(parent.getLevel())) requireClassifiedUnits(collectionId);
         return wordSetContent(created.id());
     }
 
@@ -663,7 +663,7 @@ public class AdminContentService {
         em.refresh(row);
         if (row.getContentVersion() != expectedVersion) conflict();
         if (published) {
-            if (row.getLevel() == null || "MULTI".equals(row.getLevel())) requireClassifiedUnits(id);
+            if ("MULTI".equals(row.getLevel())) requireClassifiedUnits(id);
             // SQL TRIM only removes spaces on supported databases, not tabs/newlines.
             // Validate scalar pages with Java whitespace semantics; keep memory bounded
             // and the existing parent lock throughout validation and publication.

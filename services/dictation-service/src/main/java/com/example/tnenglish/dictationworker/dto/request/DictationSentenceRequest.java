@@ -24,17 +24,33 @@ public record DictationSentenceRequest(
          * <p>NULL nếu nguồn không có mốc theo từ. Dùng để giao diện tua đến đúng từ
          * mà người học bấm vào.
          */
-        String wordTimings
+        String wordTimings,
+
+        /**
+         * Đường dẫn file audio riêng cho từng câu (tuỳ chọn, ví dụ bài nhập tay tải từng file câu).
+         * Chỉ chấp nhận file thuộc thư mục {@code dictation/{lessonId}/...}.
+         */
+        @Size(max = 500, message = "Audio URL tối đa 500 ký tự")
+        String audioUrl
 ) {
-    /**
-     * Constructor cho các nơi không có mốc thời gian theo từ.
-     */
+    /** Constructor cho các nơi không có mốc thời gian theo từ và không có audio riêng. */
     public DictationSentenceRequest(
             Integer orderIndex,
             Double startTime,
             Double endTime,
             String transcript
     ) {
-        this(orderIndex, startTime, endTime, transcript, null);
+        this(orderIndex, startTime, endTime, transcript, null, null);
+    }
+
+    /** Constructor cho các nơi chỉ có mốc thời gian theo từ. */
+    public DictationSentenceRequest(
+            Integer orderIndex,
+            Double startTime,
+            Double endTime,
+            String transcript,
+            String wordTimings
+    ) {
+        this(orderIndex, startTime, endTime, transcript, wordTimings, null);
     }
 }

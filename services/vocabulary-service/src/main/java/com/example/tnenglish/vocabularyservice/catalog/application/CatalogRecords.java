@@ -100,7 +100,10 @@ public final class CatalogRecords {
     public record PageSlice<T>(List<T> items, long totalElements) {
     }
 
-    public record CollectionFilter(String keyword, Long categoryId, String categorySlug, boolean publishedOnly, Long topicId, String level) {
+    public record CollectionFilter(String keyword, Long categoryId, String categorySlug, boolean publishedOnly, Long topicId, String level, String goal) {
+        public CollectionFilter(String keyword, Long categoryId, String categorySlug, boolean publishedOnly, Long topicId, String level) {
+            this(keyword, categoryId, categorySlug, publishedOnly, topicId, level, null);
+        }
         public CollectionFilter(String keyword, Long categoryId, String categorySlug, boolean publishedOnly) {
             this(keyword, categoryId, categorySlug, publishedOnly, null, null);
         }

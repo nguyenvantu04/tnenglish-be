@@ -22,8 +22,11 @@ public interface CollectionJpaRepository extends JpaRepository<VocabularyCollect
               and (:categorySlug is null or exists (
                     select 1 from c.categories cat where cat.slug = :categorySlug))
               and (:level is null or upper(c.level) = upper(:level)
-                   or ((c.level is null or c.level = 'MULTI') and exists (
+                   or ((c.level is null or c.level in ('MULTI','UNKNOWN')) and exists (
                        select 1 from WordSetEntity s where s.collection.id=c.id and s.cefrLevel=:level)))
+              and (:goal is null or exists (
+                    select 1 from CollectionGoalLink g where g.contentKind='VOCABULARY'
+                      and g.contentId=cast(c.id as string) and g.goalCode=:goal))
               and (:topicId is null or exists (
                     select 1 from CollectionTopicLink link where link.collectionId = c.id and link.topicId = :topicId))
             """)
@@ -34,7 +37,13 @@ public interface CollectionJpaRepository extends JpaRepository<VocabularyCollect
             @Param("publishedOnly") boolean publishedOnly,
             @Param("topicId") Long topicId,
             @Param("level") String level,
+            @Param("goal") String goal,
             Pageable pageable);
+
+    default Page<VocabularyCollectionEntity> search(String keyword, Long categoryId, String categorySlug,
+            boolean publishedOnly, Long topicId, String level, Pageable pageable) {
+        return search(keyword, categoryId, categorySlug, publishedOnly, topicId, level, null, pageable);
+    }
 
     default Page<VocabularyCollectionEntity> search(String keyword, Long categoryId, String categorySlug,
             boolean publishedOnly, Long topicId, Pageable pageable) {

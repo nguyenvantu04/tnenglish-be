@@ -1,9 +1,13 @@
 package com.example.tnenglish.shadowingservice.service;
 
+import com.example.tnenglish.mediacore.OpenAiSttProber;
+import com.example.tnenglish.shadowingservice.operations.ShadowingRuntimeSettingsService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayOutputStream;
@@ -35,21 +39,43 @@ public class GroqWhisperClient {
 
     private final String apiKey;
     private final String model;
+    @Nullable
+    private final ShadowingRuntimeSettingsService runtimeSettings;
     private final HttpClient httpClient;
 
+    public GroqWhisperClient(String apiKey, String model) {
+        this(apiKey, model, null);
+    }
+
+    @Autowired
     public GroqWhisperClient(
             @Value("${app.shadowing.groq-api-key:}") String apiKey,
-            @Value("${app.shadowing.groq-model:whisper-large-v3-turbo}") String model) {
+            @Value("${app.shadowing.groq-model:whisper-large-v3-turbo}") String model,
+            @Autowired(required = false) @Nullable ShadowingRuntimeSettingsService runtimeSettings) {
         this.apiKey = apiKey;
         this.model = model;
+        this.runtimeSettings = runtimeSettings;
         this.httpClient = HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(15))
                 .build();
     }
 
+    private String effectiveUrl() {
+        return runtimeSettings != null ? runtimeSettings.sttTranscriptionsUrl() : GROQ_TRANSCRIPTION_URL;
+    }
+
+    private String effectiveKey() {
+        return runtimeSettings != null ? runtimeSettings.sttApiKey() : apiKey;
+    }
+
+    private String effectiveModel() {
+        return runtimeSettings != null ? runtimeSettings.sttModel() : model;
+    }
+
     public boolean isConfigured() {
-        return apiKey != null && !apiKey.isBlank();
+        String key = effectiveKey();
+        return (key != null && !key.isBlank()) || OpenAiSttProber.isLocalBaseUrl(effectiveUrl());
     }
 
     /**
@@ -77,13 +103,16 @@ public class GroqWhisperClient {
         IOException lastFailure = null;
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
-                HttpRequest request = HttpRequest.newBuilder()
-                        .uri(URI.create(GROQ_TRANSCRIPTION_URL))
+                String activeKey = effectiveKey();
+                HttpRequest.Builder reqBuilder = HttpRequest.newBuilder()
+                        .uri(URI.create(effectiveUrl()))
                         .timeout(Duration.ofSeconds(120))
-                        .header("Authorization", "Bearer " + apiKey)
                         .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-                        .POST(HttpRequest.BodyPublishers.ofByteArray(body))
-                        .build();
+                        .POST(HttpRequest.BodyPublishers.ofByteArray(body));
+                if (activeKey != null && !activeKey.isBlank()) {
+                    reqBuilder.header("Authorization", "Bearer " + activeKey.trim());
+                }
+                HttpRequest request = reqBuilder.build();
                 HttpResponse<String> response = httpClient.send(
                         request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
                 if (response.statusCode() < 200 || response.statusCode() >= 300) {
@@ -108,7 +137,7 @@ public class GroqWhisperClient {
     byte[] buildMultipartBody(String boundary, String fileName, byte[] fileBytes, String mimeType)
             throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        writeField(out, boundary, "model", model);
+        writeField(out, boundary, "model", effectiveModel());
         writeField(out, boundary, "response_format", "json");
         writeField(out, boundary, "language", "en");
 

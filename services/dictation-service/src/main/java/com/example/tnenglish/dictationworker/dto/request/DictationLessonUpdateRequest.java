@@ -17,6 +17,9 @@ public record DictationLessonUpdateRequest(
         @Size(max = 1000, message = "Mô tả tối đa 1000 ký tự")
         String description,
 
+        @Size(max = 500, message = "YouTube URL tối đa 500 ký tự")
+        String youtubeUrl,
+
         Level level,
 
         /** Chủ đề của bài (bảng categories). Null = giữ nguyên chủ đề cũ. */
@@ -26,4 +29,13 @@ public record DictationLessonUpdateRequest(
         @Valid
         List<DictationSentenceRequest> sentences
 ) {
+    public DictationLessonUpdateRequest(
+            String title,
+            String description,
+            Level level,
+            Long categoryId,
+            List<DictationSentenceRequest> sentences
+    ) {
+        this(title, description, null, level, categoryId, sentences);
+    }
 }

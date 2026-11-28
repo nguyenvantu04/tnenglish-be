@@ -1,0 +1,2 @@
+# SQL hashes are over the original UTF-8 BOM + CRLF package bytes.
+*.sql text eol=crlf

@@ -24,10 +24,10 @@ public record AdminCollectionDraft(int expectedVersion, String name, String desc
             } catch (IllegalArgumentException ex) { invalid(); }
         }
         String lvl = text(level, 10);
-        if (lvl == null) lvl = "MULTI";
+        if (lvl == null) lvl = "UNKNOWN";
         if (lvl != null) {
             lvl = lvl.toUpperCase(java.util.Locale.ROOT);
-            if (!java.util.Set.of("A1", "A2", "B1", "B2", "C1", "C2", "MULTI").contains(lvl)) invalid();
+            if (!java.util.Set.of("A1", "A2", "B1", "B2", "C1", "C2", "MULTI", "UNKNOWN", "NON_CEFR").contains(lvl)) invalid();
         }
         return new AdminCollectionDraft(expectedVersion, title, text(description, 1000), image, lvl);
     }

@@ -3,8 +3,12 @@ package com.example.tnenglish.dictationworker.service.impl;
 import com.example.tnenglish.dictationworker.exception.DictationErrorCode;
 import com.example.tnenglish.common.exception.AppException;
 import com.example.tnenglish.dictationworker.service.interfaces.AudioProcessingService;
+import com.example.tnenglish.dictationworker.service.support.YtDlpOptions;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.HtmlUtils;
@@ -12,10 +16,17 @@ import org.springframework.web.util.HtmlUtils;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -35,10 +46,10 @@ public class AudioProcessingImplement implements AudioProcessingService {
     private static final long TITLE_TIMEOUT_SECONDS = 60;
 
     private static final Pattern YOUTUBE_URL_PATTERN = Pattern.compile(
-            "^(https?://)?(www\\.)?(youtube\\.com/watch\\?v=|youtu\\.be/)[a-zA-Z0-9_-]{11}.*$"
+            "^(https?://)?(www\\.|m\\.)?(youtube\\.com/(watch\\?([^\\s]*&)?v=|shorts/|live/|embed/)|youtu\\.be/)[a-zA-Z0-9_-]{11}.*$"
     );
     private static final Pattern YOUTUBE_VIDEO_ID_PATTERN = Pattern.compile(
-            "(?:youtube\\.com/(?:[^/]+/.*|(?:v|e(?:mbed)?)/|.*[?&]v=)|youtu\\.be/)([a-zA-Z0-9_-]{11})"
+            "(?:youtube\\.com/(?:shorts/|live/|embed/|v/|.*[?&]v=)|youtu\\.be/)([a-zA-Z0-9_-]{11})"
     );
     private static final Pattern HTML_TAG_PATTERN = Pattern.compile("<[^>]+>");
     private static final Pattern WHITESPACE_PATTERN = Pattern.compile("\\s+");
@@ -47,14 +58,25 @@ public class AudioProcessingImplement implements AudioProcessingService {
             "(?i)\\[(?:music|applause|laughter|snicker|cheering|gasp|sigh|groan|screaming|silence|audio|sound|bell|chime|cough|coughing|ambient sounds|theme song|intro music|outro music|background music)[^\\]]*\\]|\\((?:music|applause|laughter|snicker|cheering|gasp|sigh|groan|screaming|silence|audio|sound|bell|chime|cough|coughing)[^\\)]*\\)"
     );
 
-    private final String ytDlpPath;
-    private final Path uploadRoot;
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
+    private final YtDlpOptions ytDlpOptions;
+    private final Path uploadRoot;
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(Duration.ofSeconds(8))
+            .build();
+
+    public AudioProcessingImplement(String ytDlpPath, String uploadRoot) {
+        this(uploadRoot, YtDlpOptions.defaults(ytDlpPath));
+    }
+
+    @Autowired
     public AudioProcessingImplement(
-            @Value("${app.dictation.yt-dlp-path:yt-dlp}") String ytDlpPath,
-            @Value("${app.upload.dir:./uploads}") String uploadRoot) {
-        this.ytDlpPath = ytDlpPath;
+            @Value("${app.upload.dir:./uploads}") String uploadRoot,
+            YtDlpOptions ytDlpOptions) {
         this.uploadRoot = Paths.get(uploadRoot).toAbsolutePath().normalize();
+        this.ytDlpOptions = ytDlpOptions;
     }
 
     /**
@@ -74,18 +96,23 @@ public class AudioProcessingImplement implements AudioProcessingService {
         String cleanUrl = normalizeYoutubeUrl(youtubeUrl);
         validateYoutubeUrl(cleanUrl);
 
-        ProcessBuilder pb = new ProcessBuilder(
-                ytDlpPath,
-                "--encoding", "utf-8",
-                "--extractor-args", "youtube:player_client=android",
-                "--no-playlist",
-                "--skip-download",
-                "--quiet",
-                "--no-warnings",
-                "--print", "title",
-                cleanUrl
-        );
-        pb.environment().put("PYTHONIOENCODING", "utf-8");
+        // Ưu tiên YouTube oEmbed API: phản hồi ~150 ms, không gọi yt-dlp và không bị
+        // YouTube bot-check chặn lúc admin bấm tạo bài.
+        String oEmbedTitle = fetchTitleViaOEmbed(cleanUrl);
+        if (oEmbedTitle != null) {
+            return oEmbedTitle;
+        }
+
+        // Fallback sang yt-dlp (chỉ khi video tắt nhúng khiến oEmbed trả 401/403).
+        List<String> cmd = ytDlpOptions.baseCommand(null);
+        cmd.add("--skip-download");
+        cmd.add("--quiet");
+        cmd.add("--no-warnings");
+        cmd.add("--print");
+        cmd.add("title");
+        cmd.add(cleanUrl);
+
+        ProcessBuilder pb = ytDlpOptions.createProcessBuilder(cmd);
         pb.redirectErrorStream(true);
 
         try {
@@ -122,6 +149,30 @@ public class AudioProcessingImplement implements AudioProcessingService {
         }
     }
 
+    private String fetchTitleViaOEmbed(String cleanUrl) {
+        try {
+            String encoded = URLEncoder.encode(cleanUrl, StandardCharsets.UTF_8);
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("https://www.youtube.com/oembed?url=" + encoded + "&format=json"))
+                    .timeout(Duration.ofSeconds(8))
+                    .GET()
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                return null;
+            }
+            JsonNode root = OBJECT_MAPPER.readTree(response.body());
+            String title = cleanText(root.path("title").asText(""));
+            return title.isBlank() ? null : title;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (Exception e) {
+            log.debug("YouTube oEmbed không lấy được tiêu đề cho {}: {}", cleanUrl, e.getMessage());
+            return null;
+        }
+    }
+
     private String normalizeYoutubeUrl(String url) {
         if (url == null) {
             return null;
@@ -134,7 +185,7 @@ public class AudioProcessingImplement implements AudioProcessingService {
     }
 
     private void validateYoutubeUrl(String url) {
-        if (url == null || !YOUTUBE_URL_PATTERN.matcher(url).matches()) {
+        if (url == null || !YOUTUBE_URL_PATTERN.matcher(url.trim()).matches()) {
             throw new AppException(DictationErrorCode.DICTATION_INVALID_YOUTUBE_URL);
         }
     }

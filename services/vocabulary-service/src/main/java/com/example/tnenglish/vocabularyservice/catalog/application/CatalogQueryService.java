@@ -60,10 +60,17 @@ public class CatalogQueryService {
 
     public PageResponse<CollectionCardResponse> listCollections(
             String keyword, Long categoryId, String categorySlug, Integer page, Integer size, boolean adminView, Long topicId, String level) {
+        return listCollections(keyword, categoryId, categorySlug, page, size, adminView, topicId, level, null);
+    }
+
+    public PageResponse<CollectionCardResponse> listCollections(
+            String keyword, Long categoryId, String categorySlug, Integer page, Integer size, boolean adminView, Long topicId, String level, String goal) {
+        if (goal != null && !java.util.Set.of("GENERAL", "COMMUNICATION", "WORKPLACE", "TOEIC", "IELTS").contains(goal))
+            throw new AppException(VocabularyErrorCode.INVALID_PAGE);
         PageBounds bounds = PageBounds.parse(page, size);
         if (topicId != null && topicId <= 0) throw new AppException(VocabularyErrorCode.INVALID_PAGE);
         PageSlice<CollectionRecord> slice = store.collections(
-                new CollectionFilter(blank(keyword), categoryId, blank(categorySlug), !adminView, topicId, blank(level)),
+                new CollectionFilter(blank(keyword), categoryId, blank(categorySlug), !adminView, topicId, blank(level), goal),
                 bounds.page(),
                 bounds.size());
         return PageResponse.of(slice.items().stream().map(this::toCard).toList(), bounds, slice.totalElements());

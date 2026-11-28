@@ -1,11 +1,14 @@
 package com.example.tnenglish.shadowingservice.service;
 
 import com.example.tnenglish.shadowingservice.dto.ShadowingWordDetails;
+import com.example.tnenglish.shadowingservice.operations.ShadowingRuntimeSettingsService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -40,21 +43,39 @@ public class AzurePronunciationAssessor {
 
     private final String region;
     private final String subscriptionKey;
+    @Nullable
+    private final ShadowingRuntimeSettingsService runtimeSettings;
     private final HttpClient httpClient;
 
+    public AzurePronunciationAssessor(String region, String subscriptionKey) {
+        this(region, subscriptionKey, null);
+    }
+
+    @Autowired
     public AzurePronunciationAssessor(
             @Value("${app.shadowing.azure-region:southeastasia}") String region,
-            @Value("${app.shadowing.azure-speech-key:}") String subscriptionKey) {
+            @Value("${app.shadowing.azure-speech-key:}") String subscriptionKey,
+            @Autowired(required = false) @Nullable ShadowingRuntimeSettingsService runtimeSettings) {
         this.region = region;
         this.subscriptionKey = subscriptionKey;
+        this.runtimeSettings = runtimeSettings;
         this.httpClient = HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(15))
                 .build();
     }
 
+    private String effectiveRegion() {
+        return runtimeSettings != null ? runtimeSettings.azureRegion() : region;
+    }
+
+    private String effectiveKey() {
+        return runtimeSettings != null ? runtimeSettings.azureSpeechKey() : subscriptionKey;
+    }
+
     public boolean isConfigured() {
-        return subscriptionKey != null && !subscriptionKey.isBlank();
+        String key = effectiveKey();
+        return key != null && !key.isBlank();
     }
 
     /**
@@ -74,11 +95,11 @@ public class AzurePronunciationAssessor {
                 .encodeToString(params.toString().getBytes(StandardCharsets.UTF_8));
 
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("https://" + region
+                .uri(URI.create("https://" + effectiveRegion()
                         + ".stt.speech.microsoft.com/speech/recognition/conversation/"
                         + "cognitiveservices/v1?language=en-US"))
                 .timeout(Duration.ofSeconds(60))
-                .header("Ocp-Apim-Subscription-Key", subscriptionKey)
+                .header("Ocp-Apim-Subscription-Key", effectiveKey())
                 .header("Content-Type", "audio/wav; codecs=audio/pcm; samplerate=16000")
                 .header("Pronunciation-Assessment", assessmentHeader)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(audio))
