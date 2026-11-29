@@ -4,6 +4,8 @@ import com.example.tnenglish.common.dto.ApiResponse;
 import com.example.tnenglish.vocabularyservice.catalog.api.CatalogResponses.PageResponse;
 import com.example.tnenglish.vocabularyservice.catalog.application.PageBounds;
 import com.example.tnenglish.vocabularyservice.catalog.domain.Learner;
+import com.example.tnenglish.vocabularyservice.wordlist.application.SavedWordStore.CatalogHint;
+import com.example.tnenglish.vocabularyservice.wordlist.application.SavedWordStore.DictionaryEntry;
 import com.example.tnenglish.vocabularyservice.wordlist.application.WordlistService;
 import com.example.tnenglish.vocabularyservice.wordlist.application.WordlistService.Counts;
 import com.example.tnenglish.vocabularyservice.wordlist.application.WordlistService.LookupResult;
@@ -68,8 +70,16 @@ public class VocabularyWordlistController {
     }
 
     @GetMapping("/lookup")
-    public ResponseEntity<ApiResponse<LookupResult>> lookup(@RequestParam String word) {
-        return ResponseEntity.ok(ApiResponse.success("Tra từ", wordlist.lookup(Learner.fromSecurityContext(), word)));
+    public ResponseEntity<ApiResponse<LookupResponse>> lookup(@RequestParam String word) {
+        LookupResult result = wordlist.lookup(Learner.fromSecurityContext(), word);
+        LookupResponse body = new LookupResponse(
+                result.word(),
+                result.saved(),
+                result.savedId(),
+                result.catalog(),
+                result.savedWord() == null ? null : SavedWordResponse.of(result.savedWord()),
+                result.dictionaryEntry());
+        return ResponseEntity.ok(ApiResponse.success("Tra từ", body));
     }
 
     @PostMapping
@@ -201,6 +211,15 @@ public class VocabularyWordlistController {
             int updatedCount,
             int skippedCount,
             List<SavedWordResponse> savedWords) {
+    }
+
+    public record LookupResponse(
+            String word,
+            boolean saved,
+            Long savedId,
+            CatalogHint catalog,
+            SavedWordResponse savedWord,
+            DictionaryEntry dictionaryEntry) {
     }
 
     public record SaveWordResponse(SavedWordResponse word, boolean created) {

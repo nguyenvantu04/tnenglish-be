@@ -31,7 +31,6 @@ public class CustomOAuth2UserImplement extends DefaultOAuth2UserService {
         AuthProvider authProvider = AuthProvider.valueOf(provider.toUpperCase());
         String email = extractAttr(provider, oAuth2User.getAttributes(), "email");
         String oauthId = extractAttr(provider, oAuth2User.getAttributes(), "sub");
-        String name = extractAttr(provider, oAuth2User.getAttributes(), "name");
 
         // Yêu cầu Google đã xác thực email — chặn ATO qua email claim chưa verify.
         Boolean emailVerifiedAttr = (Boolean) oAuth2User.getAttributes().get("email_verified");
@@ -41,7 +40,7 @@ public class CustomOAuth2UserImplement extends DefaultOAuth2UserService {
 
         User user = userRepository.findByOauthProviderAndOauthId(authProvider, oauthId)
                 .orElseGet(() -> userRepository.findByEmailIgnoreCase(email)
-                        .orElseGet(() -> createNewUser(email, name, oauthId, authProvider)));
+                        .orElseGet(() -> createNewUser(email, oauthId, authProvider)));
 
         if (user.getDeactivatedAt() != null) {
             throw new AppException(AuthErrorCode.USER_DEACTIVATED);
@@ -70,10 +69,11 @@ public class CustomOAuth2UserImplement extends DefaultOAuth2UserService {
         };
     }
 
-    private User createNewUser(String email, String name, String oauthId, AuthProvider provider) {
+    private User createNewUser(String email, String oauthId, AuthProvider provider) {
         return userRepository.save(User.builder()
                 .email(email)
-                .userName(name)
+                // Định danh JWT ổn định và duy nhất; tên người dùng chọn ở welcome.
+                .userName("oauth-" + java.util.UUID.randomUUID())
                 .oauthId(oauthId)
                 .oauthProvider(provider)
                 .role(Role.USER)

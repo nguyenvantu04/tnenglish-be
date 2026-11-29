@@ -20,6 +20,7 @@ public interface DictationMapper {
     @Mapping(target = "youtubeUrl", ignore = true)
     @Mapping(target = "audioUrl", ignore = true)
     @Mapping(target = "thumbnailUrl", ignore = true)
+    @Mapping(target = "audioQualityReport", ignore = true)
     void updateDictationLesson(DictationLessonUpdateRequest request, @MappingTarget DictationLesson lesson);
 
     @Mapping(source = "sentences", target = "sentences")

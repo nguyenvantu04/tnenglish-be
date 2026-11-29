@@ -1,5 +1,5 @@
 # LiveKit server local cho phát triển Speaking, không dùng production.
-# LiveKit + worker; Java vẫn chạy trên host (IDE). Image không chứa key.
+# LiveKit + worker; chạy riêng với Java trên host hoặc được Compose gốc kế thừa.
 # Chạy speaking-docker.cmd up; secrets ở .local/secrets (Git ignore).
 # Hoặc đặt TN_SPEAKING_SECRETS_DIR và TN_LIVEKIT_CONFIG rồi chạy docker compose.
 # Cổng chỉ bind loopback: 7880 signalling, 7881 ICE/TCP, 7882 ICE/UDP.
@@ -9,12 +9,14 @@ services:
     container_name: tnenglish-livekit
     command: ["--config", "/etc/livekit.yaml"]
     restart: "no"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:7880:7880"
       - "127.0.0.1:7881:7881"
       - "127.0.0.1:7882:7882/udp"
     volumes:
-      - "${TN_LIVEKIT_CONFIG:?Set TN_LIVEKIT_CONFIG}:/etc/livekit.yaml:ro"
+      - "${TN_LIVEKIT_CONFIG:-../../.local/secrets/livekit.yaml}:/etc/livekit.yaml:ro"
 
   worker:
     build:
@@ -40,7 +42,6 @@ services:
       - livekit-api-key
       - livekit-api-secret
       - speaking-agent-token
-      - gemini-api-key
     read_only: true
     tmpfs:
       - /tmp:size=128m,mode=1777
@@ -57,10 +58,8 @@ services:
 
 secrets:
   livekit-api-key:
-    file: "${TN_SPEAKING_SECRETS_DIR:?Set secrets directory}/livekit-api-key"
+    file: "${TN_SPEAKING_SECRETS_DIR:-../../.local/secrets}/livekit-api-key"
   livekit-api-secret:
-    file: "${TN_SPEAKING_SECRETS_DIR:?Set secrets directory}/livekit-api-secret"
+    file: "${TN_SPEAKING_SECRETS_DIR:-../../.local/secrets}/livekit-api-secret"
   speaking-agent-token:
-    file: "${TN_SPEAKING_SECRETS_DIR:?Set secret dir}/speaking-agent-token"
-  gemini-api-key:
-    file: "${TN_SPEAKING_SECRETS_DIR:?Set secrets directory}/gemini-api-key"
+    file: "${TN_SPEAKING_SECRETS_DIR:-../../.local/secrets}/speaking-agent-token"

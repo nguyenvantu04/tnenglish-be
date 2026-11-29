@@ -48,7 +48,7 @@ public class VocabularyHomeController {
     @GetMapping("/collections")
     public ApiResponse<List<Collection>> discover() {
         Access access = access();
-        // Bounded 3 rows; correlated counts run in SQL, never load all collections/words.
+        // Bounded 4 rows; correlated counts run in SQL, never load all collections/words.
         List<Object[]> rows = em.createQuery("""
             select c.id, c.name, c.slug, c.thumbnailUrl, c.level,
               (select count(w) from WordEntity w where w.wordSet.collection.id = c.id),
@@ -59,7 +59,7 @@ public class VocabularyHomeController {
               where p.userId = :user and p.vocabularyId = w.id and p.status <> 'NEW' and w.wordSet.collection.id = c.id) then 0 else 1 end,
               c.displayOrder, c.id
             """, Object[].class)
-            .setParameter("premium", access.premium()).setParameter("user", access.user()).setMaxResults(3).getResultList();
+            .setParameter("premium", access.premium()).setParameter("user", access.user()).setMaxResults(4).getResultList();
         List<Collection> cards = rows.stream().map(r -> new Collection(((Number)r[0]).longValue(), (String)r[1], (String)r[2], (String)r[3], (String)r[4], ((Number)r[5]).longValue(), ((Number)r[6]).longValue())).toList();
         return ApiResponse.success("Khám phá bộ từ đã xuất bản có quyền truy cập", cards);
     }

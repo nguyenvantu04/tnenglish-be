@@ -26,7 +26,9 @@ public class UserResponseMapper {
                 user.getPremiumExpiresAt(),
                 user.hasActivePremium(Instant.now()),
                 user.getCreatedAt(),
-                user.getDeactivatedAt());
+                user.getDeactivatedAt(),
+                user.getDisplayName(),
+                !user.isWelcomeCompleted());
     }
 
     public AdminUserResponse toAdminUserResponse(User user) {
@@ -54,7 +56,7 @@ public class UserResponseMapper {
         return new InternalUserSummary(
                 user.getId(),
                 user.getEmail(),
-                user.getUserName(),
+                user.getDisplayName() == null ? "Learner" : user.getDisplayName(),
                 user.getAvatarUrl(),
                 user.getRole() == null ? null : user.getRole().name(),
                 user.getDailyGoalMinutes(),

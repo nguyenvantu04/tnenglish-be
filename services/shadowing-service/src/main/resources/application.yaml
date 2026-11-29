@@ -21,9 +21,9 @@ spring:
     show-sql: false
   servlet:
     multipart:
-      # Hỗ trợ tải audio bài học tối đa 20MB (khớp giới hạn Groq 25MB).
-      max-file-size: 20MB
-      max-request-size: 21MB
+      # Media cá nhân tối đa 200 MB; Admin/ghi âm giữ giới hạn riêng.
+      max-file-size: 200MB
+      max-request-size: 202MB
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
@@ -56,7 +56,7 @@ tnenglish:
     permit-all: /error,/ws-shadow,/ws-shadow/**
     permit-get: >-
       /shadowing/audio/**,/shadowing/lessons,/shadowing/lessons/**,
-      /shadowing/topics,/shadowing/catalog-media/**
+      /shadowing/topics,/shadowing/catalog-media/**,/shadowing/personal-stream/**
   websocket:
     enabled: true
     endpoint: /ws-shadow
@@ -64,12 +64,37 @@ tnenglish:
     enabled: true
 
 app:
+  ai-monitoring:
+    enabled: ${APP_AI_MONITORING_ENABLED:true}
+  ai-registry:
+    enabled: ${APP_AI_REGISTRY_ENABLED:true}
+    owner-url: ${AI_REGISTRY_OWNER_URL:http://localhost:8081}
+    service-token: "2HXzb3jKpNj031EV64rlNypUULVATUk2vSLQeplNfxc="
+    # Khóa dùng chung; giữ bí mật repository và bản sao lưu.
+    # Không thay khóa nếu chưa có kế hoạch chuyển đổi dữ liệu.
+    encryption-key: "a7pXgTwx5qQeZWek938vVGbflVYSQP3/tslLTc6iQnI="
+  # Hai service phải cùng đường dẫn vật lý; local Windows không phụ thuộc thư mục chạy.
+  shared-practice:
+    dictation-root: C:/tnenglish/be-tnenglish/uploads/dictation
+    shadowing-root: C:/tnenglish/be-tnenglish/uploads/shadowing/catalog
+    vault: C:/tnenglish/be-tnenglish/private-media/practice-content
+  personal-media:
+    # BẮT BUỘC nằm ngoài uploads (API cũ phục vụ public /uploads/**).
+    root: ${PERSONAL_MEDIA_ROOT:C:/tnenglish/be-tnenglish/private-media/personal}
+    max-file-bytes: ${PERSONAL_MEDIA_MAX_FILE_BYTES:209715200}
+    max-duration-seconds: ${PERSONAL_MEDIA_MAX_DURATION_SECONDS:1200}
+    monthly-ai-seconds: ${PERSONAL_MEDIA_MONTHLY_AI_SECONDS:7200}
+    storage-bytes: ${PERSONAL_MEDIA_STORAGE_BYTES:1073741824}
+    ffprobe: ${FFPROBE_PATH:ffprobe}
   auth-service:
     base-url: ${AUTH_SERVICE_URL:http://localhost:8083}
     internal-token: ${INTERNAL_API_TOKEN:dev-internal-token-change-me}
   shadowing:
+    cleanup-enabled: true
     # Thư mục riêng của service. Service tự serve qua /shadowing/audio/**.
-    upload-dir: ${SHADOWING_UPLOAD_ROOT:./uploads}/shadowing
+    upload-dir: ${SHADOWING_UPLOAD_ROOT:${APP_UPLOAD_ROOT:./uploads}}/shadowing
+    catalog-media-dir: >-
+      ${SHADOWING_UPLOAD_ROOT:${APP_UPLOAD_ROOT:./uploads}}/shadowing/catalog
     allowed-audio-types: >-
       audio/webm,audio/mp4,audio/x-m4a,audio/m4a,audio/wav,audio/x-wav,
       audio/mpeg,audio/ogg
@@ -80,6 +105,7 @@ app:
     ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
     # Azure Speech Pronunciation Assessment. Key rỗng → fallback Groq Whisper.
     azure-region: ${AZURE_SPEECH_REGION:southeastasia}
+    # Chưa có Azure key: không dùng key text AI thay thế; Groq là nhánh dự phòng.
     azure-speech-key: ${AZURE_SPEECH_KEY:}
     groq-api-key: "${GROQ_API_KEY:gsk_j8szJuDkTCS3mSvc23Z4WGdyb3FYaXmTUdhruQe\
       QyJdAQkruWYcv}"

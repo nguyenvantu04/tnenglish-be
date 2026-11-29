@@ -26,6 +26,10 @@ import java.util.UUID;
  */
 @Service
 public class DictationRuntimeSettingsService {
+    private com.example.tnenglish.common.ai.AiConnectionRegistry registry;
+    @org.springframework.beans.factory.annotation.Autowired
+    void useRegistry(com.example.tnenglish.common.ai.AiConnectionRegistry registry) { this.registry=registry; }
+    public boolean sharedSttSelected() { return registry!=null && registry.resolve("dictation.stt")!=null; }
 
     private static final Logger log = LoggerFactory.getLogger(DictationRuntimeSettingsService.class);
     private static final Set<String> ALLOWED_BROWSERS = Set.of(
@@ -105,6 +109,8 @@ public class DictationRuntimeSettingsService {
     // ===== Effective STT settings =====
 
     public String sttBaseUrl() {
+        var selected=registry==null?null:registry.resolve("dictation.stt");
+        if(selected!=null) return selected.baseUrl();
         String dbVal = current().getSttBaseUrl();
         return notBlank(dbVal) ? dbVal.strip() : defaultSttBaseUrl;
     }
@@ -114,11 +120,15 @@ public class DictationRuntimeSettingsService {
     }
 
     public String sttModel() {
+        var selected=registry==null?null:registry.resolve("dictation.stt");
+        if(selected!=null) return selected.model();
         String dbVal = current().getSttModel();
         return notBlank(dbVal) ? dbVal.strip() : defaultSttModel;
     }
 
     public String sttApiKey() {
+        var selected=registry==null?null:registry.resolve("dictation.stt");
+        if(selected!=null) return selected.apiKey();
         String dbVal = current().getSttApiKey();
         return notBlank(dbVal) ? dbVal.strip() : defaultSttApiKey;
     }
@@ -139,17 +149,20 @@ public class DictationRuntimeSettingsService {
     }
 
     public String sttKeySource() {
+        if(sharedSttSelected()) return "SHARED";
         if (notBlank(current().getSttApiKey())) return "DB";
         if (!defaultSttApiKey.isBlank()) return "CONFIG";
         return "NONE";
     }
 
     public String sttProviderSource() {
+        if(sharedSttSelected()) return "SHARED";
         if (!sttConfigured()) return "NONE";
         return sttHasDbOverride() ? "DB" : "CONFIG";
     }
 
     public SttCandidate resolveSttCandidate(String baseUrl, String apiKey, String model) {
+        com.example.tnenglish.common.ai.ProviderCredentialGuard.requireExplicitKey(baseUrl, sttBaseUrl(), apiKey);
         String resolvedUrl = notBlank(baseUrl) ? baseUrl.strip() : sttBaseUrl();
         String resolvedKey = notBlank(apiKey) ? apiKey.strip() : sttApiKey();
         String resolvedModel = notBlank(model) ? model.strip() : sttModel();
@@ -217,6 +230,9 @@ public class DictationRuntimeSettingsService {
 
     @Transactional
     public Map<String, Object> update(String actor, Patch patch) {
+        if (patch != null && sharedSttSelected() && (patch.sttBaseUrl()!=null || patch.sttModel()!=null || patch.sttApiKey()!=null
+                || Boolean.TRUE.equals(patch.resetSttProvider()) || Boolean.TRUE.equals(patch.clearSttApiKey())))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"AI_STT_MANAGED_CENTRALLY");
         if (patch == null) {
             throw new AppException(DictationErrorCode.DICTATION_SETTINGS_INVALID, "Thiếu dữ liệu cấu hình.");
         }
@@ -229,6 +245,8 @@ public class DictationRuntimeSettingsService {
             throw new AppException(DictationErrorCode.DICTATION_SETTINGS_CONFLICT);
         }
 
+        if (!Boolean.TRUE.equals(patch.resetSttProvider()))
+            com.example.tnenglish.common.ai.ProviderCredentialGuard.requireExplicitKey(patch.sttBaseUrl(), sttBaseUrl(), patch.sttApiKey());
         boolean sttKeyChanged = false;
         if (Boolean.TRUE.equals(patch.resetSttProvider())) {
             entity.setSttBaseUrl(null);
@@ -387,6 +405,9 @@ public class DictationRuntimeSettingsService {
         body.put("sttProviderHost", DictationSttProbeService.hostOf(sttBaseUrl()));
         body.put("sttConfigured", sttConfigured());
         body.put("sttProviderSource", sttProviderSource());
+        // Safe version metadata only; getters above already resolved this consumer's startup pin.
+        body.put("sttConnectionId", registry == null || registry.pinnedConnectionId("dictation.stt") == null
+                ? "" : registry.pinnedConnectionId("dictation.stt"));
         body.put("sttHasDbOverride", sttHasDbOverride());
         body.put("sttDefaultConfigured", sttDefaultConfigured());
         body.put("sttApiKeyConfigured", !sttApiKey().isBlank());

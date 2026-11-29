@@ -16,6 +16,13 @@ public record UserUpdateRequest(
 
         @Min(value = 1, message = "Mục tiêu mỗi ngày tối thiểu 1 phút")
         @Max(value = 1440, message = "Mục tiêu mỗi ngày tối đa 1440 phút")
-        Integer dailyGoalMinutes
+        Integer dailyGoalMinutes,
+
+        @Size(max = 60, message = "Tên hiển thị tối đa 30 ký tự Unicode")
+        String displayName
 ) {
+    /** Giữ constructor cho client Java cũ; userName là alias tên hiển thị ở API hồ sơ. */
+    public UserUpdateRequest(String userName, String avatarUrl, Level level, Integer dailyGoalMinutes) {
+        this(userName, avatarUrl, level, dailyGoalMinutes, null);
+    }
 }

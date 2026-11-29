@@ -30,6 +30,10 @@ import java.util.regex.Pattern;
  */
 @Service
 public class ShadowingRuntimeSettingsService {
+    private com.example.tnenglish.common.ai.AiConnectionRegistry registry;
+    @org.springframework.beans.factory.annotation.Autowired
+    void useRegistry(com.example.tnenglish.common.ai.AiConnectionRegistry registry) { this.registry=registry; }
+    public boolean sharedSttSelected() { return registry!=null && registry.resolve("shadowing.stt")!=null; }
 
     private static final Logger log = LoggerFactory.getLogger(ShadowingRuntimeSettingsService.class);
     private static final Pattern AZURE_REGION_PATTERN = Pattern.compile("^[a-z0-9]{3,32}$");
@@ -121,11 +125,15 @@ public class ShadowingRuntimeSettingsService {
     // ===== Azure Pronunciation Assessment =====
 
     public String azureRegion() {
+        var selected=registry==null?null:registry.resolve("shadowing.pronunciation");
+        if(selected!=null) return selected.region();
         String dbVal = current().getAzureRegion();
         return notBlank(dbVal) ? dbVal.strip() : defaultAzureRegion;
     }
 
     public String azureSpeechKey() {
+        var selected=registry==null?null:registry.resolve("shadowing.pronunciation");
+        if(selected!=null) return selected.apiKey();
         String dbVal = current().getAzureSpeechKey();
         return notBlank(dbVal) ? dbVal.strip() : defaultAzureSpeechKey;
     }
@@ -140,6 +148,7 @@ public class ShadowingRuntimeSettingsService {
     }
 
     public String azureKeySource() {
+        if(registry!=null && registry.resolve("shadowing.pronunciation")!=null) return "SHARED";
         if (notBlank(current().getAzureSpeechKey())) return "DB";
         if (!defaultAzureSpeechKey.isBlank()) return "CONFIG";
         return "NONE";
@@ -154,6 +163,8 @@ public class ShadowingRuntimeSettingsService {
     // ===== Whisper STT =====
 
     public String sttBaseUrl() {
+        var selected=registry==null?null:registry.resolve("shadowing.stt");
+        if(selected!=null) return selected.baseUrl();
         String dbVal = current().getSttBaseUrl();
         return notBlank(dbVal) ? dbVal.strip() : defaultSttBaseUrl;
     }
@@ -163,11 +174,15 @@ public class ShadowingRuntimeSettingsService {
     }
 
     public String sttModel() {
+        var selected=registry==null?null:registry.resolve("shadowing.stt");
+        if(selected!=null) return selected.model();
         String dbVal = current().getSttModel();
         return notBlank(dbVal) ? dbVal.strip() : defaultSttModel;
     }
 
     public String sttApiKey() {
+        var selected=registry==null?null:registry.resolve("shadowing.stt");
+        if(selected!=null) return selected.apiKey();
         String dbVal = current().getSttApiKey();
         return notBlank(dbVal) ? dbVal.strip() : defaultSttApiKey;
     }
@@ -183,12 +198,14 @@ public class ShadowingRuntimeSettingsService {
     }
 
     public String sttKeySource() {
+        if(sharedSttSelected()) return "SHARED";
         if (notBlank(current().getSttApiKey())) return "DB";
         if (!defaultSttApiKey.isBlank()) return "CONFIG";
         return "NONE";
     }
 
     public SttCandidate resolveSttCandidate(String baseUrl, String apiKey, String model) {
+        com.example.tnenglish.common.ai.ProviderCredentialGuard.requireExplicitKey(baseUrl, sttBaseUrl(), apiKey);
         String resolvedUrl = notBlank(baseUrl) ? baseUrl.strip() : sttBaseUrl();
         String resolvedKey = notBlank(apiKey) ? apiKey.strip() : sttApiKey();
         String resolvedModel = notBlank(model) ? model.strip() : sttModel();
@@ -263,6 +280,9 @@ public class ShadowingRuntimeSettingsService {
 
     @Transactional
     public Map<String, Object> update(String actor, Patch patch) {
+        if (patch != null && sharedSttSelected() && (patch.sttBaseUrl()!=null || patch.sttModel()!=null || patch.sttApiKey()!=null
+                || Boolean.TRUE.equals(patch.resetSttProvider()) || Boolean.TRUE.equals(patch.clearSttApiKey())))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"AI_STT_MANAGED_CENTRALLY");
         if (patch == null) {
             throw bad("Thiếu dữ liệu cấu hình.");
         }
@@ -276,6 +296,9 @@ public class ShadowingRuntimeSettingsService {
                     "Cấu hình đã được cập nhật trước đó. Vui lòng tải lại trang rồi thử lại.");
         }
 
+        if(registry!=null && registry.resolve("shadowing.pronunciation")!=null && (patch.azureRegion()!=null||patch.azureSpeechKey()!=null
+                ||Boolean.TRUE.equals(patch.resetAzure())||Boolean.TRUE.equals(patch.clearAzureKey())))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"AI_AZURE_MANAGED_CENTRALLY");
         boolean azureKeyChanged = false;
         if (Boolean.TRUE.equals(patch.resetAzure())) {
             entity.setAzureRegion(null);
@@ -299,6 +322,8 @@ public class ShadowingRuntimeSettingsService {
             }
         }
 
+        if (!Boolean.TRUE.equals(patch.resetSttProvider()))
+            com.example.tnenglish.common.ai.ProviderCredentialGuard.requireExplicitKey(patch.sttBaseUrl(), sttBaseUrl(), patch.sttApiKey());
         boolean sttKeyChanged = false;
         if (Boolean.TRUE.equals(patch.resetSttProvider())) {
             entity.setSttBaseUrl(null);
@@ -431,6 +456,9 @@ public class ShadowingRuntimeSettingsService {
         body.put("azureHasDbOverride", azureHasDbOverride());
         body.put("azureApiKeyConfigured", !azureSpeechKey().isBlank());
         body.put("azureKeySource", azureKeySource());
+        // Safe version metadata only; getters above already resolved this consumer's startup pin.
+        body.put("azureConnectionId", registry == null || registry.pinnedConnectionId("shadowing.pronunciation") == null
+                ? "" : registry.pinnedConnectionId("shadowing.pronunciation"));
 
         body.put("sttBaseUrl", sttBaseUrl());
         body.put("sttModel", sttModel());
@@ -438,6 +466,9 @@ public class ShadowingRuntimeSettingsService {
         body.put("sttHasDbOverride", sttHasDbOverride());
         body.put("sttApiKeyConfigured", !sttApiKey().isBlank());
         body.put("sttApiKeySource", sttKeySource());
+        // Safe version metadata only; getters above already resolved this consumer's startup pin.
+        body.put("sttConnectionId", registry == null || registry.pinnedConnectionId("shadowing.stt") == null
+                ? "" : registry.pinnedConnectionId("shadowing.stt"));
         body.put("sttLocalEndpoint", OpenAiSttProber.isLocalBaseUrl(sttBaseUrl()));
         body.put("secretsVisible", false);
 

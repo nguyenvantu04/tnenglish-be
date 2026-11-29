@@ -5,7 +5,7 @@ import { BackendRejected, SpeakingBackend, diagnosticFailure, readBinding } from
 
 // No auto-discovery/default dispatch. Deployment must explicitly approve paid media use.
 if (process.env.SPEAKING_AGENT_ENABLED !== 'true') throw new Error('Speaking agent is disabled');
-for (const key of ['LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET', 'SPEAKING_AGENT_TOKEN', 'GOOGLE_API_KEY']) {
+for (const key of ['LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET', 'SPEAKING_AGENT_TOKEN']) {
   if (!process.env[key]) throw new Error(`Missing ${key}`);
 }
 
@@ -21,8 +21,10 @@ export default defineAgent({
     const remaining = Date.parse(authorized.deadlineAt) - Date.now();
     if (!Number.isFinite(remaining) || remaining <= 0 || remaining > 910_000) throw new Error('Invalid session deadline');
     const customBaseUrl = authorized.realtimeBaseUrl?.trim() ?? '';
+    const explicitKey = authorized.realtimeApiKey?.trim();
+    if (!explicitKey || !customBaseUrl) throw new Error('Missing authorized realtime configuration');
     const realtimeOpts: ConstructorParameters<typeof google.realtime.RealtimeModel>[0] = {
-      apiKey: authorized.realtimeApiKey?.trim() || process.env.GOOGLE_API_KEY,
+      apiKey: explicitKey,
       model: authorized.model,
       voice: authorized.voiceName,
       thinkingConfig: { thinkingBudget: 0 },
@@ -36,7 +38,7 @@ export default defineAgent({
       inputAudioTranscription: {},
       outputAudioTranscription: {},
     };
-    if (customBaseUrl && !customBaseUrl.startsWith('https://generativelanguage.googleapis.com')) {
+    if (customBaseUrl && new URL(customBaseUrl).origin !== 'https://generativelanguage.googleapis.com') {
       realtimeOpts.httpOptions = { baseUrl: customBaseUrl };
     }
     const model = new google.realtime.RealtimeModel(realtimeOpts);

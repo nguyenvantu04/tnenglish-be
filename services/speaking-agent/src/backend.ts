@@ -33,13 +33,15 @@ export class SpeakingBackend {
   constructor(private readonly binding: JobBinding) {
     this.base = new URL(process.env.SPEAKING_SERVICE_URL ?? 'http://localhost:8086');
     this.token = process.env.SPEAKING_AGENT_TOKEN ?? '';
-    // Docker Desktop reaches the host Java service through this exact, explicitly opted-in address.
-    // Do not allow arbitrary private-network HTTP endpoints or relax non-local deployments.
+    // Exact local deployment origins only; do not permit arbitrary private-network HTTP.
+    // The standalone stack uses the host; the full stack opts into its service DNS.
     const localHttp = ['localhost', '127.0.0.1'].includes(this.base.hostname);
     const dockerHostHttp = process.env.SPEAKING_ALLOW_DOCKER_HOST === 'true'
       && this.base.hostname === 'host.docker.internal' && this.base.port === '8086';
-    if (this.token.length < 32 || this.base.username || this.base.password
-      || (this.base.protocol !== 'https:' && !(this.base.protocol === 'http:' && (localHttp || dockerHostHttp)))) {
+    const composeHttp = process.env.SPEAKING_BACKEND_TRUSTED_HTTP_ORIGIN === 'http://speaking-service:8086'
+      && this.base.origin === 'http://speaking-service:8086' && this.base.pathname === '/';
+    if (this.token.length < 32 || this.base.username || this.base.password || this.base.search || this.base.hash
+      || (this.base.protocol !== 'https:' && !(this.base.protocol === 'http:' && (localHttp || dockerHostHttp || composeHttp)))) {
       throw new Error('Invalid private Speaking backend configuration');
     }
   }

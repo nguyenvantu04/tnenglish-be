@@ -32,6 +32,10 @@ public interface DictationService {
 
     DictationLessonResponse uploadManualLessonAudio(Long id, org.springframework.web.multipart.MultipartFile file);
 
+    DictationLessonResponse uploadLessonThumbnail(Long id, org.springframework.web.multipart.MultipartFile file);
+
+    DictationLessonResponse clearLessonThumbnail(Long id);
+
     java.util.Map<String, Object> uploadManualSentenceAudio(Long id, org.springframework.web.multipart.MultipartFile file);
 
     PageResponse<DictationLessonResponse> listForAdmin(Pageable pageable);

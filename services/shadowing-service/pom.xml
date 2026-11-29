@@ -27,6 +27,11 @@
             <artifactId>tnenglish-common</artifactId>
             <version>0.0.1-SNAPSHOT</version>
         </dependency>
+        <dependency>
+            <groupId>com.example</groupId>
+            <artifactId>tnenglish-ai-core</artifactId>
+            <version>0.0.1-SNAPSHOT</version>
+        </dependency>
         <!-- Thư viện lõi xử lý media dùng chung (Wav2Vec2, Silero VAD, RMS snapper, CBR ffmpeg, yt-dlp, STT). -->
         <dependency>
             <groupId>com.example</groupId>
@@ -89,6 +94,7 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
+                    <workingDirectory>${project.basedir}/../..</workingDirectory>
                     <excludes>
                         <exclude>
                             <groupId>org.projectlombok</groupId>

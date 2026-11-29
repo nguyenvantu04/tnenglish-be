@@ -37,6 +37,12 @@ public class User {
     String passwordHash;
     @Column(name = "user_name", nullable = false, length = 100)
     String userName;
+    /** Tên công khai, không dùng làm JWT subject và không cần duy nhất. */
+    @Column(name = "display_name", length = 60)
+    String displayName;
+    @Column(name = "welcome_completed", nullable = false)
+    @Builder.Default
+    boolean welcomeCompleted = false;
     @Column(name = "avatar_url")
     String avatarUrl;
     @Column(length = 5)

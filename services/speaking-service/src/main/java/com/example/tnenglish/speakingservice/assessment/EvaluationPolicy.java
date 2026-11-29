@@ -1,7 +1,6 @@
 package com.example.tnenglish.speakingservice.assessment;
 
 import com.example.tnenglish.speakingservice.SpeakingProperties;
-import com.example.tnenglish.speakingservice.integration.ProviderClients;
 import com.example.tnenglish.speakingservice.session.SessionEntity;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -31,23 +30,9 @@ public final class EvaluationPolicy {
         return PracticeEvaluation.teacherReportInstructions(numeric, session.getLevel());
     }
 
-    public static String model(ObjectMapper mapper, SessionEntity session, SpeakingProperties properties) {
-        JsonNode policy = snapshot(mapper, session).path("evaluationPolicy");
-        // Empty pinned model is intentional: do not silently switch an existing session to a newly configured provider.
-        return policy.isObject() ? policy.path("textModel").asText("") : properties.textModel();
-    }
-
     /** Evaluation & AI Teacher reports always use the configured OpenAI-compatible text model (never Gemini Live). */
-    public static String reportModel(ObjectMapper mapper, SessionEntity session, SpeakingProperties properties) {
-        return properties.textConfigured() ? properties.textModel().strip() : "";
-    }
-
     public static String reportModel(com.example.tnenglish.speakingservice.operations.RuntimeSettingsService settings) {
         return settings.textConfigured() ? settings.textModel() : "";
-    }
-
-    public static String liveObjectiveModel(ObjectMapper mapper, SessionEntity session) {
-        return snapshot(mapper, session).path("evaluationPolicy").path("liveEvalModel").asText("");
     }
 
     public static String liveObjectiveModel(com.example.tnenglish.speakingservice.operations.RuntimeSettingsService settings) {

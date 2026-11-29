@@ -1,5 +1,8 @@
 package com.example.tnenglish.mediacore;
 
+import com.example.tnenglish.aicore.stt.OpenAiCompatibleSttAdapter;
+import com.example.tnenglish.aicore.stt.SttConfig;
+import com.example.tnenglish.aicore.stt.SttPort;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -50,14 +53,11 @@ public class MediaAudioPipeline implements AutoCloseable {
 
     private static final int MAX_HALLUCINATION_WORDS = 6;
     private static final double MIN_HALLUCINATION_SILENCE_SECONDS = 1.5;
-    private static final int STT_MAX_ATTEMPTS = 3;
-    private static final long STT_RETRY_BACKOFF_MILLIS = 1500;
     private static final long DOWNLOAD_TIMEOUT_SECONDS = 300;
     private static final long TITLE_TIMEOUT_SECONDS = 45;
-    private static final long STT_TIMEOUT_SECONDS = 180;
+    private static final int STT_TIMEOUT_SECONDS = 180;
     private static final double STT_MAX_NO_SPEECH_PROB = 0.6;
     private static final double STT_MIN_AVG_LOGPROB = -1.0;
-    private static final int ERROR_BODY_MAX_CHARS = 300;
 
     private static final Pattern YOUTUBE_URL_PATTERN = Pattern.compile(
             "^(https?://)?(www\\.|m\\.)?(youtube\\.com/(watch\\?([^\\s]*&)?v=|shorts/|live/|embed/)|youtu\\.be/)[a-zA-Z0-9_-]{11}.*$"
@@ -111,6 +111,7 @@ public class MediaAudioPipeline implements AutoCloseable {
             .version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofSeconds(10))
             .build();
+    private final SttPort sttPort = new OpenAiCompatibleSttAdapter(OBJECT_MAPPER, httpClient);
     private final Object alignerLock = new Object();
     private volatile Wav2Vec2Aligner cachedAligner;
     private volatile Path cachedAlignerModelPath;
@@ -332,6 +333,19 @@ public class MediaAudioPipeline implements AutoCloseable {
 
     /** Chạy toàn bộ chuỗi nhận dạng và căn chỉnh mốc thời gian cho 1 file audio CBR MP3. */
     public List<MediaSentence> transcribeAndAlign(Path audioFile, MediaPipelineConfig config, boolean keepIntro) {
+        return transcribeAndAlignChecked(audioFile, config, keepIntro).sentences();
+    }
+
+    public record CheckedImport(List<MediaSentence> sentences, AudioBoundaryQuality.Report quality) {}
+
+    public CheckedImport transcribeAndAlignChecked(Path audioFile, MediaPipelineConfig config, boolean keepIntro) {
+        // Import tự động phải kiểm tra được audio thật; không lưu mốc STT chưa hậu xử lý
+        // khi ffmpeg lỗi. Kiểm tra trước STT để tránh phát sinh phí cho audio không giải mã được.
+        float[] pcm16k = safeDecodePcm16k(audioFile, config.effectiveFfmpegPath());
+        if (pcm16k.length == 0) {
+            throw new IllegalStateException(
+                    "Không giải mã được audio để căn mốc câu. Kiểm tra file nguồn và cấu hình ffmpeg rồi thử lại.");
+        }
         TranscriptionResult stt = transcribeWithStt(audioFile, config);
         if (stt == null || stt.segmentCues().isEmpty()) {
             throw new IllegalStateException(
@@ -340,16 +354,24 @@ public class MediaAudioPipeline implements AutoCloseable {
 
         List<MediaSentence> sentences = buildSentencesFromCues(stt.segmentCues(), stt.wordCues(), keepIntro);
 
-        float[] pcm16k = safeDecodePcm16k(audioFile, config.effectiveFfmpegPath());
-        if (config.forcedAlignmentEnabled() && pcm16k.length > 0 && !sentences.isEmpty()) {
+        List<String> alignmentProblems = List.of("FORCED_ALIGNMENT_DISABLED");
+        if (config.forcedAlignmentEnabled() && !sentences.isEmpty()) {
             Wav2Vec2Aligner aligner = getOrInitAligner(config);
-            sentences = aligner.align(sentences, pcm16k, keepIntro);
+            Wav2Vec2Aligner.AlignmentResult aligned = aligner.alignDetailed(sentences, pcm16k, keepIntro);
+            sentences = aligned.sentences();
+            alignmentProblems = aligned.problems();
         }
 
-        List<SilenceSnapper.Silence> silences = safeDetectSilences(pcm16k);
+        alignmentProblems = new ArrayList<>(alignmentProblems);
+        var detection = SileroVadEngine.detectChecked(pcm16k);
+        alignmentProblems.addAll(detection.problems());
+        List<SilenceSnapper.Silence> silences = detection.silences();
         sentences = snapToSilence(sentences, silences, pcm16k, keepIntro);
+        int beforeTailTrim=sentences.size();
         sentences = dropHallucinatedTail(sentences, silences);
-        return reindex(sentences);
+        if(sentences.size()!=beforeTailTrim) alignmentProblems.add("TRANSCRIPT_TAIL_REMOVED_REQUIRES_REVIEW");
+        sentences = AcousticBoundaryRefiner.refine(reindex(sentences), pcm16k);
+        return new CheckedImport(sentences, AudioBoundaryQuality.inspect(sentences, pcm16k, audioFile, alignmentProblems));
     }
 
     public double probeDurationSeconds(Path audioFile, String ffmpegPath) {
@@ -415,64 +437,8 @@ public class MediaAudioPipeline implements AutoCloseable {
     private String sendSttRequest(Path audioFile, String url, String apiKey, String model)
             throws IOException, InterruptedException {
         byte[] fileBytes = Files.readAllBytes(audioFile);
-        String boundary = "----TnEnglishMediaCore" + System.nanoTime();
-        byte[] body = buildMultipartBody(boundary, model, audioFile.getFileName().toString(), fileBytes);
-
-        IOException last = null;
-        for (int attempt = 1; attempt <= STT_MAX_ATTEMPTS; attempt++) {
-            try {
-                HttpRequest.Builder builder = HttpRequest.newBuilder()
-                        .uri(URI.create(url))
-                        .timeout(Duration.ofSeconds(STT_TIMEOUT_SECONDS))
-                        .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-                        .POST(HttpRequest.BodyPublishers.ofByteArray(body));
-                if (apiKey != null && !apiKey.isBlank()) {
-                    builder.header("Authorization", "Bearer " + apiKey.trim());
-                }
-                HttpResponse<String> response = httpClient.send(
-                        builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-                if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                    throw new IOException("STT HTTP " + response.statusCode() + ": " + abbreviate(response.body()));
-                }
-                return response.body();
-            } catch (IOException e) {
-                last = e;
-                String lower = e.getMessage() == null ? "" : e.getMessage().toLowerCase(Locale.ROOT);
-                boolean retryable = !lower.contains("http 4") || lower.contains("http 429");
-                if (attempt == STT_MAX_ATTEMPTS || !retryable) {
-                    throw e;
-                }
-                Thread.sleep(STT_RETRY_BACKOFF_MILLIS * attempt);
-            }
-        }
-        throw last;
-    }
-
-    private static byte[] buildMultipartBody(String boundary, String model, String fileName, byte[] fileBytes)
-            throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        writeFormField(out, boundary, "model", model);
-        writeFormField(out, boundary, "response_format", "verbose_json");
-        writeFormField(out, boundary, "language", "en");
-        writeFormField(out, boundary, "timestamp_granularities[]", "word");
-        writeFormField(out, boundary, "timestamp_granularities[]", "segment");
-
-        out.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
-        out.write(("Content-Disposition: form-data; name=\"file\"; filename=\"" + fileName + "\"\r\n")
-                .getBytes(StandardCharsets.UTF_8));
-        out.write("Content-Type: audio/mpeg\r\n\r\n".getBytes(StandardCharsets.UTF_8));
-        out.write(fileBytes);
-        out.write("\r\n".getBytes(StandardCharsets.UTF_8));
-        out.write(("--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
-        return out.toByteArray();
-    }
-
-    private static void writeFormField(ByteArrayOutputStream out, String boundary, String name, String value)
-            throws IOException {
-        out.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
-        out.write(("Content-Disposition: form-data; name=\"" + name + "\"\r\n\r\n").getBytes(StandardCharsets.UTF_8));
-        out.write(value.getBytes(StandardCharsets.UTF_8));
-        out.write("\r\n".getBytes(StandardCharsets.UTF_8));
+        SttConfig sttConfig = SttConfig.of(url, apiKey, model, STT_TIMEOUT_SECONDS);
+        return sttPort.transcribeRaw(sttConfig, fileBytes, audioFile.getFileName().toString(), "audio/mpeg", true);
     }
 
     public List<SubtitleCue> parseSttSegments(String json) {
@@ -567,7 +533,9 @@ public class MediaAudioPipeline implements AutoCloseable {
                 continue;
             }
             int chunkStart = 0;
+            var expressions = SpokenTextNormalizer.spans(transcript);
             for (int w = 0; w + 1 < words.length; w++) {
+                if (!SpokenTextNormalizer.canSplit(expressions, w + 1)) continue;
                 double wEnd = wt.get(w).end() != null ? wt.get(w).end() : 0.0;
                 double nextStart = wt.get(w + 1).start() != null ? wt.get(w + 1).start() : wEnd;
                 double gap = nextStart - wEnd;
@@ -625,7 +593,8 @@ public class MediaAudioPipeline implements AutoCloseable {
         boolean documentHasPunctuation = segments.stream()
                 .anyMatch(s -> s.cue() != null && hasTerminalPunctuation(cleanText(s.cue().text())));
 
-        for (CueSegment segment : segments) {
+        for (int segmentIndex=0; segmentIndex<segments.size(); segmentIndex++) {
+            CueSegment segment = segments.get(segmentIndex);
             SubtitleCue cue = segment.cue();
             if (cue == null || !Double.isFinite(cue.startTime()) || !Double.isFinite(cue.endTime())
                     || cue.startTime() < 0 || cue.endTime() <= cue.startTime()) {
@@ -635,7 +604,8 @@ public class MediaAudioPipeline implements AutoCloseable {
             int cueWords = countWords(text);
             if (cueWords == 0) continue;
 
-            if (segment.speakerBoundaryBefore() && buffer.length() > 0) {
+            boolean expressionBoundary = SpokenTextNormalizer.canSplitBetween(buffer.toString(), text);
+            if (segment.speakerBoundaryBefore() && buffer.length() > 0 && expressionBoundary) {
                 addDraft(sentences, buffer, segmentStart, lastEnd);
                 buffer.setLength(0);
                 words = 0;
@@ -646,7 +616,8 @@ public class MediaAudioPipeline implements AutoCloseable {
                 String[] parts = INTERNAL_SENTENCE_BOUNDARY.split(text);
                 if (parts.length > 1) {
                     String tail = parts[0].trim();
-                    boolean isProtected = isAbbreviation(getLastWord(tail)) || countWords(tail) < 2;
+                    boolean isProtected = isAbbreviation(getLastWord(tail)) || countWords(tail) < 2
+                            || !SpokenTextNormalizer.canSplitBetween(buffer + " " + tail, text.substring(parts[0].length()));
                     if (!isProtected) {
                         buffer.append(' ').append(tail);
                         double span = cue.endTime() - cue.startTime();
@@ -660,7 +631,9 @@ public class MediaAudioPipeline implements AutoCloseable {
                         buffer.append(remainder);
                         words = countWords(remainder);
                         lastEnd = cue.endTime();
-                        if (hasTerminalPunctuation(remainder) && !isAbbreviation(getLastWord(remainder))) {
+                        String nextText = segmentIndex+1<segments.size() ? cleanText(segments.get(segmentIndex+1).cue().text()) : "";
+                        if (hasTerminalPunctuation(remainder) && !isAbbreviation(getLastWord(remainder))
+                                && SpokenTextNormalizer.canSplitBetween(remainder,nextText)) {
                             addDraft(sentences, buffer, segmentStart, lastEnd);
                             buffer.setLength(0);
                             words = 0;
@@ -676,7 +649,7 @@ public class MediaAudioPipeline implements AutoCloseable {
                 double accum = lastEnd - segmentStart;
                 boolean naturalPause = (gap >= LARGE_SILENCE_GAP_SECONDS && words >= 2)
                         || (gap >= SILENCE_GAP_THRESHOLD_SECONDS && (words >= MIN_SENTENCE_WORDS || accum >= MIN_SENTENCE_DURATION));
-                if (naturalPause && buffer.length() > 0) {
+                if (naturalPause && buffer.length() > 0 && expressionBoundary) {
                     addDraft(sentences, buffer, segmentStart, lastEnd);
                     buffer.setLength(0);
                     words = 0;
@@ -703,7 +676,8 @@ public class MediaAudioPipeline implements AutoCloseable {
                     shouldSplit = true;
                 }
             }
-            if (shouldSplit) {
+            String nextText = segmentIndex+1<segments.size() ? cleanText(segments.get(segmentIndex+1).cue().text()) : "";
+            if (shouldSplit && SpokenTextNormalizer.canSplitBetween(buffer.toString(), nextText)) {
                 addDraft(sentences, buffer, segmentStart, lastEnd);
                 buffer.setLength(0);
                 words = 0;
@@ -730,7 +704,7 @@ public class MediaAudioPipeline implements AutoCloseable {
     private List<MediaSentence> snapToSilence(
             List<MediaSentence> sentences, List<SilenceSnapper.Silence> silences, float[] pcm16k, boolean keepIntro
     ) {
-        if (sentences == null || sentences.size() < 2 || (silences.isEmpty() && (pcm16k == null || pcm16k.length == 0))) {
+        if (sentences == null || sentences.isEmpty() || (silences.isEmpty() && (pcm16k == null || pcm16k.length == 0))) {
             return sentences;
         }
         List<SilenceSnapper.Bounds> input = sentences.stream()
@@ -999,10 +973,6 @@ public class MediaAudioPipeline implements AutoCloseable {
         return sink.toByteArray();
     }
 
-    private static String abbreviate(String value) {
-        if (value == null) return "";
-        return value.length() > ERROR_BODY_MAX_CHARS ? value.substring(0, ERROR_BODY_MAX_CHARS) : value;
-    }
 
     @Override
     public void close() {

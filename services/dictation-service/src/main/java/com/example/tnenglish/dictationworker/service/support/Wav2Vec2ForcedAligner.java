@@ -19,12 +19,14 @@ public final class Wav2Vec2ForcedAligner implements AutoCloseable {
         this.delegate = new Wav2Vec2Aligner(modelPath, enabled, autoDownload);
     }
 
-    public List<DictationSentencePayload> align(
-            List<DictationSentencePayload> sentences, float[] pcm16k, boolean keepIntro
-    ) {
-        if (sentences == null || sentences.isEmpty()) {
-            return sentences;
-        }
+    public List<DictationSentencePayload> align(List<DictationSentencePayload> sentences, float[] pcm16k, boolean keepIntro) {
+        return alignDetailed(sentences, pcm16k, keepIntro).sentences();
+    }
+
+    public record AlignmentResult(List<DictationSentencePayload> sentences, List<String> problems) {}
+
+    public AlignmentResult alignDetailed(List<DictationSentencePayload> sentences, float[] pcm16k, boolean keepIntro) {
+        if (sentences == null || sentences.isEmpty()) return new AlignmentResult(List.of(), List.of("EMPTY_TRANSCRIPT"));
         List<MediaSentence> input = new ArrayList<>(sentences.size());
         for (DictationSentencePayload p : sentences) {
             List<MediaWordTiming> wts = p.wordTimings() == null ? List.of()
@@ -38,7 +40,8 @@ public final class Wav2Vec2ForcedAligner implements AutoCloseable {
                     p.transcript(),
                     wts));
         }
-        List<MediaSentence> aligned = delegate.align(input, pcm16k, keepIntro);
+        Wav2Vec2Aligner.AlignmentResult detail = delegate.alignDetailed(input, pcm16k, keepIntro);
+        List<MediaSentence> aligned = detail.sentences();
         List<DictationSentencePayload> out = new ArrayList<>(aligned.size());
         for (int i = 0; i < aligned.size(); i++) {
             MediaSentence m = aligned.get(i);
@@ -49,7 +52,11 @@ public final class Wav2Vec2ForcedAligner implements AutoCloseable {
                     .toList();
             out.add(new DictationSentencePayload(m.orderIndex(), m.startTime(), m.endTime(), audioUrl, m.transcript(), wts));
         }
-        return out;
+        return new AlignmentResult(out, detail.problems());
+    }
+
+    public Wav2Vec2Aligner.AlignmentResult alignSentenceDetailed(List<MediaSentence> sentences, int index, float[] pcm16k) {
+        return delegate.alignSentenceDetailed(sentences, index, pcm16k);
     }
 
     @Override

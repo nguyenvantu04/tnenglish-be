@@ -23,11 +23,13 @@ public class ShadowingCatalogService {
     private final JdbcTemplate jdbc;
     private final ShadowingModuleTopics topics;
     private final ObjectMapper mapper;
+    private final ShadowingAudioQualityService audioQuality;
 
-    public ShadowingCatalogService(JdbcTemplate jdbc, ShadowingModuleTopics topics, ObjectMapper mapper) {
+    public ShadowingCatalogService(JdbcTemplate jdbc, ShadowingModuleTopics topics, ObjectMapper mapper, ShadowingAudioQualityService audioQuality) {
         this.jdbc = jdbc;
         this.topics = topics;
         this.mapper = mapper;
+        this.audioQuality = audioQuality;
     }
 
     public record SentenceDraft(Long id, Double startTime, Double endTime, String transcript) {}
@@ -89,6 +91,7 @@ public class ShadowingCatalogService {
         String normalizedAudio = clean(draft.audioUrl());
         String normalizedThumb = clean(draft.thumbnailUrl());
         boolean mediaUnchanged = true;
+        String originalContent = null;
         if (id == null) {
             if (draft.topicId() != null) topics.store().validate(List.of(draft.topicId()));
             id = jdbc.queryForObject(
@@ -97,6 +100,7 @@ public class ShadowingCatalogService {
                     Long.class, draft.title().strip(), clean(draft.description()), normalizedYoutube, normalizedAudio, normalizedThumb, clean(draft.level()), draft.topicId());
         } else {
             lock(id, draft.expectedVersion());
+            originalContent = audioQuality.contentFingerprint(id);
             Lesson before = get(id, true);
             mediaUnchanged = Objects.equals(before.audioUrl(), normalizedAudio)
                     && Objects.equals(before.youtubeUrl(), normalizedYoutube);
@@ -105,6 +109,10 @@ public class ShadowingCatalogService {
             if ("PUBLISHED".equals(before.status())) throw conflict("Ngừng xuất bản trước khi biên tập nội dung");
             if (draft.topicId() != null && !Objects.equals(draft.topicId(), before.topicId())) {
                 topics.store().validate(List.of(draft.topicId()));
+            }
+            if (!mediaUnchanged) {
+                // A different YouTube source also invalidates the report even if the old audio file remains.
+                jdbc.update("UPDATE shadowing_lessons SET audio_quality_report=NULL WHERE id=?", id);
             }
             String nextStatus = "FAILED".equals(before.status()) ? "DRAFT" : before.status();
             jdbc.update(
@@ -131,13 +139,17 @@ public class ShadowingCatalogService {
             if (same && mediaUnchanged) {
                 jdbc.update("UPDATE shadowing_sentences SET archived=0,order_index=? WHERE id=?", order, old.id());
             } else {
-                String preservedWordTimings = same ? old.wordTimings() : null;
+                String preservedWordTimings = same && mediaUnchanged ? old.wordTimings() : null;
                 jdbc.update(
                         "INSERT shadowing_sentences(lesson_id,order_index,start_time,end_time,audio_url,transcript,word_timings,archived,created_at) "
                                 + "VALUES(?,?,?,?,?,?,?,0,SYSUTCDATETIME())",
                         id, order, s.startTime(), s.endTime(), metadata.audioUrl(), s.transcript().strip(), preservedWordTimings);
             }
             order++;
+        }
+        // Keep approval for no-op/metadata saves, revoke when certified content or media changes.
+        if (originalContent != null && (!mediaUnchanged || !originalContent.equals(audioQuality.contentFingerprint(id)))) {
+            new com.example.tnenglish.common.audio.AudioReviewStore(jdbc).invalidate(id);
         }
         audit(id, actor, "SAVE", metadata.contentVersion());
         return get(id, true);
@@ -169,8 +181,14 @@ public class ShadowingCatalogService {
     }
 
     @Transactional
+    public void completeImportedLesson(long id, String audioUrl, String thumbnailUrl, List<MediaSentence> sentences, String actor) {
+        completeImportedLesson(id,audioUrl,thumbnailUrl,sentences,actor,null);
+    }
+
+    @Transactional
     public void completeImportedLesson(
-            long id, String audioUrl, String thumbnailUrl, List<MediaSentence> sentences, String actor
+            long id, String audioUrl, String thumbnailUrl, List<MediaSentence> sentences, String actor,
+            com.example.tnenglish.mediacore.AudioBoundaryQuality.Report quality
     ) {
         var rows = jdbc.query("SELECT status,content_version FROM shadowing_lessons WITH(UPDLOCK,HOLDLOCK) WHERE id=?",
                 (rs, i) -> Map.entry(rs.getString(1), rs.getLong(2)), id);
@@ -200,6 +218,8 @@ public class ShadowingCatalogService {
                         s.transcript().strip(), wordTimingsJson);
             }
         }
+        jdbc.update("UPDATE shadowing_lessons SET audio_quality_report=? WHERE id=?",
+                quality == null ? "{\"status\":\"NEEDS_REVIEW\"}" : com.example.tnenglish.mediacore.AudioBoundaryQuality.toJson(quality), id);
         audit(id, actor == null || actor.isBlank() ? "system-import" : actor, "IMPORT_COMPLETED", version + 1);
     }
 
@@ -237,6 +257,7 @@ public class ShadowingCatalogService {
                         "Cần có danh mục, nguồn audio/YouTube và ít nhất 1 câu trước khi xuất bản");
             }
             topics.store().validate(List.of(lesson.topicId()));
+            audioQuality.requirePublishable(id);
         }
         jdbc.update(
                 "UPDATE shadowing_lessons SET status=?,error_message=CASE WHEN ?='DRAFT' THEN NULL ELSE error_message END,content_version=content_version+1,updated_at=SYSUTCDATETIME() WHERE id=?",

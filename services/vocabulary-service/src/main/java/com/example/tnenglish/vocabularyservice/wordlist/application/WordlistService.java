@@ -8,6 +8,7 @@ import com.example.tnenglish.vocabularyservice.exception.VocabularyErrorCode;
 import com.example.tnenglish.vocabularyservice.learning.application.VocabularyWriteGate;
 import com.example.tnenglish.vocabularyservice.learning.domain.SessionEngine;
 import com.example.tnenglish.vocabularyservice.wordlist.application.SavedWordStore.CatalogHint;
+import com.example.tnenglish.vocabularyservice.wordlist.application.SavedWordStore.DictionaryEntry;
 import com.example.tnenglish.vocabularyservice.wordlist.application.SavedWordStore.PageSlice;
 import com.example.tnenglish.vocabularyservice.wordlist.domain.SavedWord;
 import com.example.tnenglish.vocabularyservice.wordlist.domain.WordNormalizer;
@@ -87,7 +88,22 @@ public class WordlistService {
     public record Counts(long total, long learning, long mastered) {
     }
 
-    public record LookupResult(String word, boolean saved, Long savedId, CatalogHint catalog) {
+    public record LookupResult(
+            String word,
+            boolean saved,
+            Long savedId,
+            CatalogHint catalog,
+            SavedWord savedWord,
+            DictionaryEntry dictionaryEntry) {
+        public LookupResult(String word, boolean saved, Long savedId, CatalogHint catalog) {
+            this(word, saved, savedId, catalog, null, null);
+        }
+    }
+
+    public record DictionarySearchResult(
+            String query,
+            List<SavedWord> personal,
+            List<DictionaryEntry> system) {
     }
 
     public PageResponse<SavedWord> list(Learner learner, String keyword, String status, String source, String sort,
@@ -123,8 +139,42 @@ public class WordlistService {
         }
         String normalized = display.toLowerCase(Locale.ROOT);
         Optional<SavedWord> existing = store.findByNormalized(userId, normalized);
-        CatalogHint hint = store.lookupCatalog(normalized).orElse(null);
-        return new LookupResult(display, existing.isPresent(), existing.map(SavedWord::id).orElse(null), hint);
+        DictionaryEntry entry = store.lookupCatalogEntry(normalized).orElse(null);
+        CatalogHint hint = entry != null
+                ? new CatalogHint(entry.vocabularyId(), entry.meaning(), entry.pronunciation(), entry.partOfSpeech(),
+                        entry.audioUrl(), entry.imageUrl(), entry.exampleSentence())
+                : store.lookupCatalog(normalized).orElse(null);
+        return new LookupResult(
+                display,
+                existing.isPresent(),
+                existing.map(SavedWord::id).orElse(null),
+                hint,
+                existing.orElse(null),
+                entry);
+    }
+
+    /**
+     * Tra gộp Từ điển hệ thống (catalog đã xuất bản) và Sổ từ cá nhân (nếu đã đăng nhập).
+     * Khách chưa đăng nhập vẫn tra được catalog hệ thống với danh sách cá nhân rỗng.
+     */
+    public DictionarySearchResult searchDictionary(Learner learner, String rawQuery, Integer limit) {
+        String trimmed = rawQuery == null ? "" : rawQuery.strip();
+        if (trimmed.length() > WordNormalizer.MAX_LENGTH) {
+            throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
+        }
+        int safeLimit = limit == null ? 12 : Math.max(1, Math.min(limit, 25));
+        List<SavedWord> personal = learner != null && learner.authenticated()
+                ? store.search(learner.userId(), trimmed.isEmpty() ? null : trimmed, null, null, false,
+                        new PageBounds(0, safeLimit)).items()
+                : List.of();
+        List<DictionaryEntry> system = store.searchCatalog(trimmed, safeLimit);
+        if (!trimmed.isEmpty() && system.isEmpty()) {
+            String normalized = WordNormalizer.display(trimmed).toLowerCase(Locale.ROOT);
+            if (!normalized.isEmpty()) {
+                system = store.lookupCatalogEntry(normalized).map(List::of).orElse(List.of());
+            }
+        }
+        return new DictionarySearchResult(trimmed, personal, system);
     }
 
     /**

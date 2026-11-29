@@ -45,5 +45,36 @@ public interface SavedWordStore {
         return practiceCandidates(userId, limit);
     }
 
+    /** Mục từ điển hệ thống lấy từ catalog đã xuất bản để hiển thị tra cứu nhanh. */
+    record DictionaryEntry(
+            Long vocabularyId,
+            String word,
+            String meaning,
+            String pronunciation,
+            String pronunciationUs,
+            String pronunciationUk,
+            String partOfSpeech,
+            String level,
+            String definitionEn,
+            String exampleSentence,
+            String exampleTranslation,
+            String audioUrl,
+            String audioUsUrl,
+            String audioUkUrl,
+            String imageUrl,
+            String collectionName,
+            String wordSetName) {
+    }
+
     Optional<CatalogHint> lookupCatalog(String wordNormalized);
+
+    /** Tra bản ghi chi tiết trong catalog theo từ chuẩn hoá (hỗ trợ cả dạng chia từ phổ biến). */
+    default Optional<DictionaryEntry> lookupCatalogEntry(String wordNormalized) {
+        return Optional.empty();
+    }
+
+    /** Tìm kiếm trong catalog hệ thống đã xuất bản (gợi ý theo tiền tố, khớp từ hoặc nghĩa). */
+    default List<DictionaryEntry> searchCatalog(String query, int limit) {
+        return List.of();
+    }
 }

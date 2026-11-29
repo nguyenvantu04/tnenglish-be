@@ -15,6 +15,8 @@ public record UserResponse(
         Instant premiumExpiresAt,
         Boolean premiumActive,
         Instant createdAt,
-        Instant deactivatedAt
+        Instant deactivatedAt,
+        String displayName,
+        Boolean welcomeRequired
 ) {
 }

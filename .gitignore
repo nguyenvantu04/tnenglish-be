@@ -40,6 +40,9 @@ build/
 /models/*.onnx
 /models/*.onnx.tmp
 
+### Private learner media and local speech samples (never version personal data) ###
+/private-media/
+
 ### Learner-uploaded public image assets (runtime only) ###
 /uploads/wordlist-images/
 /uploads/shadowing/catalog/

@@ -32,6 +32,8 @@ import java.util.Locale;
 public class ShadowingAttemptService {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
+    /** Giới hạn tối đa của Azure Speech Pronunciation Assessment REST short-audio (30 giây). */
+    private static final int AZURE_MAX_DURATION_SECONDS = 30;
 
     private final ShadowingAttemptRepository attemptRepository;
     private final ShadowingFileStorage storage;
@@ -42,6 +44,13 @@ public class ShadowingAttemptService {
     private final int dailyAttemptCap;
     private final ShadowingScoringAccessService scoringAccess;
     private com.example.tnenglish.shadowingservice.catalog.ShadowingCatalogService catalog;
+    private RecordingAudioInspector recordings;
+
+    /** Dùng chung validator với personal; giữ các constructor cũ cho callers hiện có. */
+    @org.springframework.beans.factory.annotation.Autowired
+    void recordingInspector(RecordingAudioInspector recordings) {
+        this.recordings = recordings;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired
     public ShadowingAttemptService(ShadowingAttemptRepository attempts, ShadowingFileStorage storage,
@@ -109,8 +118,17 @@ public class ShadowingAttemptService {
             throw new AppException(ShadowingErrorCode.LESSON_NOT_PUBLISHED);
         }
 
-        // 2. Giới hạn thời lượng + số lượt/người dùng (bảo vệ quota AI free tier).
-        if (durationMs != null && durationMs > maxDurationSeconds * 1000L) {
+        // 2. Giới hạn thời lượng + số lượt/người dùng (bảo vệ quota AI & giới hạn REST Azure 30s).
+        int recordingCap = Math.min(maxDurationSeconds, 120);
+        int effectiveMaxSeconds = ShadowingAttempt.SCORER_AZURE.equals(scorer)
+                ? Math.min(recordingCap, AZURE_MAX_DURATION_SECONDS)
+                : recordingCap;
+        if (durationMs != null && durationMs > effectiveMaxSeconds * 1000L) {
+            if (ShadowingAttempt.SCORER_AZURE.equals(scorer) && durationMs <= maxDurationSeconds * 1000L) {
+                throw new AppException(ShadowingErrorCode.RECORDING_TOO_LONG,
+                        "Azure Speech chỉ hỗ trợ bản ghi tối đa " + AZURE_MAX_DURATION_SECONDS
+                                + " giây. Hãy rút gọn bản ghi hoặc chuyển sang Whisper.");
+            }
             throw new AppException(ShadowingErrorCode.RECORDING_TOO_LONG);
         }
         if (attemptRepository.countByUserIdAndCreatedAtAfter(userId, Instant.now().minusSeconds(24 * 3600))
@@ -126,32 +144,54 @@ public class ShadowingAttemptService {
             throw new AppException(ShadowingErrorCode.RECORDING_FILE_INVALID, e.getMessage());
         }
 
-        // 4. Row PENDING + publish job sau commit (consumer chỉ thấy row đã commit).
-        Long effectiveLessonId = sentence.lessonId();
-        ShadowingAttempt attempt = attemptRepository.save(ShadowingAttempt.builder()
-                .userId(userId)
-                .lessonId(effectiveLessonId != null ? effectiveLessonId : sentenceId)
-                .sentenceId(sentenceId)
-                .audioUrl(ShadowingFileStorage.audioUrl(stored.fileName()))
-                .mimeType(stored.contentType())
-                .durationMs(durationMs)
-                .status(ShadowingAttempt.STATUS_PENDING)
-                .scorer(scorer)
-                .build());
+        try {
+            if (recordings == null) throw new AppException(ShadowingErrorCode.INTERNAL_ERROR);
+            recordings.inspect(storage.resolve(stored.fileName()), effectiveMaxSeconds);
+        } catch (RecordingAudioInspector.InspectionException e) {
+            storage.delete(stored.fileName());
+            log.warn("Catalog recording rejected: reason={}", e.reason());
+            switch (e.reason()) {
+                case TOO_LONG -> throw new AppException(ShadowingErrorCode.RECORDING_TOO_LONG);
+                case INVALID -> throw new AppException(ShadowingErrorCode.RECORDING_FILE_INVALID);
+                default -> throw new AppException(ShadowingErrorCode.INTERNAL_ERROR);
+            }
+        } catch (RuntimeException e) {
+            storage.delete(stored.fileName());
+            throw e;
+        }
 
-        scoringPublisher.publish(new ShadowingScoringMessage(
-                attempt.getId(),
-                userId,
-                attempt.getLessonId(),
-                sentenceId,
-                sentence.transcript(),
-                stored.fileName(),
-                stored.contentType(),
-                scorer,
-                premium));
+        try {
+            // 4. Row PENDING + publish job sau commit (consumer chỉ thấy row đã commit).
+            // durationMs chỉ là gợi ý hiển thị/đối soát; giới hạn đã kiểm bằng audio thực phía server.
+            Long effectiveLessonId = sentence.lessonId();
+            ShadowingAttempt attempt = attemptRepository.save(ShadowingAttempt.builder()
+                    .userId(userId)
+                    .lessonId(effectiveLessonId != null ? effectiveLessonId : sentenceId)
+                    .sentenceId(sentenceId)
+                    .audioUrl(ShadowingFileStorage.audioUrl(stored.fileName()))
+                    .mimeType(stored.contentType())
+                    .durationMs(durationMs)
+                    .status(ShadowingAttempt.STATUS_PENDING)
+                    .scorer(scorer)
+                    .build());
 
-        log.info("User {} submit shadowing attempt {} cho câu {}", userId, attempt.getId(), sentenceId);
-        return toResponse(attempt);
+            scoringPublisher.publish(new ShadowingScoringMessage(
+                    attempt.getId(),
+                    userId,
+                    attempt.getLessonId(),
+                    sentenceId,
+                    sentence.transcript(),
+                    stored.fileName(),
+                    stored.contentType(),
+                    scorer,
+                    premium));
+
+            log.info("User {} submit shadowing attempt {} cho câu {}", userId, attempt.getId(), sentenceId);
+            return toResponse(attempt);
+        } catch (RuntimeException e) {
+            storage.delete(stored.fileName());
+            throw e;
+        }
     }
 
     @Transactional(readOnly = true)

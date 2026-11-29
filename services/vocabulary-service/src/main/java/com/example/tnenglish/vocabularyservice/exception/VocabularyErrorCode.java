@@ -22,7 +22,17 @@ public enum VocabularyErrorCode implements ErrorCodeContract {
     NOT_FINISHED(409, "Phiên chưa học xong"),
     INSUFFICIENT_ELIGIBLE_WORDS(422, "Không đủ từ hợp lệ để tạo phiên"),
     REQUEST_INVALID(422, "Yêu cầu không hợp lệ"),
-    WORDLIST_FULL(422, "Sổ từ đã đầy, hãy xoá bớt từ đã thuộc");
+    WORDLIST_FULL(422, "Sổ từ đã đầy, hãy xoá bớt từ đã thuộc"),
+    WORD_LOOKUP_AI_DISABLED(503, "Tra từ AI chưa được cấu hình hoặc chưa được bật"),
+    WORD_LOOKUP_AI_LIMIT(429, "Đã đạt giới hạn tra từ AI, vui lòng thử lại sau"),
+    WORD_LOOKUP_AI_BUSY(429, "AI đang xử lý yêu cầu, vui lòng thử lại sau"),
+    WORD_LOOKUP_AI_INVALID_OUTPUT(502, "AI chưa trả được thông tin phù hợp"),
+    WORD_LOOKUP_AI_UNAVAILABLE(503, "Dịch vụ tra từ AI tạm thời không sẵn sàng"),
+    CONTEXT_READING_DISABLED(503, "Bài đọc AI chưa được cấu hình hoặc chưa được bật"),
+    CONTEXT_READING_LIMIT(429, "Đã đạt giới hạn tạo bài đọc, vui lòng thử lại sau"),
+    CONTEXT_READING_BUSY(409, "Bạn đang có một bài đọc được tạo"),
+    CONTEXT_READING_INVALID_OUTPUT(502, "AI chưa tạo được bài đọc phù hợp, vui lòng thử lại"),
+    CONTEXT_READING_PROVIDER_UNAVAILABLE(503, "Dịch vụ AI tạm thời không sẵn sàng");
 
     private final int status;
     private final String message;

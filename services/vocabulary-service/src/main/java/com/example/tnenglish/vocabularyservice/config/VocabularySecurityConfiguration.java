@@ -88,6 +88,7 @@ public class VocabularySecurityConfiguration {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/error", "/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                         .requestMatchers(HttpMethod.GET,
+                                "/vocabulary/dictionary/**",
                                 "/vocabulary/shared/word-sets/{token}",
                                 "/vocabulary/wordlist-images/{file}",
                                 "/vocabulary/collections",

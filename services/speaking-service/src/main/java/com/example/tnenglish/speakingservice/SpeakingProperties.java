@@ -112,17 +112,8 @@ public class SpeakingProperties {
     public void setUploadDir(String value) { this.uploadDir = value; }
     public void setVoices(List<String> value) { this.voices = value; }
 
-    public boolean geminiConfigured() {
-        return realtimeEnabled && geminiCredentialsConfigured();
-    }
-
     public boolean geminiCredentialsConfigured() {
         return notBlank(geminiApiKey) && notBlank(geminiModel);
-    }
-
-    public boolean geminiFlashReady() {
-        return notBlank(geminiApiKey) && notBlank(geminiEndpoint)
-                && geminiEndpoint.startsWith("https://generativelanguage.googleapis.com");
     }
 
     public boolean groqConfigured() {
@@ -131,10 +122,6 @@ public class SpeakingProperties {
 
     public boolean textConfigured() {
         return textReady();
-    }
-
-    public boolean reportTextConfigured() {
-        return reportsEnabled && textReady();
     }
 
     private boolean textReady() {

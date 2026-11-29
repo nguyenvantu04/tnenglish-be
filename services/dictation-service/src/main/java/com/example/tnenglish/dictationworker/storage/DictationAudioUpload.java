@@ -25,6 +25,12 @@ public class DictationAudioUpload {
             "audio/x-m4a", "m4a",
             "audio/m4a", "m4a",
             "audio/webm", "webm");
+    private static final Map<String, String> IMAGE_TYPES = Map.of(
+            "image/png", "png",
+            "image/jpeg", "jpg",
+            "image/jpg", "jpg",
+            "image/webp", "webp");
+    private static final long MAX_IMAGE_BYTES = 5L * 1024 * 1024;
 
     public DictationAudioUpload(@Value("${app.dictation.upload-dir}") String dir) {
         root = Path.of(dir).toAbsolutePath().normalize();
@@ -124,5 +130,84 @@ public class DictationAudioUpload {
         if (filename == null) return;
         try { Files.deleteIfExists(root.resolve(id.toString()).resolve(filename)); }
         catch (java.io.IOException ignored) { /* Cleanup can be retried operationally. */ }
+    }
+
+    /** Lưu ảnh bìa (PNG/JPG/WebP, tối đa 5 MB) vào thư mục của bài nghe và trả về đường dẫn tương đối. */
+    public String storeThumbnail(Long lessonId, MultipartFile file) {
+        if (lessonId == null || lessonId <= 0) {
+            throw new IllegalArgumentException("Invalid lesson");
+        }
+        String ext = resolveImageExtension(file);
+        if (file == null || file.isEmpty() || file.getSize() > MAX_IMAGE_BYTES || ext == null) {
+            throw new com.example.tnenglish.common.exception.AppException(
+                    com.example.tnenglish.dictationworker.exception.DictationErrorCode.DICTATION_THUMBNAIL_UPLOAD_INVALID);
+        }
+        byte[] bytes;
+        try {
+            bytes = file.getBytes();
+        } catch (java.io.IOException ex) {
+            throw new com.example.tnenglish.common.exception.AppException(
+                    com.example.tnenglish.dictationworker.exception.DictationErrorCode.DICTATION_THUMBNAIL_UPLOAD_FAILED);
+        }
+        String verifiedExt = detectImageMagicExtension(bytes);
+        if (verifiedExt == null) {
+            throw new com.example.tnenglish.common.exception.AppException(
+                    com.example.tnenglish.dictationworker.exception.DictationErrorCode.DICTATION_THUMBNAIL_UPLOAD_INVALID);
+        }
+        String token = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        String fileName = "thumbnail-" + token + "." + verifiedExt;
+        try {
+            Path dir = root.resolve(lessonId.toString()).normalize();
+            if (!dir.startsWith(root)) throw new IllegalArgumentException("Invalid lesson");
+            Files.createDirectories(dir);
+            Path destination = dir.resolve(fileName).normalize();
+            if (!destination.startsWith(dir)) throw new IllegalArgumentException("Invalid target");
+            Files.write(destination, bytes);
+            return "dictation/" + lessonId + "/" + fileName;
+        } catch (java.io.IOException ex) {
+            remove(lessonId, fileName);
+            throw new com.example.tnenglish.common.exception.AppException(
+                    com.example.tnenglish.dictationworker.exception.DictationErrorCode.DICTATION_THUMBNAIL_UPLOAD_FAILED);
+        }
+    }
+
+    private static String resolveImageExtension(MultipartFile file) {
+        if (file == null) return null;
+        String rawType = file.getContentType();
+        if (rawType != null && !rawType.isBlank()) {
+            String normalized = rawType.split(";")[0].trim().toLowerCase(Locale.ROOT);
+            String mapped = IMAGE_TYPES.get(normalized);
+            if (mapped != null) return mapped;
+            if (!"application/octet-stream".equals(normalized)) {
+                return null;
+            }
+        }
+        String original = file.getOriginalFilename();
+        if (original == null) return null;
+        int dot = original.lastIndexOf('.');
+        if (dot < 0 || dot == original.length() - 1) return null;
+        String ext = original.substring(dot + 1).toLowerCase(Locale.ROOT);
+        return switch (ext) {
+            case "png", "webp" -> ext;
+            case "jpg", "jpeg" -> "jpg";
+            default -> null;
+        };
+    }
+
+    private static String detectImageMagicExtension(byte[] bytes) {
+        if (bytes == null || bytes.length < 12) return null;
+        if ((bytes[0] & 0xFF) == 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G'
+                && (bytes[4] & 0xFF) == 0x0D && (bytes[5] & 0xFF) == 0x0A
+                && (bytes[6] & 0xFF) == 0x1A && (bytes[7] & 0xFF) == 0x0A) {
+            return "png";
+        }
+        if ((bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xD8 && (bytes[2] & 0xFF) == 0xFF) {
+            return "jpg";
+        }
+        if ("RIFF".equals(new String(bytes, 0, 4, StandardCharsets.US_ASCII))
+                && "WEBP".equals(new String(bytes, 8, 4, StandardCharsets.US_ASCII))) {
+            return "webp";
+        }
+        return null;
     }
 }

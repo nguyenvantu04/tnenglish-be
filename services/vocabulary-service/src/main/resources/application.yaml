@@ -44,17 +44,44 @@ tnenglish:
     enabled: false
 
 app:
+  ai-monitoring:
+    enabled: ${APP_AI_MONITORING_ENABLED:true}
+  ai-registry:
+    enabled: ${APP_AI_REGISTRY_ENABLED:true}
+    owner-url: ${AI_REGISTRY_OWNER_URL:http://localhost:8081}
+    service-token: "oR12pztbn2Q5w2XHN4159OLV08ArV69WVKj3VG/D9Ng="
+    # Khóa dùng chung; giữ bí mật repository và bản sao lưu.
+    # Không thay khóa nếu chưa có kế hoạch chuyển đổi dữ liệu.
+    encryption-key: "a7pXgTwx5qQeZWek938vVGbflVYSQP3/tslLTc6iQnI="
   topics:
-    enabled: ${TOPICS_ENABLED:false}
+    enabled: ${TOPICS_ENABLED:true}
     owner-url: ${TOPICS_OWNER_URL:http://localhost:8081}
-    internal-token: ${TOPICS_INTERNAL_TOKEN:}
+    internal-token: ${TOPICS_INTERNAL_TOKEN:OBRqlQtsWo9cLDS84HhPlTAbtjTPvkolOZrBwJsePmozCqYLp3OrbeuzK7bU4NIM}
     sync-delay-ms: ${TOPICS_SYNC_DELAY_MS:30000}
   vocabulary:
     # Vocabulary microservice đã là owner duy nhất sau cutover; local mặc định cho phép ghi.
     # Môi trường production vẫn có thể khóa khẩn cấp bằng VOCABULARY_WRITES_ENABLED=false.
     writes-enabled: ${VOCABULARY_WRITES_ENABLED:true}
     admin-writes-enabled: ${VOCABULARY_ADMIN_WRITES_ENABLED:true}
-    internal-token: ${VOCABULARY_INTERNAL_TOKEN:}
+    internal-token: ${VOCABULARY_INTERNAL_TOKEN:dev-internal-token-change-me}
+    wordlist-image-dir: ${VOCABULARY_UPLOAD_ROOT:${APP_UPLOAD_ROOT:./uploads}}/wordlist-images
+    # AI local dùng cùng provider text của Speaking; không công khai source/JAR chứa key.
+    word-lookup-ai:
+      enabled: ${VOCABULARY_WORD_LOOKUP_AI_ENABLED:true}
+      base-url: ${VOCABULARY_WORD_LOOKUP_AI_BASE_URL:http://localhost:8317/v1}
+      api-key: ${VOCABULARY_WORD_LOOKUP_AI_API_KEY:sk-cpa123456}
+      model: ${VOCABULARY_WORD_LOOKUP_AI_MODEL:gpt-6.1-sol}
+      daily-limit: 20
+      global-hourly-limit: 100
+    context-reading:
+      # Cấu hình đủ bộ tại đây ưu tiên hơn DB; false là khoá khẩn cấp.
+      enabled: ${VOCABULARY_CONTEXT_READING_ENABLED:true}
+      base-url: ${VOCABULARY_CONTEXT_READING_BASE_URL:http://localhost:8317/v1}
+      api-key: ${VOCABULARY_CONTEXT_READING_API_KEY:sk-cpa123456}
+      model: ${VOCABULARY_CONTEXT_READING_MODEL:gpt-6.1-sol}
+      daily-limit: ${VOCABULARY_CONTEXT_READING_DAILY_LIMIT:5}
+      global-hourly-limit: ${VOCABULARY_CONTEXT_READING_GLOBAL_HOURLY_LIMIT:100}
+      retention-days: ${VOCABULARY_CONTEXT_READING_RETENTION_DAYS:7}
     auth-service:
       base-url: ${AUTH_SERVICE_URL:http://localhost:8083}
       # Local mặc định khớp auth-service; production phải ghi đè cùng một secret.

@@ -52,7 +52,7 @@ public class SecurityConfig {
                                 "/oauth2/**",
                                 "/login/oauth2/**")
                         .permitAll()
-                        .requestMatchers("/internal/topics/**").permitAll() // Controller verifies a fail-closed service token.
+                        .requestMatchers("/internal/topics/**", "/internal/ai-registry/**").permitAll() // Controllers verify fail-closed service tokens.
                         .requestMatchers(HttpMethod.GET,
                                 "/categories/**",
                                 "/uploads/**")

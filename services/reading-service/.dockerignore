@@ -1,0 +1,5 @@
+# Runtime-only Java context: never send source, local secrets or unrelated artifacts.
+**
+!Dockerfile
+!target/
+!target/tnenglish-*.jar

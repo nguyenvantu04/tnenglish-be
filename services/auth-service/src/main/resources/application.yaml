@@ -37,6 +37,11 @@ tnenglish:
   exception-handler:
     enabled: true
 
+# Thời hạn thực tế JwtImplement đọc; đơn vị milliseconds.
+jwt:
+  access-expiration-ms: 86400000
+  refresh-expiration-ms: 604800000
+
 app:
   admin:
     email: ${ADMIN_EMAIL:admin@tnenglish.com}

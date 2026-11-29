@@ -2,6 +2,8 @@ package com.example.tnenglish.authservice.service.impl;
 
 import com.example.tnenglish.authservice.dto.request.ChangePasswordRequest;
 import com.example.tnenglish.authservice.dto.request.UserUpdateRequest;
+import com.example.tnenglish.authservice.dto.request.WelcomeRequest;
+import java.text.Normalizer;
 import com.example.tnenglish.authservice.dto.response.UserResponse;
 import com.example.tnenglish.authservice.entity.User;
 import com.example.tnenglish.authservice.exception.AuthErrorCode;
@@ -37,15 +39,13 @@ public class UserImplement implements UserService {
     @Override
     @Transactional
     public UserResponse updateCurrentUser(UserUpdateRequest request) {
-        User user = loadCurrentUser();
+        User user = loadCurrentUserForUpdate();
 
-        if (StringUtils.hasText(request.userName())
-                && !request.userName().equalsIgnoreCase(user.getUserName())
-                && userRepository.existsByUserNameIgnoreCase(request.userName())) {
-            throw new AppException(AuthErrorCode.USER_NAME_ALREADY_EXISTS);
-        }
-        if (StringUtils.hasText(request.userName())) {
-            user.setUserName(request.userName());
+        // Alias userName chỉ để tương thích form hồ sơ cũ; tuyệt đối không đổi JWT subject.
+        String displayName = request.displayName() != null ? request.displayName() : request.userName();
+        if (displayName != null) {
+            user.setDisplayName(normalizeDisplayName(displayName));
+            user.setWelcomeCompleted(true);
         }
         if (request.avatarUrl() != null) {
             user.setAvatarUrl(request.avatarUrl());
@@ -57,6 +57,39 @@ public class UserImplement implements UserService {
             user.setDailyGoalMinutes(request.dailyGoalMinutes());
         }
         return userResponseMapper.toUserResponse(userRepository.save(user));
+    }
+
+    @Override
+    @Transactional
+    public UserResponse completeWelcome(WelcomeRequest request) {
+        User user = loadCurrentUserForUpdate();
+        // Idempotent và khóa theo tài khoản: hai tab không ghi đè tên đã xác nhận.
+        if (!user.isWelcomeCompleted()) {
+            if (!request.skip()) user.setDisplayName(normalizeDisplayName(request.displayName()));
+            user.setWelcomeCompleted(true);
+            userRepository.save(user);
+        }
+        return userResponseMapper.toUserResponse(user);
+    }
+
+    private static String normalizeDisplayName(String raw) {
+        if (raw == null || raw.codePoints().anyMatch(cp -> Character.isISOControl(cp)
+                || Character.getType(cp) == Character.FORMAT)) {
+            throw new AppException(AuthErrorCode.INVALID_DISPLAY_NAME);
+        }
+        String value = Normalizer.normalize(raw, Normalizer.Form.NFC).strip().replaceAll("(?U)\\s+", " ");
+        int length = value.codePointCount(0, value.length());
+        if (length < 2 || length > 30 || value.contains("@") || value.contains("<") || value.contains(">")) {
+            throw new AppException(AuthErrorCode.INVALID_DISPLAY_NAME);
+        }
+        return value;
+    }
+
+    private User loadCurrentUserForUpdate() {
+        User user = userRepository.findByIdForUpdate(currentUserIdProvider.getCurrentUserId())
+                .orElseThrow(() -> new AppException(AuthErrorCode.USER_NOT_FOUND));
+        if (user.getDeactivatedAt() != null) throw new AppException(AuthErrorCode.USER_DEACTIVATED);
+        return user;
     }
 
     @Override

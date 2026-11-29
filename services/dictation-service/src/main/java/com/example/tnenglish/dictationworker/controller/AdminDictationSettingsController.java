@@ -7,6 +7,7 @@ import com.example.tnenglish.dictationworker.util.CurrentUserIdProvider;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -50,6 +51,8 @@ public class AdminDictationSettingsController {
             return ResponseEntity.badRequest().body(ApiResponse.error("Thiếu dữ liệu cấu hình.", 400));
         }
 
+        if (patch.expectedRevision()==null || patch.expectedRevision()!=settings.current().getRowVersion())
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"AI_SETTINGS_REVISION_CONFLICT");
         // Verify-before-Save: chặn model không hỗ trợ STT verbose_json hoặc key/URL sai TRƯỚC KHI lưu.
         if (!Boolean.TRUE.equals(patch.resetSttProvider()) && !Boolean.TRUE.equals(patch.clearSttApiKey())) {
             boolean sttChanged = (patch.sttApiKey() != null && !patch.sttApiKey().isBlank())
@@ -113,6 +116,11 @@ public class AdminDictationSettingsController {
         return ResponseEntity.ok(ApiResponse.success(
                 result.ok() ? "Môi trường yt-dlp sẵn sàng" : "Môi trường yt-dlp có vấn đề cần kiểm tra",
                 result));
+    }
+
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<Map<String,Object>> settingsFailure(org.springframework.web.server.ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode()).body(Map.of("message",ex.getReason()==null?"AI_SETTINGS_INVALID":ex.getReason()));
     }
 
     public record SttProbeRequest(String sttBaseUrl, String sttApiKey, String sttModel) {

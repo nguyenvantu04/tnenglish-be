@@ -42,10 +42,34 @@ public final class ConversationPolicy {
         policy.put("realtimeModel", nullToEmpty(realtimeModel));
         policy.put("realtimeVoice", nullToEmpty(realtimeVoice));
         policy.put("ttsProvider", "elevenlabs");
-        policy.put("ttsModel", com.example.tnenglish.speakingservice.integration.ProviderClients.TTS_MODEL);
+        policy.put("ttsModel", com.example.tnenglish.speakingservice.integration.SpeakingTtsGateway.TURN_TTS_MODEL);
         policy.put("ttsVoice", nullToEmpty(properties.elevenLabsVoice()));
         policy.put("automaticProviderFallback", false);
         return policy;
+    }
+
+    public static Map<String,Object> pin(SpeakingProperties properties,
+            com.example.tnenglish.speakingservice.operations.RuntimeSettingsService settings,String voice) {
+        Map<String,Object> policy=pin(properties,settings.webrtcEnabled()?"livekit-gemini":"gemini-wss",settings.realtimeModel(),voice);
+        policy.put("textModel",settings.textModel());
+        policy.put("textEndpointHost",host(settings.textBaseUrl()));
+        policy.put("sttProvider",settings.sttProvider());
+        policy.put("sttModel",settings.sttModel());
+        policy.put("ttsModel",settings.ttsModel());
+        policy.put("ttsVoice",settings.ttsVoice());
+        for(String task:java.util.List.of("speaking.text","speaking.stt","speaking.tts","speaking.realtime","speaking.livekit"))
+            policy.put(task+"Version",settings.connectionVersion(task));
+        return policy;
+    }
+
+    /** New sessions pin immutable connection IDs too; same model names do not imply same credentials. */
+    public static void requireSameConnection(JsonNode snapshot,String task,
+            com.example.tnenglish.speakingservice.operations.RuntimeSettingsService settings) {
+        JsonNode policy=snapshot==null?null:snapshot.path("conversationPolicy");
+        String current=settings.connectionVersion(task);
+        String saved=policy==null?"":policy.path(task+"Version").asText("");
+        if(!saved.equals(current)) throw new com.example.tnenglish.common.exception.AppException(
+                com.example.tnenglish.speakingservice.SpeakingErrorCode.PROVIDER_UNAVAILABLE);
     }
 
     /** Pinned template for v2 sessions; legacy sessions keep the original built-in wording. */

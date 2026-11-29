@@ -7,6 +7,12 @@ import org.springframework.stereotype.Component;
 @Component
 @ConfigurationProperties(prefix = "app.speaking.webrtc")
 public class WebRtcProperties {
+    private com.example.tnenglish.common.ai.AiConnectionRegistry registry;
+    @org.springframework.beans.factory.annotation.Autowired
+    void useRegistry(com.example.tnenglish.common.ai.AiConnectionRegistry registry) { this.registry=registry; }
+    private com.example.tnenglish.common.ai.AiConnectionRegistry.Provider shared() {
+        return registry==null?null:registry.resolve("speaking.livekit");
+    }
     private boolean enabled;
     private String url = "";
     private String apiKey = "";
@@ -16,11 +22,11 @@ public class WebRtcProperties {
     private String model = "";
 
     public boolean enabled() { return enabled; }
-    public String url() { return url; }
-    public String apiKey() { return apiKey; }
-    public String apiSecret() { return apiSecret; }
+    public String url() { var p=shared();return p==null?url:p.baseUrl(); }
+    public String apiKey() { var p=shared();return p==null?apiKey:p.apiKey(); }
+    public String apiSecret() { var p=shared();return p==null?apiSecret:p.apiSecret(); }
     public String agentToken() { return agentToken; }
-    public String agentName() { return agentName; }
+    public String agentName() { var p=shared();return p==null?agentName:p.agentName(); }
     public String model() { return model; }
     public void setEnabled(boolean value) { enabled = value; }
     public void setUrl(String value) { url = value; }
@@ -35,10 +41,11 @@ public class WebRtcProperties {
     }
 
     public boolean credentialsConfigured() {
-        return acceptedUrl(url)
-                && notBlank(apiKey) && notBlank(apiSecret) && apiSecret.length() >= 32
-                && notBlank(agentToken) && notBlank(agentName) && agentToken.length() >= 32
-                && notBlank(model) && model.length() <= 80;
+        return acceptedUrl(url())
+                && notBlank(apiKey()) && notBlank(apiSecret()) && apiSecret().length() >= 32
+                && notBlank(agentToken) && notBlank(agentName()) && agentToken.length() >= 32
+                && ((registry!=null && registry.resolve("speaking.realtime")!=null)
+                    || (notBlank(model) && model.length() <= 80));
     }
 
     /** TLS everywhere except a LiveKit dev server on this machine (Docker port bound to loopback). */

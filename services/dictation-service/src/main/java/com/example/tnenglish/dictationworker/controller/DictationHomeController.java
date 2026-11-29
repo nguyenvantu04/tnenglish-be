@@ -33,7 +33,7 @@ public class DictationHomeController {
             from DictationLesson l join l.sentences s where l.status=:status
             group by l.id,l.title,l.thumbnailUrl,l.level,l.createdAt
             order by l.createdAt desc,l.id desc
-            """, Object[].class).setParameter("status", DictationStatus.PUBLISHED).setMaxResults(3).getResultList();
+            """, Object[].class).setParameter("status", DictationStatus.PUBLISHED).setMaxResults(5).getResultList();
         return ApiResponse.success("Khám phá bài luyện đã xuất bản", rows.stream().map(this::lesson).toList());
     }
 

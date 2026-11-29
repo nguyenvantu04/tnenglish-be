@@ -1,10 +1,10 @@
 package com.example.tnenglish.speakingservice.session;
 
-import com.example.tnenglish.speakingservice.SpeakingProperties;
+import com.example.tnenglish.aicore.llm.LlmResponse;
 import com.example.tnenglish.speakingservice.assessment.EvaluationContext;
 import com.example.tnenglish.speakingservice.assessment.EvaluationPolicy;
 import com.example.tnenglish.speakingservice.assessment.PracticeEvaluation;
-import com.example.tnenglish.speakingservice.integration.ProviderClients;
+import com.example.tnenglish.speakingservice.integration.SpeakingLlmGateway;
 import com.example.tnenglish.speakingservice.operations.RuntimeSettingsService;
 import com.example.tnenglish.speakingservice.usage.ProviderBudget;
 import com.example.tnenglish.speakingservice.usage.SpeakingAppLocks;
@@ -34,11 +34,10 @@ import java.util.concurrent.Executors;
 public class RealtimeObjectiveEvaluator {
     private final SessionRepository sessions;
     private final TurnRepository turns;
-    private final ProviderClients providers;
+    private final SpeakingLlmGateway llm;
     private final ProviderBudget budget;
     private final SpeakingUsageLogger usage;
     private final RuntimeSettingsService settings;
-    private final SpeakingProperties properties;
     private final ObjectMapper mapper;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
@@ -47,17 +46,16 @@ public class RealtimeObjectiveEvaluator {
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     public RealtimeObjectiveEvaluator(SessionRepository sessions, TurnRepository turns,
-                                      ProviderClients providers, ProviderBudget budget,
+                                      SpeakingLlmGateway llm, ProviderBudget budget,
                                       SpeakingUsageLogger usage, RuntimeSettingsService settings,
-                                      SpeakingProperties properties, ObjectMapper mapper,
+                                      ObjectMapper mapper,
                                       JdbcTemplate jdbc, PlatformTransactionManager transactions) {
         this.sessions = sessions;
         this.turns = turns;
-        this.providers = providers;
+        this.llm = llm;
         this.budget = budget;
         this.usage = usage;
         this.settings = settings;
-        this.properties = properties;
         this.mapper = mapper;
         this.jdbc = jdbc;
         this.tx = new TransactionTemplate(transactions);
@@ -73,7 +71,7 @@ public class RealtimeObjectiveEvaluator {
         dirty.add(sessionId);
         if (!running.add(sessionId)) return;
         executor.submit(() -> {
-            try {
+            try(var scope=com.example.tnenglish.common.ai.AiConnectionRegistry.openScope()) {
                 do {
                     dirty.remove(sessionId);
                     evaluateLatest(sessionId);
@@ -93,6 +91,7 @@ public class RealtimeObjectiveEvaluator {
             return;
         }
         JsonNode snapshot = readSnapshot(session);
+        settings.pinConnections(snapshot);
         JsonNode objectives = EvaluationPolicy.objectives(mapper, snapshot);
         if (!objectives.isArray() || objectives.isEmpty()) return;
 
@@ -142,7 +141,7 @@ public class RealtimeObjectiveEvaluator {
             if (!usage.claim(SpeakingUsageLogger.Entry.forSession(opKey, session, "LLM_REALTIME_EVAL",
                     "openai-compatible", evalModel, "TOKENS", 0, 0, 0, false))) return;
             budget.reserve(sessionId);
-            ProviderClients.TextResult raw = providers.evaluateWithUsage(prompt, context, evalModel, 1400);
+            LlmResponse raw = llm.evaluateJson(prompt, context, 1400, snapshot);
             int durationMs = (int) ((System.nanoTime() - startedNs) / 1_000_000L);
             JsonNode validated = PracticeEvaluation.latestTurnCorrections(
                     PracticeEvaluation.validate(mapper, raw.text(), objectives, evidence, false, numericRubric), latestUserId);

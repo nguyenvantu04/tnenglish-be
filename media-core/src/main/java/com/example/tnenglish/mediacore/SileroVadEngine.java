@@ -59,6 +59,18 @@ public final class SileroVadEngine {
     private SileroVadEngine() {
     }
 
+    /** Missing model is distinct from successful detection with no silence. */
+    public static boolean available() { return loadModel() != null; }
+
+    public record Detection(List<Silence> silences, List<String> problems) {}
+    public static Detection detectChecked(float[] samples) {
+        if (!available()) return new Detection(List.of(),List.of("VAD_MODEL_UNAVAILABLE"));
+        if (samples == null || samples.length < WINDOW_SAMPLES*2)
+            return new Detection(List.of(),List.of("VAD_AUDIO_TOO_SHORT"));
+        try { return new Detection(List.copyOf(detect(samples)),List.of()); }
+        catch (Exception ex) { return new Detection(List.of(),List.of("VAD_INFERENCE_FAILED")); }
+    }
+
     /**
      * Chạy VAD trên mẫu PCM 16 kHz mono (float trong [-1, 1]).
      *
@@ -176,7 +188,7 @@ public final class SileroVadEngine {
 
     private static byte[] loadModel() {
         if (modelBytes != null) {
-            return modelBytes;
+            return modelBytes.length == 0 ? null : modelBytes;
         }
         synchronized (SileroVadEngine.class) {
             if (modelBytes == null) {

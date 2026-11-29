@@ -1,0 +1,67 @@
+package com.example.tnenglish.common.ai;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.server.ResponseStatusException;
+import java.time.Duration;
+import java.net.URI;
+import java.util.Map;
+
+/** Service-to-owner transport. Credentials never travel through the public gateway or redirects. */
+public final class AiRegistryClient {
+    private final RestClient client;
+    private final String module;
+    private final String token;
+    public record Snapshot(boolean enabled, Map<String,AiConnectionRegistry.Provider> providers) {
+        @Override public String toString() { return "Snapshot[credentials=REDACTED]"; }
+    }
+    public AiRegistryClient(String baseUrl, String module, String token) {
+        this(baseUrl,module,token,"");
+    }
+    public AiRegistryClient(String baseUrl, String module, String token, String trustedHttpOrigin) {
+        URI uri=URI.create(baseUrl);
+        // Only an explicit deployment origin may carry credentials over container-network HTTP.
+        // Require an origin, not a path/prefix; redirects remain disabled below.
+        boolean trustedHttp="http".equals(uri.getScheme()) && !trustedHttpOrigin.isBlank()
+                && uri.getRawAuthority()!=null && (uri.getRawPath()==null || uri.getRawPath().isEmpty())
+                && ("http://"+uri.getRawAuthority()).equals(trustedHttpOrigin);
+        if(uri.getHost()==null || uri.getUserInfo()!=null || uri.getQuery()!=null || uri.getFragment()!=null
+                || !("https".equals(uri.getScheme()) || ("http".equals(uri.getScheme())
+                && (java.util.Set.of("localhost","127.0.0.1").contains(uri.getHost()) || trustedHttp))))
+            throw new IllegalArgumentException("AI registry owner requires HTTPS or explicitly trusted local HTTP");
+        this.module=module; this.token=token==null?"":token;
+        var factory=new SimpleClientHttpRequestFactory() {
+            @Override protected void prepareConnection(java.net.HttpURLConnection connection,String method) throws java.io.IOException {
+                super.prepareConnection(connection,method);
+                connection.setInstanceFollowRedirects(false);
+            }
+        };
+        factory.setConnectTimeout(Duration.ofSeconds(2)); factory.setReadTimeout(Duration.ofSeconds(3));
+        client=RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
+    }
+    public Snapshot snapshot(Map<String,String> versions) {
+        if(token.isBlank()) throw unavailable();
+        try {
+            Snapshot result=client.post().uri("/internal/ai-registry/{module}/resolve",module)
+                    .header("X-Ai-Service-Token",token).body(versions).retrieve().body(Snapshot.class);
+            if(result==null || result.providers()==null) throw unavailable();
+            return result;
+        } catch(RuntimeException ex) { throw unavailable(); }
+    }
+    public record Heartbeat(String task, boolean registryEnabled, String source, String connectionId) {}
+    public record Call(String task,String connectionId,String outcome,long latency,java.time.Instant at) {}
+    public record Telemetry(String instance,java.time.Instant started,long dropped,
+                            java.util.List<Heartbeat> heartbeats,java.util.List<Call> calls) {}
+    public void telemetry(Telemetry payload) {
+        if(token.isBlank()) throw unavailable();
+        try {
+            client.post().uri("/internal/ai-registry/{module}/telemetry",module)
+                    .header("X-Ai-Service-Token",token).body(payload).retrieve().toBodilessEntity();
+        } catch(RuntimeException ex) { throw unavailable(); }
+    }
+    public String module() { return module; }
+    private static ResponseStatusException unavailable() {
+        return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"AI_REGISTRY_UNAVAILABLE");
+    }
+}

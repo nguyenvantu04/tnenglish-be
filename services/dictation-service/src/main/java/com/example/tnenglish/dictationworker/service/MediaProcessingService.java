@@ -1,5 +1,12 @@
 package com.example.tnenglish.dictationworker.service;
 
+import com.example.tnenglish.mediacore.AudioBoundaryQuality;
+import com.example.tnenglish.mediacore.AcousticBoundaryRefiner;
+import com.example.tnenglish.mediacore.MediaSentence;
+import com.example.tnenglish.mediacore.MediaWordTiming;
+
+import com.example.tnenglish.aicore.stt.OpenAiCompatibleSttAdapter;
+import com.example.tnenglish.aicore.stt.SttConfig;
 import com.example.tnenglish.dictationworker.operations.DictationRuntimeSettingsService;
 import com.example.tnenglish.dictationworker.operations.DictationSttProbeService;
 import com.example.tnenglish.dictationworker.service.support.SentenceBoundaryRefiner;
@@ -59,11 +66,6 @@ public class MediaProcessingService {
 
     /** Khoảng lặng phải đủ DÀI mới coi là outro im lặng — câu nói thật thì VAD đã thấy tiếng. */
     private static final double MIN_HALLUCINATION_SILENCE_SECONDS = 1.5;
-
-    /** Số lần gọi Groq tối đa. Lỗi mạng/TLS của Groq là CHẬP CHỜN (đã gặp thật: "Remote host
-     * terminated the handshake" dù cùng key + cùng host gọi lại thì HTTP 200). */
-    private static final int GROQ_MAX_ATTEMPTS = 3;
-    private static final long GROQ_RETRY_BACKOFF_MILLIS = 1500;
 
     private static final Pattern YOUTUBE_URL_PATTERN = Pattern.compile(
             "^(https?://)?(www\\.|m\\.)?(youtube\\.com/(watch\\?([^\\s]*&)?v=|shorts/|live/|embed/)|youtu\\.be/)[a-zA-Z0-9_-]{11}.*$"
@@ -199,12 +201,11 @@ public class MediaProcessingService {
             "need", "want", "know", "think", "see", "get", "make", "go", "take", "work", "say"
     );
 
-    private static final String GROQ_TRANSCRIPTION_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
-    private static final String DEFAULT_GROQ_MODEL = "whisper-large-v3-turbo";
-    private static final long GROQ_TIMEOUT_SECONDS = 180;
+    private static final String GROQ_TRANSCRIPTION_URL = SttConfig.DEFAULT_GROQ_URL;
+    private static final String DEFAULT_GROQ_MODEL = SttConfig.DEFAULT_MODEL;
+    private static final int GROQ_TIMEOUT_SECONDS = 180;
     private static final double GROQ_MAX_NO_SPEECH_PROB = 0.6;
     private static final double GROQ_MIN_AVG_LOGPROB = -1.0;
-    private static final int GROQ_ERROR_BODY_MAX_CHARS = 300;
 
     private final Path uploadDir;
     private final YtDlpOptions ytDlpOptions;
@@ -223,6 +224,7 @@ public class MediaProcessingService {
             .version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofSeconds(10))
             .build();
+    private final OpenAiCompatibleSttAdapter sttAdapter = new OpenAiCompatibleSttAdapter(OBJECT_MAPPER, groqHttpClient);
 
     public MediaProcessingService(
             String uploadDir,
@@ -364,7 +366,7 @@ public class MediaProcessingService {
             List<SentenceSilenceSnapper.Silence> silences,
             float[] pcm16k) {
         boolean hasPcm = pcm16k != null && pcm16k.length > 0;
-        if (sentences == null || sentences.size() < 2 || (silences.isEmpty() && !hasPcm)) {
+        if (sentences == null || sentences.isEmpty() || (silences.isEmpty() && !hasPcm)) {
             return sentences;
         }
         try {
@@ -450,8 +452,8 @@ public class MediaProcessingService {
             log.info("VAD+RMS snap: {} khoảng lặng cho {} câu", silences.size(), result.size());
             return result;
         } catch (Exception e) {
-            log.warn("VAD snap thất bại, giữ biên cũ: {}", e.getMessage());
-            return sentences;
+            // Không báo import thành công với mốc cũ khi bước sửa biên bị lỗi.
+            throw new IllegalStateException("Không căn được biên câu theo audio. Vui lòng kiểm tra và thử lại.", e);
         }
     }
 
@@ -602,6 +604,13 @@ public class MediaProcessingService {
             // Luồng nhận dạng duy nhất: Groq/OpenAI-compatible Whisper → Wav2Vec2 CTC Forced Alignment
             // → Silero VAD + RMS valley. Không còn fallback sang phụ đề YouTube (độ lệch mốc quá lớn).
             Path audioFile = lessonDirectory(message.lessonId()).resolve("full.mp3");
+            // PCM là bắt buộc cho căn biên âm học. Kiểm tra trước STT để không tốn phí
+            // rồi âm thầm lưu mốc chưa được sửa khi giải mã thất bại.
+            float[] pcm16k = safeDecodePcm16k(audioFile);
+            if (pcm16k.length == 0) {
+                throw new IllegalStateException(
+                        "Không giải mã được audio để căn mốc câu. Kiểm tra file nguồn và cấu hình ffmpeg rồi thử lại.");
+            }
             GroqTranscription groq = transcribeWithGroqDetailed(audioFile);
             if (groq == null || groq.segmentCues().isEmpty()) {
                 throw new IllegalStateException(
@@ -624,25 +633,40 @@ public class MediaProcessingService {
             //  3) Silero VAD (hysteresis + 100 ms min silence) + đáy năng lượng RMS — đặt điểm cắt
             //     vào đúng khoảng lặng/đáy trầm giữa 2 câu mà không lùi quá ngưỡng cắt từ;
             //  4) bỏ câu ảo giác ở đuôi (outro im lặng).
-            float[] pcm16k = safeDecodePcm16k(audioFile);
-            List<SentenceSilenceSnapper.Silence> silences = safeDetectSilences(pcm16k);
+            var detection = com.example.tnenglish.mediacore.SileroVadEngine.detectChecked(pcm16k);
+            List<SentenceSilenceSnapper.Silence> silences = detection.silences().stream()
+                    .map(s->new SentenceSilenceSnapper.Silence(s.start(),s.end())).toList();
             sentences = preSplitExtremeSegments(sentences, silences);
             List<DictationSentencePayload> preAligned = sentences;
-            if (isForcedAlignmentEnabled() && pcm16k.length > 0 && sentences != null && !sentences.isEmpty()) {
-                sentences = forcedAligner.align(sentences, pcm16k, true);
+            List<String> alignmentProblems = List.of("FORCED_ALIGNMENT_DISABLED");
+            if (isForcedAlignmentEnabled() && sentences != null && !sentences.isEmpty()) {
+                var aligned = forcedAligner.alignDetailed(sentences, pcm16k, true);
+                sentences = aligned.sentences();
+                alignmentProblems = aligned.problems();
             }
+            alignmentProblems = new ArrayList<>(alignmentProblems);
+            alignmentProblems.addAll(detection.problems());
             sentences = splitSentencesSafely(sentences, preAligned, silences, pcm16k);
             sentences = snapToSilence(sentences, silences, pcm16k);
+            int beforeTailTrim=sentences.size();
             sentences = dropHallucinatedTail(sentences, silences);
+            if(sentences.size()!=beforeTailTrim) alignmentProblems.add("TRANSCRIPT_TAIL_REMOVED_REQUIRES_REVIEW");
+            if (sentences == null || sentences.isEmpty()) {
+                throw new IllegalStateException("Không tách được câu hợp lệ nào từ audio");
+            }
 
+            List<MediaSentence> checked = AcousticBoundaryRefiner.refine(toMediaSentences(sentences), pcm16k);
+            List<DictationSentencePayload> refined = new ArrayList<>();
+            for (int i = 0; i < checked.size(); i++) {
+                MediaSentence s = checked.get(i);
+                refined.add(new DictationSentencePayload(s.orderIndex(),s.startTime(),s.endTime(),
+                        sentences.get(i).audioUrl(),s.transcript(),sentences.get(i).wordTimings()));
+            }
+            sentences = refined;
+            String quality = AudioBoundaryQuality.toJson(AudioBoundaryQuality.inspect(checked, pcm16k, audioFile, alignmentProblems));
             return DictationProcessingCompletedMessage.completed(
-                    message.lessonId(),
-                    message.userId(),
-                    audioUrl,
-                    thumbnailUrl,
-                    subtitlesAvailable,
-                    sentences
-            );
+                    message.lessonId(), message.userId(), audioUrl, thumbnailUrl, subtitlesAvailable, sentences
+            ).withQuality(quality);
         } catch (Exception e) {
             log.error("Xử lý media lesson {} thất bại", message.lessonId(), e);
             return DictationProcessingCompletedMessage.failed(
@@ -651,6 +675,39 @@ public class MediaProcessingService {
                     safeErrorMessage(e)
             );
         }
+    }
+
+    /** Admin preview: stored transcript + existing media only, no download/STT/persistence. */
+    public com.example.tnenglish.dictationworker.service.impl.DictationAudioQualityService.Preview previewAlignment(
+            Path media, List<DictationSentencePayload> stored) {
+        float[] pcm = safeDecodePcm16k(media);
+        var detail = forcedAligner.alignDetailed(stored, pcm, true);
+        List<MediaSentence> predicted = AcousticBoundaryRefiner.refine(toMediaSentences(detail.sentences()), pcm);
+        return new com.example.tnenglish.dictationworker.service.impl.DictationAudioQualityService.Preview(predicted,
+                AudioBoundaryQuality.inspect(predicted, pcm, media, detail.problems()));
+    }
+
+    /** Chỉ đọc: suy luận đúng một câu với hàng rào ngữ cảnh, không gọi STT hoặc lưu dữ liệu. */
+    public com.example.tnenglish.mediacore.SentenceAlignmentPreview.Result previewSentenceAlignment(
+            Path media, List<DictationSentencePayload> stored, int index) throws java.io.IOException {
+        if (!isForcedAlignmentEnabled()) throw new IllegalStateException("Chức năng căn âm đang tắt");
+        float[] pcm = safeDecodePcm16k(media);
+        var sentences = toMediaSentences(stored);
+        return com.example.tnenglish.mediacore.SentenceAlignmentPreview.create(sentences, index, pcm, media,
+                forcedAligner.alignSentenceDetailed(sentences, index, pcm));
+    }
+
+    public AudioBoundaryQuality.Report inspectStoredAlignment(Path media, List<DictationSentencePayload> stored) {
+        float[] pcm = safeDecodePcm16k(media);
+        var detail = forcedAligner.alignDetailed(stored, pcm, true);
+        return AudioBoundaryQuality.inspectStored(toMediaSentences(stored),
+                new com.example.tnenglish.mediacore.Wav2Vec2Aligner.AlignmentResult(toMediaSentences(detail.sentences()),detail.problems()),pcm,media);
+    }
+
+    private static List<MediaSentence> toMediaSentences(List<DictationSentencePayload> sentences) {
+        return sentences.stream().map(s -> new MediaSentence(s.orderIndex(), s.startTime(), s.endTime(), s.transcript(),
+                s.wordTimings() == null ? List.of() : s.wordTimings().stream()
+                        .map(w -> new MediaWordTiming(w.text(), w.start(), w.end())).toList())).toList();
     }
 
     /**
@@ -746,8 +803,10 @@ public class MediaProcessingService {
             }
 
             List<DictationWordTiming> adjustedWt = new ArrayList<>(wt);
+            var expressions = com.example.tnenglish.mediacore.SpokenTextNormalizer.spans(transcript);
             int chunkStart = 0;
             for (int w = 0; w + 1 < words.length; w++) {
+                if (!com.example.tnenglish.mediacore.SpokenTextNormalizer.canSplit(expressions, w + 1)) continue;
                 double wStart = adjustedWt.get(w).start() != null ? adjustedWt.get(w).start() : 0.0;
                 double wEnd = adjustedWt.get(w).end() != null ? adjustedWt.get(w).end() : wStart;
                 double nextStart = adjustedWt.get(w + 1).start() != null ? adjustedWt.get(w + 1).start() : wEnd;
@@ -886,8 +945,10 @@ public class MediaProcessingService {
             boolean wav2vecAligned
     ) {
         List<int[]> spans = new ArrayList<>();
+        var expressions = com.example.tnenglish.mediacore.SpokenTextNormalizer.spans(String.join(" ",words));
         int chunkStart = 0;
         for (int w = 0; w + 1 < words.length; w++) {
+            if (!com.example.tnenglish.mediacore.SpokenTextNormalizer.canSplit(expressions, w + 1)) continue;
             Double wEndObj = wt.get(w).end();
             Double nextStartObj = wt.get(w + 1).start();
             if (wEndObj == null || nextStartObj == null || nextStartObj < wEndObj) {
@@ -988,6 +1049,9 @@ public class MediaProcessingService {
             int spanWords,
             double spanDur
     ) {
+        if (!com.example.tnenglish.mediacore.SpokenTextNormalizer.canSplit(
+                com.example.tnenglish.mediacore.SpokenTextNormalizer.spans(String.join(" ",words)),w+1))
+            return Double.NEGATIVE_INFINITY;
         Double wEndObj = wt.get(w).end();
         Double nextStartObj = wt.get(w + 1).start();
         if (wEndObj == null || nextStartObj == null) {
@@ -1527,95 +1591,13 @@ public class MediaProcessingService {
         byte[] fileBytes = Files.readAllBytes(audioFile);
         String boundary = "----TnEnglishGroqBoundary" + System.nanoTime();
         byte[] body = buildGroqMultipartBody(boundary, audioFile.getFileName().toString(), fileBytes);
-
-        IOException lastFailure = null;
-        for (int attempt = 1; attempt <= GROQ_MAX_ATTEMPTS; attempt++) {
-            try {
-                return sendGroqRequestOnce(body, boundary);
-            } catch (IOException e) {
-                lastFailure = e;
-                if (attempt == GROQ_MAX_ATTEMPTS || !isRetryableFailure(e)) {
-                    throw e;
-                }
-                long waitMillis = GROQ_RETRY_BACKOFF_MILLIS * attempt;
-                log.warn("Groq lần {}/{} thất bại ({}), thử lại sau {}ms",
-                        attempt, GROQ_MAX_ATTEMPTS, e.getMessage(), waitMillis);
-                Thread.sleep(waitMillis);
-            }
-        }
-        throw lastFailure;
-    }
-
-    private String sendGroqRequestOnce(byte[] body, String boundary)
-            throws IOException, InterruptedException {
-        String activeKey = effectiveSttApiKey();
-        HttpRequest.Builder builder = HttpRequest.newBuilder()
-                .uri(URI.create(effectiveSttUrl()))
-                .timeout(Duration.ofSeconds(GROQ_TIMEOUT_SECONDS))
-                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-                .POST(HttpRequest.BodyPublishers.ofByteArray(body));
-        if (activeKey != null && !activeKey.isBlank()) {
-            builder.header("Authorization", "Bearer " + activeKey.trim());
-        }
-        HttpRequest request = builder.build();
-
-        HttpResponse<String> response = groqHttpClient.send(
-                request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IOException("STT API HTTP " + response.statusCode() + ": " + abbreviate(response.body()));
-        }
-        return response.body();
-    }
-
-    /**
-     * Lỗi TẠM THỜI (mạng, TLS, 5xx, 429) thì thử lại; 4xx là request/key sai nên thử lại vô ích.
-     */
-    private static boolean isRetryableFailure(IOException e) {
-        String message = e.getMessage() == null
-                ? ""
-                : e.getMessage().toLowerCase(java.util.Locale.ROOT);
-        return !message.contains("http 4");
+        SttConfig config = SttConfig.of(effectiveSttUrl(), effectiveSttApiKey(), effectiveSttModel(), GROQ_TIMEOUT_SECONDS);
+        return sttAdapter.postMultipartWithRetry(config, body, boundary);
     }
 
     private byte[] buildGroqMultipartBody(String boundary, String fileName, byte[] fileBytes) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        writeGroqFormField(out, boundary, "model", effectiveSttModel());
-        writeGroqFormField(out, boundary, "response_format", "verbose_json");
-        writeGroqFormField(out, boundary, "language", "en");
-        // Yêu cầu mốc thời gian THEO TỪ: verbose_json sẽ trả thêm mảng words[]
-        // với start/end cho từng từ. Nhờ đó giao diện có thể tua đến đúng từ
-        // mà người học bấm vào (kể cả khi nguồn caption không có mốc theo từ).
-        writeGroqFormField(out, boundary, "timestamp_granularities[]", "word");
-        // BẮT BUỘC phải xin cả "segment" cùng lúc: nếu chỉ xin "word" thì Groq
-        // trả về segments = null và toàn bộ câu thoại biến mất (parseGroqResponse
-        // rỗng ⇒ transcribeWithGroqDetailed trả null ⇒ rơi về phụ đề YouTube).
-        // Đã kiểm chứng bằng request thật: chỉ "word" ⇒ segments=null; "word"+"segment"
-        // ⇒ vừa có segments[] (mốc câu, làm transcript) vừa có words[] (mốc từ).
-        writeGroqFormField(out, boundary, "timestamp_granularities[]", "segment");
-
-        out.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
-        out.write(("Content-Disposition: form-data; name=\"file\"; filename=\"" + fileName + "\"\r\n")
-                .getBytes(StandardCharsets.UTF_8));
-        out.write("Content-Type: audio/mpeg\r\n\r\n".getBytes(StandardCharsets.UTF_8));
-        out.write(fileBytes);
-        out.write("\r\n".getBytes(StandardCharsets.UTF_8));
-        out.write(("--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
-        return out.toByteArray();
-    }
-
-    private void writeGroqFormField(ByteArrayOutputStream out, String boundary, String name, String value)
-            throws IOException {
-        out.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
-        out.write(("Content-Disposition: form-data; name=\"" + name + "\"\r\n\r\n").getBytes(StandardCharsets.UTF_8));
-        out.write(value.getBytes(StandardCharsets.UTF_8));
-        out.write("\r\n".getBytes(StandardCharsets.UTF_8));
-    }
-
-    private String abbreviate(String value) {
-        if (value == null) {
-            return "";
-        }
-        return value.length() > GROQ_ERROR_BODY_MAX_CHARS ? value.substring(0, GROQ_ERROR_BODY_MAX_CHARS) : value;
+        return OpenAiCompatibleSttAdapter.buildMultipartBody(
+                boundary, effectiveSttModel(), "en", fileName, fileBytes, "audio/mpeg", true);
     }
 
     /**
@@ -1907,8 +1889,9 @@ public class MediaProcessingService {
                 continue;
             }
 
-            // Đổi người nói là ranh giới câu bắt buộc: đóng câu đang gom trước khi mở câu mới.
-            if (segment.speakerBoundaryBefore() && buffer.length() > 0) {
+            // Never separate the display tokens of one spoken expression across STT cues.
+            boolean expressionBoundary = com.example.tnenglish.mediacore.SpokenTextNormalizer.canSplitBetween(buffer.toString(),text);
+            if (segment.speakerBoundaryBefore() && buffer.length() > 0 && expressionBoundary) {
                 addDraft(sentences, buffer, segmentStart, lastEnd);
                 buffer.setLength(0);
                 words = 0;
@@ -1930,7 +1913,7 @@ public class MediaProcessingService {
                                 || (silenceGap >= SILENCE_GAP_THRESHOLD_SECONDS
                                     && (words >= MIN_SENTENCE_WORDS || currentAccumDuration >= MIN_SENTENCE_DURATION)));
 
-                if (hasNaturalPause) {
+                if (hasNaturalPause && expressionBoundary) {
                     addDraft(sentences, buffer, segmentStart, lastEnd);
                     buffer.setLength(0);
                     words = 0;
@@ -1948,7 +1931,9 @@ public class MediaProcessingService {
 
                     // Không ngắt nếu phần đuôi kết thúc bằng từ viết tắt (Mr., Dr., etc.)
                     // hoặc chỉ là 1 từ cảm thán đơn lẻ (Hi., No.)
-                    boolean isProtected = isAbbreviation(tailLastWord) || countWords(tail) < 2;
+                    boolean isProtected = isAbbreviation(tailLastWord) || countWords(tail) < 2
+                            || !com.example.tnenglish.mediacore.SpokenTextNormalizer.canSplitBetween(
+                                    buffer + " " + tail,text.substring(internalParts[0].length()));
 
                     if (!isProtected) {
                         buffer.append(" ").append(tail);
@@ -1968,9 +1953,11 @@ public class MediaProcessingService {
                         words = countWords(remainder);
                         lastEnd = cue.endTime();
 
+                        String nextText=segIdx+1<segments.size() ? cleanText(segments.get(segIdx+1).cue().text()) : "";
                         if (hasTerminalPunctuation(remainder)
                                 && !isAbbreviation(getLastWord(remainder))
-                                && !(deferLengthSplitToPostAlignment && isStandaloneNumberedHeader(remainder))) {
+                                && !(deferLengthSplitToPostAlignment && isStandaloneNumberedHeader(remainder))
+                                && com.example.tnenglish.mediacore.SpokenTextNormalizer.canSplitBetween(remainder,nextText)) {
                             addDraft(sentences, buffer, segmentStart, lastEnd);
                             buffer.setLength(0);
                             words = 0;
@@ -2024,7 +2011,8 @@ public class MediaProcessingService {
                 }
             }
 
-            if (shouldSplit) {
+            String nextText=segIdx+1<segments.size() ? cleanText(segments.get(segIdx+1).cue().text()) : "";
+            if (shouldSplit && com.example.tnenglish.mediacore.SpokenTextNormalizer.canSplitBetween(buffer.toString(),nextText)) {
                 addDraft(sentences, buffer, segmentStart, lastEnd);
                 buffer.setLength(0);
                 words = 0;

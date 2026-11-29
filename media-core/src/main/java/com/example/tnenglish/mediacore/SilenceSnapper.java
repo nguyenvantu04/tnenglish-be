@@ -145,7 +145,8 @@ public final class SilenceSnapper {
         }
         boolean hasSilences = silences != null && !silences.isEmpty();
         boolean hasPcm = pcm16k != null && pcm16k.length >= RMS_WINDOW_SAMPLES * 4;
-        if (bounds.size() < 2 || (!hasSilences && !hasPcm)) {
+        // Bài chỉ có một câu vẫn cần sửa âm đuôi bằng PCM ở bước refinement bên dưới.
+        if (bounds.isEmpty() || (!hasSilences && !hasPcm)) {
             return out;
         }
 
@@ -243,11 +244,97 @@ public final class SilenceSnapper {
             out.set(i + 1, new Bounds(round(newStart), out.get(i + 1).end()));
         }
 
+        if (hasPcm) {
+            refineQuietBoundaries(out, bounds, pcm16k);
+        }
         if (keepIntro && !out.isEmpty()) {
             out.set(0, new Bounds(0.0, out.get(0).end()));
         }
         enforceOrder(out);
         return out;
+    }
+
+    /**
+     * CTC đánh dấu vùng ký tự, không phải toàn bộ âm thanh của từ. Khi Silero gộp hai câu
+     * thành một vùng nói, biên CTC có thể còn nằm trong nguyên âm cuối/đầu (đã gặp ở
+     * "do. It" và "picnics. I"). Chỉ sửa khi tìm được một đoạn PCM thực sự rất nhỏ
+     * trong khe CTC; không dùng đáy tương đối của nhạc nền để đoán một khoảng nghỉ.
+     */
+    private static void refineQuietBoundaries(List<Bounds> out, List<Bounds> original, float[] pcm) {
+        for (int i = 0; i + 1 < out.size(); i++) {
+            Bounds left = out.get(i);
+            Bounds right = out.get(i + 1);
+            Bounds originalLeft = original.get(i);
+            Bounds originalRight = original.get(i + 1);
+            double gap = originalRight.start() - originalLeft.end();
+            // Không nối khoảng nghỉ/nhạc dạo dài, không sửa đầu vào có mốc chồng lấn.
+            if (gap < 0.0 || gap > 1.2) continue;
+            double from = Math.max(left.start() + 0.15, originalLeft.end() - MAX_BACK_SHIFT_SECONDS);
+            double to = Math.min(right.end() - 0.15, originalRight.start() + 0.08);
+            Silence quiet = findQuietRun(pcm, from, to,
+                    (originalLeft.end() + originalRight.start()) / 2.0, originalRight.start());
+            if (quiet == null) continue;
+            double duration = quiet.end() - quiet.start();
+            double end = round(quiet.start() + Math.min(0.05, duration * 0.30));
+            double start = round(quiet.end() - Math.min(0.10, duration * 0.30));
+            if (end < originalLeft.end() - MAX_BACK_SHIFT_SECONDS
+                    || end > originalLeft.end() + MAX_FWD_SHIFT_SECONDS
+                    || start < originalRight.start() - MAX_START_BACK_SHIFT_SECONDS
+                    || start > originalRight.start() + 0.08
+                    || end <= left.start() || start >= right.end()) continue;
+            out.set(i, new Bounds(left.start(), end));
+            out.set(i + 1, new Bounds(start, right.end()));
+        }
+        // Câu cuối không có câu kế để vòng snap tìm khoảng nghỉ; vẫn giữ trọn âm đuôi.
+        if (!out.isEmpty()) {
+            int last = out.size() - 1;
+            Bounds row = out.get(last);
+            Silence quiet = findQuietRun(pcm, row.end(), row.end() + 0.4, row.end(), row.end() + 0.4);
+            if (quiet != null && quiet.start() > row.end()) {
+                double end = round(quiet.start() + Math.min(0.05, (quiet.end() - quiet.start()) * 0.30));
+                out.set(last, new Bounds(row.start(), end));
+            }
+        }
+    }
+
+    /** Content-fenced quiet search for the final shared refinement; not a global padding rule. */
+    public static Silence quietBetween(float[] pcm, double from, double to, double preferred) {
+        return findQuietRun(pcm, from, to, preferred, to);
+    }
+
+    /** Khoảng nhỏ tiếng liên tục >= 40 ms, đồng thời thấp hơn -45 dBFS và 3.5% đỉnh cục bộ. */
+    private static Silence findQuietRun(float[] pcm, double from, double to, double center, double latestStart) {
+        int start = Math.max(0, (int) Math.ceil(from * PCM_SAMPLE_RATE / RMS_HOP_SAMPLES) * RMS_HOP_SAMPLES);
+        int end = Math.min(pcm.length - RMS_WINDOW_SAMPLES, (int) Math.floor(to * PCM_SAMPLE_RATE));
+        if (end - start < RMS_HOP_SAMPLES * 4) return null;
+        double peak = 0.0;
+        int peakStart = Math.max(0, start - PCM_SAMPLE_RATE / 2);
+        int peakEnd = Math.min(pcm.length - RMS_WINDOW_SAMPLES, end + PCM_SAMPLE_RATE / 2);
+        for (int p = peakStart; p <= peakEnd; p += RMS_HOP_SAMPLES) {
+            peak = Math.max(peak, frameRms(pcm, p));
+        }
+        if (peak < 1e-4) return null;
+        double threshold = Math.min(0.005623, peak * 0.035);
+        Silence best = null;
+        double bestScore = -Double.MAX_VALUE;
+        int runStart = -1;
+        for (int p = start; p <= end + RMS_HOP_SAMPLES; p += RMS_HOP_SAMPLES) {
+            boolean quiet = p <= end && frameRms(pcm, p) <= threshold;
+            if (quiet && runStart < 0) runStart = p;
+            if (!quiet && runStart >= 0) {
+                double a = (runStart + RMS_WINDOW_SAMPLES / 2.0) / PCM_SAMPLE_RATE;
+                double b = (p + RMS_WINDOW_SAMPLES / 2.0) / PCM_SAMPLE_RATE;
+                if (b - a >= 0.039 && a <= latestStart) {
+                    double score = b - a - 0.5 * Math.abs((a + b) / 2.0 - center);
+                    if (score > bestScore) {
+                        bestScore = score;
+                        best = new Silence(a, b);
+                    }
+                }
+                runStart = -1;
+            }
+        }
+        return best;
     }
 
     /**

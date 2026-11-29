@@ -55,6 +55,7 @@ public class DictationImplement implements DictationService {
     DictationMapper dictationMapper;
     DictationScorer dictationScorer;
     DictationWordTimingExpander wordTimingExpander;
+    DictationAudioQualityService audioQuality;
     CurrentUserIdProvider currentUserProvider;
     DictationVideoDownloadPublisher videoDownloadPublisher;
     DictationFileStorage fileStorageService;
@@ -166,6 +167,8 @@ public class DictationImplement implements DictationService {
         try {
             String audioUrl = mediaProcessingService.normalizeStagedAudioToCbrMp3(id, staged, "full.mp3");
             lesson.setAudioUrl(audioUrl);
+            audioQuality.invalidateReview(id);
+            lesson.setAudioQualityReport(null);
             lesson = lessonRepository.save(lesson);
             return dictationMapper.toDictationLessonResponse(lesson);
         } finally {
@@ -174,7 +177,36 @@ public class DictationImplement implements DictationService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
+    public DictationLessonResponse uploadLessonThumbnail(Long id, org.springframework.web.multipart.MultipartFile file) {
+        DictationLesson lesson = findActiveOrThrow(id);
+        ensureLessonEditable(lesson);
+
+        String previousThumbnail = lesson.getThumbnailUrl();
+        String storedThumbnail = audioUpload.storeThumbnail(id, file);
+        lesson.setThumbnailUrl(storedThumbnail);
+        lesson = lessonRepository.save(lesson);
+        if (StringUtils.hasText(previousThumbnail) && !previousThumbnail.equals(storedThumbnail)) {
+            deleteStoredFile(previousThumbnail);
+        }
+        return dictationMapper.toDictationLessonResponse(lesson);
+    }
+
+    @Override
+    @Transactional
+    public DictationLessonResponse clearLessonThumbnail(Long id) {
+        DictationLesson lesson = findActiveOrThrow(id);
+        ensureLessonEditable(lesson);
+
+        String previousThumbnail = lesson.getThumbnailUrl();
+        lesson.setThumbnailUrl(null);
+        lesson = lessonRepository.save(lesson);
+        deleteStoredFile(previousThumbnail);
+        return dictationMapper.toDictationLessonResponse(lesson);
+    }
+
+    @Override
+    @Transactional
     public Map<String, Object> uploadManualSentenceAudio(Long id, org.springframework.web.multipart.MultipartFile file) {
         DictationLesson lesson = findActiveOrThrow(id);
         ensureLessonEditable(lesson);
@@ -197,11 +229,15 @@ public class DictationImplement implements DictationService {
         DictationLesson lesson = findActiveOrThrow(id);
         ensureLessonEditable(lesson);
 
+        String originalContent=audioQuality.contentFingerprint(lesson);
+        List<String> originalSentenceAudio=lesson.getSentences().stream().map(DictationSentence::getAudioUrl).toList();
+        String originalYoutube=lesson.getYoutubeUrl();
         dictationMapper.updateDictationLesson(request, lesson);
 
         if (request.youtubeUrl() != null) {
             lesson.setYoutubeUrl(normalizeOptionalYoutubeUrl(request.youtubeUrl()));
         }
+        if (!java.util.Objects.equals(originalYoutube,lesson.getYoutubeUrl())) lesson.setAudioQualityReport(null);
 
         // Chủ đề (tuỳ chọn): null = giữ nguyên chủ đề cũ
         if (request.categoryId() != null) {
@@ -240,6 +276,12 @@ public class DictationImplement implements DictationService {
             lesson.getSentences().add(sentence);
         }
 
+        // An unchanged save or metadata edit must not undo a listening approval.
+        boolean audioContentChanged=!originalContent.equals(audioQuality.contentFingerprint(lesson))
+                || !originalSentenceAudio.equals(lesson.getSentences().stream().map(DictationSentence::getAudioUrl).toList())
+                || !java.util.Objects.equals(originalYoutube,lesson.getYoutubeUrl());
+        if (audioContentChanged) audioQuality.invalidateReview(id);
+
         if (lesson.getStatus() == DictationStatus.FAILED && !lesson.getSentences().isEmpty()) {
             lesson.setStatus(DictationStatus.DRAFT);
         }
@@ -248,6 +290,9 @@ public class DictationImplement implements DictationService {
     }
 
     private void ensureLessonEditable(DictationLesson lesson) {
+        if (lesson.getStatus() == DictationStatus.PUBLISHED)
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                    "Ngừng xuất bản trước khi biên tập nội dung hoặc thay audio");
         if (lesson.getStatus() == DictationStatus.PROCESSING) {
             throw new AppException(DictationErrorCode.DICTATION_LESSON_PROCESSING);
         }
@@ -309,11 +354,16 @@ public class DictationImplement implements DictationService {
             throw new AppException(DictationErrorCode.DICTATION_LESSON_PROCESSING);
         }
 
+        if (lesson.getStatus() == DictationStatus.PUBLISHED) {
+            throw new AppException(DictationErrorCode.DICTATION_LESSON_PUBLISHED);
+        }
+
         if (resultRepository.countBySentenceLessonId(lesson.getId()) > 0) {
             throw new AppException(DictationErrorCode.DICTATION_LESSON_HAS_SUBMISSIONS);
         }
 
         deleteStoredFile(lesson.getAudioUrl());
+        deleteStoredFile(lesson.getThumbnailUrl());
         if (lesson.getSentences() != null) {
             lesson.getSentences().stream()
                     .map(DictationSentence::getAudioUrl)
@@ -334,7 +384,7 @@ public class DictationImplement implements DictationService {
     @Override
     @Transactional
     public DictationLessonResponse updateStatus(Long id, DictationStatus status) {
-        DictationLesson lesson = lessonRepository.findById(id)
+        DictationLesson lesson = lessonRepository.findForUpdate(id)
                 .orElseThrow(() -> new AppException(DictationErrorCode.DICTATION_LESSON_NOT_FOUND));
         if (status == DictationStatus.PUBLISHED) {
             boolean hasSentences = lesson.getSentences() != null && !lesson.getSentences().isEmpty();
@@ -345,6 +395,7 @@ public class DictationImplement implements DictationService {
             if (!hasSentences || (!hasLessonMedia && !allSentencesHaveAudio)) {
                 throw new AppException(DictationErrorCode.DICTATION_PUBLISH_INCOMPLETE);
             }
+            audioQuality.requirePublishable(lesson);
         }
         lesson.setStatus(status);
         return dictationMapper.toDictationLessonResponse(lessonRepository.save(lesson));
@@ -586,7 +637,7 @@ public class DictationImplement implements DictationService {
     }
 
     private DictationLesson findActiveOrThrow(Long id) {
-        return lessonRepository.findById(id)
+        return lessonRepository.findForUpdate(id)
                 .orElseThrow(() -> new AppException(DictationErrorCode.DICTATION_LESSON_NOT_FOUND));
     }
 

@@ -17,10 +17,22 @@ services:
   dictation:
     url: ${DICTATION_SERVICE_URL:http://localhost:8084}
   vocabulary:
-    # Chưa chuyển writer. Chỉ namespace mới /vocabulary/** đi tới service này.
+    # Vocabulary service sở hữu các API từ vựng sau cutover.
     url: ${VOCABULARY_SERVICE_URL:http://localhost:8085}
   speaking:
     url: ${SPEAKING_SERVICE_URL:http://localhost:8086}
+  reading:
+    url: ${READING_SERVICE_URL:http://localhost:8087}
+    admin-enabled: true
+    learner-enabled: true
+  writing:
+    url: ${WRITING_SERVICE_URL:http://localhost:8088}
+    admin-enabled: true
+    learner-enabled: true
+
+app:
+  cors:
+    allowed-origins: http://localhost:4200
 
 management:
   endpoints:

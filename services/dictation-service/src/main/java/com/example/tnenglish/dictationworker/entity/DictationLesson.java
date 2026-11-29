@@ -41,6 +41,10 @@ public class DictationLesson {
     @Column(name = "thumbnail_url", length = 500)
     String thumbnailUrl;
 
+    /** Versioned content/media fingerprint + acoustic review issues; never returned to learners. */
+    @Column(name = "audio_quality_report", columnDefinition = "nvarchar(max)")
+    String audioQualityReport;
+
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     Level level;

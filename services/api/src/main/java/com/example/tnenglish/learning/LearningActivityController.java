@@ -34,6 +34,14 @@ public class LearningActivityController {
     private final String vocabularyUrl;
     private final String speakingUrl;
     private final String speakingToken;
+    @Value("${app.learning.reading-url:http://localhost:8087}")
+    private String readingUrl;
+    @Value("${app.learning.reading-enabled:true}")
+    private boolean readingEnabled;
+    @Value("${app.learning.writing-url:http://localhost:8088}")
+    private String writingUrl;
+    @Value("${app.learning.writing-enabled:true}")
+    private boolean writingEnabled;
     private final TransactionTemplate accountingTransaction;
 
     public LearningActivityController(JdbcTemplate jdbc, CurrentUserProvider users,
@@ -60,6 +68,16 @@ public class LearningActivityController {
             try { UUID.fromString(body.contentRef()); }
             catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY); }
             path = vocabularyUrl + "/vocabulary/me/sessions/" + body.contentRef();
+        } else if ("READING".equals(body.skill())) {
+            if (!readingEnabled) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+            try { UUID.fromString(body.contentRef()); }
+            catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY); }
+            path = readingUrl + "/reading/me/attempts/" + body.contentRef() + "/activity-access";
+        } else if ("WRITING".equals(body.skill())) {
+            if (!writingEnabled) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+            try { UUID.fromString(body.contentRef()); }
+            catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY); }
+            path = writingUrl + "/writing/me/activity-contexts/" + body.contentRef() + "/access";
         } else if ("SPEAKING".equals(body.skill())) {
             try { UUID.fromString(body.contentRef()); }
             catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY); }
@@ -72,6 +90,11 @@ public class LearningActivityController {
             var call = contentClient.get().uri(path).header("Authorization", request.getHeader("Authorization"));
             if ("SPEAKING".equals(body.skill())) call = call.header("X-Speaking-User", users.getCurrentUserId()).header("X-Internal-Token", speakingToken);
             call.retrieve().toBodilessEntity();
+        } catch (org.springframework.web.client.HttpClientErrorException ex) {
+            if ("READING".equals(body.skill()) || "WRITING".equals(body.skill())) {
+                throw new ResponseStatusException(ex.getStatusCode(), "Learning activity is not available");
+            }
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Không thể xác minh nội dung học");
         } catch (RestClientException ex) {
             // Do not turn denied, deleted, unpublished or unavailable content into a successful clock.
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Không thể xác minh nội dung học");
@@ -85,7 +108,7 @@ public class LearningActivityController {
                 "message", error.getReason() == null ? "Activity request rejected" : error.getReason()));
     }
 
-    public record Start(@NotBlank @Pattern(regexp = "DICTATION|SHADOWING|VOCABULARY|SPEAKING") String skill,
+    public record Start(@NotBlank @Pattern(regexp = "DICTATION|SHADOWING|VOCABULARY|SPEAKING|READING|WRITING") String skill,
                         @NotBlank @Pattern(regexp = "[A-Za-z0-9-]{1,64}") String contentRef) {}
     public record Tick(@NotNull @Min(0) @Max(14400) Integer activeSeconds) {}
     /** activeSeconds is credited time; processedSeconds acknowledges even uncredited overlap. */
@@ -143,8 +166,14 @@ public class LearningActivityController {
     }
 
     @PutMapping("/sessions/{id}")
-    public ApiResponse<Receipt> tick(@PathVariable UUID id, @Valid @RequestBody Tick body) {
+    public ApiResponse<Receipt> tick(@PathVariable UUID id, @Valid @RequestBody Tick body, HttpServletRequest request) {
         String user = users.getCurrentUserId();
+        // Recheck Reading outside accounting locks: a submitted/withdrawn attempt cannot keep an old clock running.
+        var receipts = jdbc.queryForList("SELECT skill,content_ref FROM learning_active_sessions WHERE id=? AND user_id=?", id.toString(), user);
+        if (receipts.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        var receipt = receipts.getFirst();
+        if ("READING".equals(receipt.get("skill")) || "WRITING".equals(receipt.get("skill")))
+            requireAccessible(new Start(receipt.get("skill").toString(), receipt.get("content_ref").toString()), request);
         return accountingTransaction.execute(status -> accountReceipt(id, body, user));
     }
 

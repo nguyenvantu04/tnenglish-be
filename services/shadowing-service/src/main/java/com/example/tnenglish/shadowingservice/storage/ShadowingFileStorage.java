@@ -10,7 +10,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import com.example.tnenglish.shadowingservice.service.RecordingAudioInspector;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -58,8 +59,8 @@ public class ShadowingFileStorage {
      * @return tên file đã lưu (UUID + đuôi gốc).
      */
     public StoredAudio store(MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw new IllegalArgumentException("File ghi âm trống");
+        if (file == null || file.isEmpty() || file.getSize() > RecordingAudioInspector.MAX_BYTES) {
+            throw new IllegalArgumentException("File ghi âm phải có dữ liệu và không vượt quá 20 MB");
         }
         String normalizedType = normalizeContentType(file.getContentType());
         if (normalizedType == null || !allowedTypes.contains(normalizedType)) {
@@ -68,13 +69,28 @@ public class ShadowingFileStorage {
 
         String ext = extensionOf(normalizedType, file.getOriginalFilename());
         String storedName = UUID.randomUUID() + ext;
+        Path target = rootDir.resolve(storedName);
+        boolean retained = false;
         try {
-            Path target = rootDir.resolve(storedName);
-            Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+            try (var input = file.getInputStream(); var output = Files.newOutputStream(target, StandardOpenOption.CREATE_NEW)) {
+                byte[] buffer = new byte[65536];
+                long total = 0;
+                int n;
+                while ((n = input.read(buffer)) != -1) {
+                    total += n;
+                    if (total > RecordingAudioInspector.MAX_BYTES)
+                        throw new IllegalArgumentException("File ghi âm vượt quá 20 MB");
+                    output.write(buffer, 0, n);
+                }
+                if (total == 0) throw new IllegalArgumentException("File ghi âm trống");
+            }
+            retained = true;
             return new StoredAudio(storedName, normalizedType);
         } catch (IOException e) {
-            log.error("Lưu file ghi âm thất bại: {}", e.getMessage());
+            log.error("Lưu file ghi âm thất bại");
             throw new IllegalStateException("Không thể lưu file ghi âm", e);
+        } finally {
+            if (!retained) delete(storedName);
         }
     }
 
@@ -116,15 +132,7 @@ public class ShadowingFileStorage {
     }
 
     private static String extensionOf(String normalizedType, String originalFilename) {
-        if (originalFilename != null) {
-            int dot = originalFilename.lastIndexOf('.');
-            if (dot >= 0 && dot < originalFilename.length() - 1) {
-                String ext = originalFilename.substring(dot + 1).toLowerCase(Locale.ROOT);
-                if (ext.matches("[a-z0-9]{1,5}")) {
-                    return "." + ext;
-                }
-            }
-        }
+        // Không tin tên file client: cả hai luồng dùng MIME chuẩn, inspector xác minh nội dung thực.
         return switch (normalizedType) {
             case "audio/webm" -> ".webm";
             case "audio/mp4", "audio/x-m4a", "audio/m4a" -> ".m4a";

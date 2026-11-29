@@ -143,13 +143,14 @@ public class ShadowingImportService {
                 }
             }
 
-            List<MediaSentence> sentences = pipeline.transcribeAndAlign(audioOutput, activeConfig, true);
+            var checked = pipeline.transcribeAndAlignChecked(audioOutput, activeConfig, true);
+            List<MediaSentence> sentences = checked.sentences();
             if (sentences.isEmpty()) {
                 throw new IllegalStateException("Không tách được câu hợp lệ nào từ audio");
             }
 
             String audioUrl = "/shadowing/catalog-media/lesson-" + lessonId + "/full.mp3";
-            catalog.completeImportedLesson(lessonId, audioUrl, thumbnailUrl, sentences, message.actor());
+            catalog.completeImportedLesson(lessonId, audioUrl, thumbnailUrl, sentences, message.actor(), checked.quality());
             log.info("Shadowing import lesson {} hoàn tất với {} câu (đã lưu DRAFT kèm word_timings)",
                     lessonId, sentences.size());
         } catch (Exception e) {

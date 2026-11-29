@@ -34,7 +34,7 @@ spring:
     username: ${RABBITMQ_USERNAME:guest}
     password: ${RABBITMQ_PASSWORD:guest}
     publisher-confirm-type: correlated
-    # Reports are disabled in this demo; do not start broker listeners.
+    # Report xử lý nội bộ khi listener tắt; không bắt buộc đổi sang RabbitMQ.
     publisher-returns: true
     template:
       mandatory: true
@@ -57,6 +57,15 @@ tnenglish:
   exception-handler:
     enabled: true
 app:
+  ai-monitoring:
+    enabled: ${APP_AI_MONITORING_ENABLED:true}
+  ai-registry:
+    enabled: ${APP_AI_REGISTRY_ENABLED:true}
+    owner-url: ${AI_REGISTRY_OWNER_URL:http://localhost:8081}
+    service-token: "+S62SCeYTW8or/4mpA6RId0kkowTVoFRysed6yPwh3U="
+    # Khóa dùng chung; giữ bí mật repository và bản sao lưu.
+    # Không thay khóa nếu chưa có kế hoạch chuyển đổi dữ liệu.
+    encryption-key: "a7pXgTwx5qQeZWek938vVGbflVYSQP3/tslLTc6iQnI="
   speaking:
     # DEMO ONLY: real local credentials inline at owner request.
     # Do not publish this source/JAR; rotate keys before any public sharing.
@@ -72,15 +81,17 @@ app:
         QgbU4XSCctSxoxWNP8auGBUDhUzWa8kezMSN6IYB7oEo78-PwJMG_c9gJ1CfZlbj
       agent-name: "tnenglish-speaking"
       model: "gemini-2.5-flash-native-audio-preview-12-2025"
-    # No configured STT/text/TTS providers for this demo route.
-    turn-based-enabled: false
+    # Bật hội thoại theo lượt bằng text/Groq; ElevenLabs cần key + voice riêng.
+    turn-based-enabled: true
     reports-enabled: true
     new-sessions-enabled: true
     daily-quota-seconds: 1800
     retention-days: 30
     gemini-api-key: "AQ.Ab8RN6JIQbNN2ZeqloF0E7CxCcpXtKBq_kP0rRnZPTFol_sbRw"
     gemini-model: "gemini-2.5-flash-native-audio-preview-12-2025"
-    groq-api-key: ${GROQ_API_KEY:}
+    groq-api-key: "${GROQ_API_KEY:gsk_j8szJuDkTCS3mSvc23Z4WGdyb3FYaXmTUdhruQe\
+      QyJdAQkruWYcv}"
+    groq-model: ${GROQ_WHISPER_MODEL:whisper-large-v3-turbo}
     # Provider chuẩn OpenAI-compatible cho nhận xét & Giáo viên AI.
     # Gemini Live ở trên chỉ dùng cho hội thoại giọng nói realtime.
     # Hỗ trợ bất kỳ endpoint OpenAI-compatible (HTTPS hoặc localhost).
@@ -88,6 +99,7 @@ app:
     text-base-url: ${SPEAKING_TEXT_BASE_URL:http://localhost:8317/v1}
     text-api-key: ${SPEAKING_TEXT_API_KEY:sk-cpa123456}
     text-model: ${SPEAKING_TEXT_MODEL:gpt-6.1-sol}
+    # Chưa có thông tin ElevenLabs trong cấu hình sẵn: để trống, không điền key giả.
     eleven-labs-api-key: ${ELEVENLABS_API_KEY:}
     eleven-labs-voice: ${SPEAKING_ELEVENLABS_VOICE:}
     auth-base-url: "http://localhost:8083"
@@ -96,6 +108,7 @@ app:
     topics-base-url: "http://localhost:8081"
     topics-token: >-
       OBRqlQtsWo9cLDS84HhPlTAbtjTPvkolOZrBwJsePmozCqYLp3OrbeuzK7bU4NIM
+    upload-dir: ${SPEAKING_UPLOAD_ROOT:${APP_UPLOAD_ROOT:./uploads}}/speaking
 management:
   health:
     rabbit:

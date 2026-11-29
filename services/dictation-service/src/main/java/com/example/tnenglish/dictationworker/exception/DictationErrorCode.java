@@ -21,6 +21,9 @@ public enum DictationErrorCode implements ErrorCodeContract {
     DICTATION_PUBLISH_INCOMPLETE(10015, "Cần ít nhất 1 câu và nguồn audio/YouTube trước khi xuất bản", HttpStatus.BAD_REQUEST),
     DICTATION_SETTINGS_INVALID(10016, "Cấu hình Chính tả không hợp lệ", HttpStatus.BAD_REQUEST),
     DICTATION_SETTINGS_CONFLICT(10017, "Cấu hình đã được người khác cập nhật. Vui lòng tải lại trước khi lưu", HttpStatus.CONFLICT),
+    DICTATION_THUMBNAIL_UPLOAD_INVALID(10018, "Ảnh bìa phải là PNG, JPG hoặc WebP, có nội dung và không quá 5 MB", HttpStatus.BAD_REQUEST),
+    DICTATION_THUMBNAIL_UPLOAD_FAILED(10019, "Không lưu được ảnh bìa, vui lòng thử lại", HttpStatus.INTERNAL_SERVER_ERROR),
+    DICTATION_LESSON_PUBLISHED(10020, "Bài nghe đang xuất bản, vui lòng gỡ xuất bản trước khi xóa", HttpStatus.CONFLICT),
     UNAUTHENTICATED(9001, "Bạn cần đăng nhập để thực hiện thao tác này", HttpStatus.UNAUTHORIZED),
     FORBIDDEN(9002, "Bạn không có quyền truy cập tài nguyên này", HttpStatus.FORBIDDEN);
 

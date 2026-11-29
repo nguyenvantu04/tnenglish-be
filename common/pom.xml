@@ -21,6 +21,12 @@
     </properties>
 
     <dependencies>
+        <!-- Decorator telemetry cho LLM, không thay transport hoặc nghiệp vụ của consumer. -->
+        <dependency>
+            <groupId>com.example</groupId>
+            <artifactId>tnenglish-ai-core</artifactId>
+            <version>0.0.1-SNAPSHOT</version>
+        </dependency>
         <!-- Cơ chế auto-configuration cho các service tiêu thụ thư viện. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -30,6 +36,11 @@
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-jdbc</artifactId>
+        </dependency>
+        <!-- Chốt cấu hình AI theo ranh giới request/job bằng Spring AOP. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-aop</artifactId>
         </dependency>
         <!-- Security dùng chung: stateless JWT resource server (HS512). -->
         <dependency>

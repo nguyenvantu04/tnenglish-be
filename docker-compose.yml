@@ -1,0 +1,573 @@
+networks:
+  tnenglish-net:
+    name: tnenglish-net
+    driver: bridge
+
+volumes:
+  mssql_data:
+    name: tnenglish_mssql_data
+  redis_data:
+    name: tnenglish_redis_data
+  rabbitmq_data:
+    name: tnenglish_rabbitmq_data
+
+# Secrets local đã có sẵn, không copy vào image. Không công khai thư mục .local.
+secrets:
+  livekit-api-key:
+    file: ./.local/secrets/livekit-api-key
+  livekit-api-secret:
+    file: ./.local/secrets/livekit-api-secret
+  speaking-agent-token:
+    file: ./.local/secrets/speaking-agent-token
+
+services:
+  # Media plane dùng chung định nghĩa với stack Speaking chạy riêng.
+  livekit:
+    extends:
+      file: ./services/speaking-agent/docker-compose.livekit.yml
+      service: livekit
+    networks:
+      - tnenglish-net
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    profiles: ["app", "full"]
+    volumes:
+      - ./.local/secrets/livekit.yaml:/etc/livekit.yaml:ro
+
+  worker:
+    extends:
+      file: ./services/speaking-agent/docker-compose.livekit.yml
+      service: worker
+    profiles: ["app", "full"]
+    build:
+      context: ./services/speaking-agent
+      dockerfile: Dockerfile
+    environment:
+      SPEAKING_SERVICE_URL: http://speaking-service:8086
+      SPEAKING_ALLOW_DOCKER_HOST: "false"
+      SPEAKING_BACKEND_TRUSTED_HTTP_ORIGIN: http://speaking-service:8086
+    depends_on:
+      speaking-service:
+        condition: service_started
+
+  # =========================================================================
+  # PHẦN 1: HẠ TẦNG (Mặc định chạy khi gõ 'docker compose up -d')
+  # =========================================================================
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: tnenglish-sqlserver
+    restart: unless-stopped
+    networks:
+      - tnenglish-net
+    ports:
+      - "127.0.0.1:${MSSQL_PORT:-1433}:1433"
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-123456a@}"
+      MSSQL_PID: "Express"
+    volumes:
+      - mssql_data:/var/opt/mssql
+    healthcheck:
+      test:
+        - "CMD-SHELL"
+        - >-
+          /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa
+          -P "$$MSSQL_SA_PASSWORD" -C -b -Q 'SELECT 1' || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  # Khởi tạo tự động 8 database riêng biệt cho các microservices
+  sqlserver-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: tnenglish-sqlserver-init
+    restart: "no"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    networks:
+      - tnenglish-net
+    volumes:
+      - ./docker/sqlserver/init-databases.sql:/init-databases.sql:ro
+    entrypoint:
+      - /bin/bash
+      - -c
+      - >-
+        echo '=== [sqlserver-init] Kiem tra & khoi tao 8 database... ===' &&
+        /opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa
+        -P "$$MSSQL_SA_PASSWORD" -C -b -i /init-databases.sql &&
+        echo '=== [sqlserver-init] Hoan tat chuan bi co so du lieu! ==='
+    environment:
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-123456a@}"
+
+  redis:
+    image: redis:7-alpine
+    container_name: tnenglish-redis
+    restart: unless-stopped
+    networks:
+      - tnenglish-net
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: tnenglish-rabbitmq
+    restart: unless-stopped
+    networks:
+      - tnenglish-net
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MGMT_PORT:-15672}:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: "${RABBITMQ_USER:-guest}"
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASS:-guest}"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_port_connectivity"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # =========================================================================
+  # PHẦN 2: BACKEND MICROSERVICES (Chạy bằng --profile app hoặc full)
+  # =========================================================================
+
+  gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    container_name: tnenglish-gateway
+    profiles: ["app", "full"]
+    restart: unless-stopped
+    networks:
+      - tnenglish-net
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    environment:
+      SERVER_PORT: 8080
+      API_SERVICE_URL: http://api:8081
+      SHADOWING_SERVICE_URL: http://shadowing-service:8082
+      AUTH_SERVICE_URL: http://auth-service:8083
+      DICTATION_SERVICE_URL: http://dictation-service:8084
+      VOCABULARY_SERVICE_URL: http://vocabulary-service:8085
+      SPEAKING_SERVICE_URL: http://speaking-service:8086
+      READING_SERVICE_URL: http://reading-service:8087
+      WRITING_SERVICE_URL: http://writing-service:8088
+    depends_on:
+      - auth-service
+      - api
+
+  auth-service:
+    build:
+      context: ./services/auth-service
+      dockerfile: Dockerfile
+    container_name: tnenglish-auth-service
+    profiles: ["app", "full"]
+    restart: unless-stopped
+    networks:
+      - tnenglish-net
+    ports:
+      - "127.0.0.1:${AUTH_PORT:-8083}:8083"
+    environment:
+      SERVER_PORT: 8083
+      SPRING_DATASOURCE_URL: >-
+        jdbc:sqlserver://sqlserver:1433;databaseName=${DB_NAME_AUTH:-tnenglish_auth};encrypt=false;trustServerCertificate=true
+      AUTH_DB_USERNAME: sa
+      AUTH_DB_PASSWORD: "${MSSQL_SA_PASSWORD:-123456a@}"
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY}"
+      INTERNAL_API_TOKEN: "${INTERNAL_API_TOKEN}"
+      ADMIN_EMAIL: "${ADMIN_EMAIL:-admin@tnenglish.com}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-Admin123456@}"
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID}"
+      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET}"
+      OAUTH_FRONTEND_REDIRECT_URL: "${OAUTH_FRONTEND_REDIRECT_URL}"
+    depends_on:
+      sqlserver-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  api:
+    build:
+      context: ./services/api
+      dockerfile: Dockerfile
+    container_name: tnenglish-api
+    profiles: ["app", "full"]
+    restart: unless-stopped
+    networks:
+      - tnenglish-net
+    ports:
+      - "127.0.0.1:${API_PORT:-8081}:8081"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      APP_AI_REGISTRY_ENABLED: "${AI_REGISTRY_ENABLED:-false}"
+      APP_AI_MONITORING_ENABLED: "${AI_MONITORING_ENABLED:-false}"
+      TNENGLISH_AI_TRUSTED_HTTP_ORIGINS: >-
+        ${AI_TRUSTED_HTTP_ORIGINS:-http://host.docker.internal:8317}
+      APP_LEARNING_DICTATION_URL: http://dictation-service:8084
+      APP_LEARNING_VOCABULARY_URL: http://vocabulary-service:8085
+      APP_LEARNING_SPEAKING_URL: http://speaking-service:8086
+      APP_LEARNING_READING_URL: http://reading-service:8087
+      APP_LEARNING_WRITING_URL: http://writing-service:8088
+      SERVER_PORT: 8081
+      SPRING_DATASOURCE_URL: >-
+        jdbc:sqlserver://sqlserver:1433;databaseName=${DB_NAME_CORE:-tnenglish};encrypt=false;trustServerCertificate=true
+      SPRING_DATASOURCE_USERNAME: sa
+      SPRING_DATASOURCE_PASSWORD: "${MSSQL_SA_PASSWORD:-123456a@}"
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY}"
+      # API đọc jwt.secret-key; biến này cũng giữ key dùng chung với Auth.
+      AUTH_SERVICE_URL: http://auth-service:8083
+      INTERNAL_API_TOKEN: "${INTERNAL_API_TOKEN}"
+      APP_TOPICS_INTERNAL_TOKEN: >-
+        ${TOPICS_INTERNAL_TOKEN}
+      TOPICS_INTERNAL_TOKEN: "${TOPICS_INTERNAL_TOKEN}"
+      PAYOS_CLIENT_ID: "${PAYOS_CLIENT_ID}"
+      PAYOS_API_KEY: "${PAYOS_API_KEY}"
+      PAYOS_CHECKSUM_KEY: "${PAYOS_CHECKSUM_KEY}"
+      APP_UPLOAD_ROOT: /app/uploads
+    volumes:
+      - ./uploads:/app/uploads
+    depends_on:
+      sqlserver-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+
+  dictation-service:
+    build:
+      context: ./services/dictation-service
+      dockerfile: Dockerfile
+    container_name: tnenglish-dictation-service
+    profiles: ["app", "full"]
+    restart: unless-stopped
+    networks:
+      - tnenglish-net
+    ports:
+      - "127.0.0.1:${DICTATION_PORT:-8084}:8084"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      APP_AI_REGISTRY_ENABLED: "${AI_REGISTRY_ENABLED:-false}"
+      APP_AI_MONITORING_ENABLED: "${AI_MONITORING_ENABLED:-false}"
+      TNENGLISH_AI_TRUSTED_HTTP_ORIGINS: >-
+        ${AI_TRUSTED_HTTP_ORIGINS:-http://host.docker.internal:8317}
+      APP_AI_REGISTRY_OWNER_URL: http://api:8081
+      APP_AI_REGISTRY_OWNER_TRUSTED_HTTP_ORIGIN: http://api:8081
+      APP_SHARED_PRACTICE_DICTATION_ROOT: /app/uploads/dictation
+      APP_SHARED_PRACTICE_SHADOWING_ROOT: /app/uploads/shadowing/catalog
+      APP_SHARED_PRACTICE_VAULT: /app/private-media/practice-content
+      YT_DLP_JS_RUNTIMES: node
+      DICTATION_FORCED_ALIGNMENT_MODEL: /app/models/wav2vec2-base-960h-quantized.onnx
+      SERVER_PORT: 8084
+      SPRING_DATASOURCE_URL: >-
+        jdbc:sqlserver://sqlserver:1433;databaseName=${DB_NAME_DICTATION:-tnenglish_dictation};encrypt=false;trustServerCertificate=true
+      DICTATION_DB_USERNAME: sa
+      DICTATION_DB_PASSWORD: "${MSSQL_SA_PASSWORD:-123456a@}"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: "${RABBITMQ_USER:-guest}"
+      RABBITMQ_PASSWORD: "${RABBITMQ_PASS:-guest}"
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY}"
+      TOPICS_OWNER_URL: http://api:8081
+      TOPICS_INTERNAL_TOKEN: "${TOPICS_INTERNAL_TOKEN}"
+      GROQ_API_KEY: "${GROQ_API_KEY}"
+      GROQ_WHISPER_MODEL: >-
+        ${GROQ_WHISPER_MODEL:-whisper-large-v3-turbo}
+      GROQ_TRANSCRIPTION_URL: "${GROQ_TRANSCRIPTION_URL}"
+      APP_UPLOAD_ROOT: /app/uploads
+    volumes:
+      - ./uploads:/app/uploads
+      - ./private-media:/app/private-media
+      - ./models:/app/models:ro
+    depends_on:
+      api:
+        condition: service_started
+      sqlserver-init:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+
+  shadowing-service:
+    build:
+      context: ./services/shadowing-service
+      dockerfile: Dockerfile
+    container_name: tnenglish-shadowing-service
+    profiles: ["app", "full"]
+    restart: unless-stopped
+    networks:
+      - tnenglish-net
+    ports:
+      - "127.0.0.1:${SHADOWING_PORT:-8082}:8082"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      APP_AI_REGISTRY_ENABLED: "${AI_REGISTRY_ENABLED:-false}"
+      APP_AI_MONITORING_ENABLED: "${AI_MONITORING_ENABLED:-false}"
+      TNENGLISH_AI_TRUSTED_HTTP_ORIGINS: >-
+        ${AI_TRUSTED_HTTP_ORIGINS:-http://host.docker.internal:8317}
+      APP_AI_REGISTRY_OWNER_URL: http://api:8081
+      APP_AI_REGISTRY_OWNER_TRUSTED_HTTP_ORIGIN: http://api:8081
+      DICTATION_SERVICE_URL: http://dictation-service:8084
+      PERSONAL_MEDIA_ROOT: /app/private-media/personal
+      GROQ_TRANSCRIPTION_URL: "${GROQ_TRANSCRIPTION_URL}"
+      APP_SHARED_PRACTICE_DICTATION_ROOT: /app/uploads/dictation
+      APP_SHARED_PRACTICE_SHADOWING_ROOT: /app/uploads/shadowing/catalog
+      APP_SHARED_PRACTICE_VAULT: /app/private-media/practice-content
+      YT_DLP_JS_RUNTIMES: node
+      DICTATION_FORCED_ALIGNMENT_MODEL: /app/models/wav2vec2-base-960h-quantized.onnx
+      SERVER_PORT: 8082
+      SPRING_DATASOURCE_URL: >-
+        jdbc:sqlserver://sqlserver:1433;databaseName=${DB_NAME_SHADOWING:-tnenglish_shadowing};encrypt=false;trustServerCertificate=true
+      SPRING_DATASOURCE_USERNAME: sa
+      SPRING_DATASOURCE_PASSWORD: "${MSSQL_SA_PASSWORD:-123456a@}"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: "${RABBITMQ_USER:-guest}"
+      RABBITMQ_PASSWORD: "${RABBITMQ_PASS:-guest}"
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY}"
+      AUTH_SERVICE_URL: http://auth-service:8083
+      INTERNAL_API_TOKEN: "${INTERNAL_API_TOKEN}"
+      AZURE_SPEECH_REGION: "${AZURE_SPEECH_REGION}"
+      AZURE_SPEECH_KEY: "${AZURE_SPEECH_KEY}"
+      GROQ_API_KEY: "${GROQ_API_KEY}"
+      GROQ_WHISPER_MODEL: >-
+        ${GROQ_WHISPER_MODEL:-whisper-large-v3-turbo}
+      APP_UPLOAD_ROOT: /app/uploads
+    volumes:
+      - ./uploads:/app/uploads
+      - ./private-media:/app/private-media
+      - ./models:/app/models
+    depends_on:
+      api:
+        condition: service_started
+      sqlserver-init:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+
+  vocabulary-service:
+    build:
+      context: ./services/vocabulary-service
+      dockerfile: Dockerfile
+    container_name: tnenglish-vocabulary-service
+    profiles: ["app", "full"]
+    restart: unless-stopped
+    networks:
+      - tnenglish-net
+    ports:
+      - "127.0.0.1:${VOCABULARY_PORT:-8085}:8085"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      APP_AI_REGISTRY_ENABLED: "${AI_REGISTRY_ENABLED:-false}"
+      APP_AI_MONITORING_ENABLED: "${AI_MONITORING_ENABLED:-false}"
+      TNENGLISH_AI_TRUSTED_HTTP_ORIGINS: >-
+        ${AI_TRUSTED_HTTP_ORIGINS:-http://host.docker.internal:8317}
+      APP_AI_REGISTRY_OWNER_URL: http://api:8081
+      APP_AI_REGISTRY_OWNER_TRUSTED_HTTP_ORIGIN: http://api:8081
+      VOCABULARY_WORD_LOOKUP_AI_ENABLED: "true"
+      VOCABULARY_WORD_LOOKUP_AI_BASE_URL: "${SPEAKING_TEXT_BASE_URL}"
+      VOCABULARY_WORD_LOOKUP_AI_API_KEY: "${SPEAKING_TEXT_API_KEY}"
+      VOCABULARY_WORD_LOOKUP_AI_MODEL: "${SPEAKING_TEXT_MODEL}"
+      VOCABULARY_INTERNAL_TOKEN: "${INTERNAL_API_TOKEN}"
+      SERVER_PORT: 8085
+      VOCABULARY_DB_URL: >-
+        jdbc:sqlserver://sqlserver:1433;databaseName=${DB_NAME_VOCABULARY:-tnenglish_vocabulary};encrypt=true;trustServerCertificate=true
+      VOCABULARY_DB_USERNAME: sa
+      VOCABULARY_DB_PASSWORD: "${MSSQL_SA_PASSWORD:-123456a@}"
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY}"
+      TOPICS_OWNER_URL: http://api:8081
+      TOPICS_INTERNAL_TOKEN: "${TOPICS_INTERNAL_TOKEN}"
+      AUTH_SERVICE_URL: http://auth-service:8083
+      AUTH_INTERNAL_TOKEN: "${INTERNAL_API_TOKEN}"
+      VOCABULARY_CONTEXT_READING_ENABLED: >-
+        ${VOCABULARY_CONTEXT_READING_ENABLED:-true}
+      VOCABULARY_CONTEXT_READING_BASE_URL: >-
+        ${VOCABULARY_CONTEXT_READING_BASE_URL}
+      VOCABULARY_CONTEXT_READING_API_KEY: >-
+        ${VOCABULARY_CONTEXT_READING_API_KEY}
+      VOCABULARY_CONTEXT_READING_MODEL: >-
+        ${VOCABULARY_CONTEXT_READING_MODEL}
+      APP_UPLOAD_ROOT: /app/uploads
+    volumes:
+      - ./uploads:/app/uploads
+    depends_on:
+      api:
+        condition: service_started
+      sqlserver-init:
+        condition: service_completed_successfully
+      auth-service:
+        condition: service_started
+
+  speaking-service:
+    build:
+      context: ./services/speaking-service
+      dockerfile: Dockerfile
+    container_name: tnenglish-speaking-service
+    profiles: ["app", "full"]
+    restart: unless-stopped
+    networks:
+      - tnenglish-net
+    ports:
+      - "127.0.0.1:${SPEAKING_PORT:-8086}:8086"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      APP_AI_REGISTRY_ENABLED: "${AI_REGISTRY_ENABLED:-false}"
+      APP_AI_MONITORING_ENABLED: "${AI_MONITORING_ENABLED:-false}"
+      TNENGLISH_AI_TRUSTED_HTTP_ORIGINS: >-
+        ${AI_TRUSTED_HTTP_ORIGINS:-http://host.docker.internal:8317}
+      APP_AI_REGISTRY_OWNER_URL: http://api:8081
+      APP_AI_REGISTRY_OWNER_TRUSTED_HTTP_ORIGIN: http://api:8081
+      GROQ_API_KEY: "${GROQ_API_KEY}"
+      ELEVENLABS_API_KEY: "${ELEVENLABS_API_KEY:-}"
+      SPEAKING_ELEVENLABS_VOICE: "${SPEAKING_ELEVENLABS_VOICE:-}"
+      SERVER_PORT: 8086
+      SPEAKING_DB_URL: >-
+        jdbc:sqlserver://sqlserver:1433;databaseName=${DB_NAME_SPEAKING:-tnenglish_speaking};encrypt=true;trustServerCertificate=true
+      SPEAKING_DB_USER: sa
+      SPEAKING_DB_PASSWORD: "${MSSQL_SA_PASSWORD:-123456a@}"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: "${RABBITMQ_USER:-guest}"
+      RABBITMQ_PASSWORD: "${RABBITMQ_PASS:-guest}"
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY}"
+      AUTH_BASE_URL: http://auth-service:8083
+      APP_SPEAKING_WEBRTC_URL: "${LIVEKIT_PUBLIC_URL:-ws://localhost:7880}"
+      APP_SPEAKING_AUTH_BASE_URL: >-
+        http://auth-service:8083
+      APP_SPEAKING_TOPICS_BASE_URL: >-
+        http://api:8081
+      APP_SPEAKING_TOPICS_TOKEN: >-
+        ${TOPICS_INTERNAL_TOKEN}
+      INTERNAL_API_TOKEN: "${INTERNAL_API_TOKEN}"
+      APP_SPEAKING_GEMINI_API_KEY: "${GEMINI_API_KEY}"
+      APP_SPEAKING_GEMINI_MODEL: "${GEMINI_MODEL}"
+      SPEAKING_TEXT_BASE_URL: "${SPEAKING_TEXT_BASE_URL}"
+      SPEAKING_TEXT_API_KEY: "${SPEAKING_TEXT_API_KEY}"
+      SPEAKING_TEXT_MODEL: "${SPEAKING_TEXT_MODEL}"
+      APP_UPLOAD_ROOT: /app/uploads
+    volumes:
+      - ./uploads:/app/uploads
+    depends_on:
+      api:
+        condition: service_started
+      sqlserver-init:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+
+  reading-service:
+    build:
+      context: ./services/reading-service
+      dockerfile: Dockerfile
+    container_name: tnenglish-reading-service
+    profiles: ["app", "full"]
+    restart: unless-stopped
+    networks:
+      - tnenglish-net
+    ports:
+      - "127.0.0.1:${READING_PORT:-8087}:8087"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      APP_AI_REGISTRY_ENABLED: "${AI_REGISTRY_ENABLED:-false}"
+      APP_AI_MONITORING_ENABLED: "${AI_MONITORING_ENABLED:-false}"
+      TNENGLISH_AI_TRUSTED_HTTP_ORIGINS: >-
+        ${AI_TRUSTED_HTTP_ORIGINS:-http://host.docker.internal:8317}
+      APP_AI_REGISTRY_OWNER_URL: http://api:8081
+      APP_AI_REGISTRY_OWNER_TRUSTED_HTTP_ORIGIN: http://api:8081
+      READING_PORT: 8087
+      READING_DATASOURCE_URL: >-
+        jdbc:sqlserver://sqlserver:1433;databaseName=${DB_NAME_READING:-tnenglish_reading};encrypt=true;trustServerCertificate=true
+      READING_DB_USERNAME: sa
+      READING_DB_PASSWORD: "${MSSQL_SA_PASSWORD:-123456a@}"
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY}"
+      READING_AI_ENABLED: "${READING_AI_ENABLED:-true}"
+      READING_AI_BASE_URL: "${READING_AI_BASE_URL}"
+      READING_AI_API_KEY: "${READING_AI_API_KEY}"
+      READING_AI_MODEL: "${READING_AI_MODEL}"
+    depends_on:
+      api:
+        condition: service_started
+      sqlserver-init:
+        condition: service_completed_successfully
+
+  writing-service:
+    build:
+      context: ./services/writing-service
+      dockerfile: Dockerfile
+    container_name: tnenglish-writing-service
+    profiles: ["app", "full"]
+    restart: unless-stopped
+    networks:
+      - tnenglish-net
+    ports:
+      - "127.0.0.1:${WRITING_PORT:-8088}:8088"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      APP_AI_REGISTRY_ENABLED: "${AI_REGISTRY_ENABLED:-false}"
+      APP_AI_MONITORING_ENABLED: "${AI_MONITORING_ENABLED:-false}"
+      TNENGLISH_AI_TRUSTED_HTTP_ORIGINS: >-
+        ${AI_TRUSTED_HTTP_ORIGINS:-http://host.docker.internal:8317}
+      APP_AI_REGISTRY_OWNER_URL: http://api:8081
+      APP_AI_REGISTRY_OWNER_TRUSTED_HTTP_ORIGIN: http://api:8081
+      WRITING_ADDRESS: "0.0.0.0"
+      WRITING_PORT: 8088
+      WRITING_DATASOURCE_URL: >-
+        jdbc:sqlserver://sqlserver:1433;databaseName=${DB_NAME_WRITING:-tnenglish_writing};encrypt=true;trustServerCertificate=true
+      WRITING_DB_USERNAME: sa
+      WRITING_DB_PASSWORD: "${MSSQL_SA_PASSWORD:-123456a@}"
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY}"
+      WRITING_WRITES_ENABLED: >-
+        ${WRITING_WRITES_ENABLED:-true}
+      WRITING_AI_ENABLED: >-
+        ${WRITING_AI_ENABLED:-true}
+      WRITING_WORKER_ENABLED: >-
+        ${WRITING_WORKER_ENABLED:-true}
+      WRITING_AI_BASE_URL: "${WRITING_AI_BASE_URL}"
+      WRITING_AI_API_KEY: "${WRITING_AI_API_KEY}"
+      WRITING_AI_MODEL: "${WRITING_AI_MODEL}"
+    depends_on:
+      api:
+        condition: service_started
+      sqlserver-init:
+        condition: service_completed_successfully
+
+  # =========================================================================
+  # PHẦN 3: FRONTEND ANGULAR (Tùy chọn: chạy khi cần container frontend)
+  # =========================================================================
+
+  frontend:
+    build:
+      context: ../fe-tnenglish
+      dockerfile: Dockerfile
+    container_name: tnenglish-frontend
+    profiles: ["full"]
+    restart: unless-stopped
+    networks:
+      - tnenglish-net
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-4200}:80"
+    depends_on:
+      - gateway

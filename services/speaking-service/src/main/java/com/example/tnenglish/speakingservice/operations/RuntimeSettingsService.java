@@ -19,6 +19,9 @@ import java.util.UUID;
  */
 @Service
 public class RuntimeSettingsService {
+    private com.example.tnenglish.common.ai.AiConnectionRegistry registry;
+    @org.springframework.beans.factory.annotation.Autowired
+    void useRegistry(com.example.tnenglish.common.ai.AiConnectionRegistry registry) { this.registry=registry; }
     private final RuntimeSettingsRepository repository;
     private final AdminAuditRepository audits;
     private final SpeakingProperties properties;
@@ -108,24 +111,33 @@ public class RuntimeSettingsService {
     }
 
     public String textBaseUrl() {
+        var selected=registry==null?null:registry.resolve("speaking.text");
+        if(selected!=null) return selected.baseUrl();
         String dbVal = current().getTextBaseUrl();
         if (dbVal != null && !dbVal.isBlank()) return dbVal.strip();
         return properties.textBaseUrl() == null ? "" : properties.textBaseUrl().strip();
     }
 
     public String textModel() {
+        var selected=registry==null?null:registry.resolve("speaking.text");
+        if(selected!=null) return selected.model();
         String dbVal = current().getTextModel();
         if (dbVal != null && !dbVal.isBlank()) return dbVal.strip();
         return properties.textModel() == null ? "" : properties.textModel().strip();
     }
 
     public String textApiKey() {
+        var selected=registry==null?null:registry.resolve("speaking.text");
+        if(selected!=null) return selected.apiKey();
         String dbVal = current().getTextApiKey();
         if (dbVal != null && !dbVal.isBlank()) return dbVal.strip();
         return properties.textApiKey() == null ? "" : properties.textApiKey().strip();
     }
 
+    public boolean sharedTextSelected() { return registry!=null && registry.resolve("speaking.text")!=null; }
+
     public String textKeySource() {
+        if(sharedTextSelected()) return "SHARED";
         String dbVal = current().getTextApiKey();
         if (dbVal != null && !dbVal.isBlank()) return "DB";
         if (properties.textApiKey() != null && !properties.textApiKey().isBlank()) return "CONFIG";
@@ -138,6 +150,7 @@ public class RuntimeSettingsService {
     }
 
     public String textProviderSource() {
+        if(sharedTextSelected()) return "SHARED";
         if (!textConfigured()) return "NONE";
         return textHasDbOverride() ? "DB" : "CONFIG";
     }
@@ -147,12 +160,16 @@ public class RuntimeSettingsService {
     }
 
     public String realtimeBaseUrl() {
+        var selected=registry==null?null:registry.resolve("speaking.realtime");
+        if(selected!=null) return selected.baseUrl();
         String dbVal = current().getRealtimeBaseUrl();
         if (notBlank(dbVal)) return dbVal.strip();
         return notBlank(properties.geminiEndpoint()) ? properties.geminiEndpoint().strip() : "https://generativelanguage.googleapis.com";
     }
 
     public String realtimeModel() {
+        var selected=registry==null?null:registry.resolve("speaking.realtime");
+        if(selected!=null) return selected.model();
         String dbVal = current().getRealtimeModel();
         if (notBlank(dbVal)) return dbVal.strip();
         if (webrtcEnabled() && notBlank(webRtc.model())) return webRtc.model().strip();
@@ -160,12 +177,15 @@ public class RuntimeSettingsService {
     }
 
     public String realtimeApiKey() {
+        var selected=registry==null?null:registry.resolve("speaking.realtime");
+        if(selected!=null) return selected.apiKey();
         String dbVal = current().getRealtimeApiKey();
         if (notBlank(dbVal)) return dbVal.strip();
         return properties.geminiApiKey() == null ? "" : properties.geminiApiKey().strip();
     }
 
     public String realtimeKeySource() {
+        if(sharedRealtimeSelected()) return "SHARED";
         if (notBlank(current().getRealtimeApiKey())) return "DB";
         if (notBlank(properties.geminiApiKey())) return "CONFIG";
         return "NONE";
@@ -181,11 +201,13 @@ public class RuntimeSettingsService {
     }
 
     public String realtimeProviderSource() {
+        if(sharedRealtimeSelected()) return "SHARED";
         if (!realtimeCredentialsConfigured()) return "NONE";
         return realtimeHasDbOverride() ? "DB" : "CONFIG";
     }
 
     public TextProviderConfig resolveTextProvider(String overrideBaseUrl, String overrideApiKey, String overrideModel) {
+        com.example.tnenglish.common.ai.ProviderCredentialGuard.requireExplicitKey(overrideBaseUrl, textBaseUrl(), overrideApiKey);
         String baseUrl = notBlank(overrideBaseUrl) ? overrideBaseUrl.strip() : textBaseUrl();
         String apiKey = notBlank(overrideApiKey) ? overrideApiKey.strip() : textApiKey();
         String model = notBlank(overrideModel) ? overrideModel.strip() : textModel();
@@ -193,11 +215,40 @@ public class RuntimeSettingsService {
     }
 
     public TextProviderConfig resolveRealtimeProvider(String overrideBaseUrl, String overrideApiKey, String overrideModel) {
+        com.example.tnenglish.common.ai.ProviderCredentialGuard.requireExplicitKey(overrideBaseUrl, realtimeBaseUrl(), overrideApiKey);
         String baseUrl = notBlank(overrideBaseUrl) ? overrideBaseUrl.strip() : realtimeBaseUrl();
         String apiKey = notBlank(overrideApiKey) ? overrideApiKey.strip() : realtimeApiKey();
         String model = notBlank(overrideModel) ? overrideModel.strip() : realtimeModel();
         return new TextProviderConfig(baseUrl, apiKey, model);
     }
+
+    public void requireLocalTextEditable(Patch patch) {
+        if(sharedTextSelected() && (patch.textBaseUrl()!=null || patch.textModel()!=null || patch.textApiKey()!=null
+                || Boolean.TRUE.equals(patch.resetTextProvider()) || Boolean.TRUE.equals(patch.clearTextApiKey())))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"AI_TEXT_MANAGED_CENTRALLY");
+    }
+
+    public void pinConnections(com.fasterxml.jackson.databind.JsonNode snapshot) {
+        if(registry==null || snapshot==null) return;
+        var policy=snapshot.path("conversationPolicy");
+        if(!policy.isObject()) return;
+        Map<String,String> versions=new LinkedHashMap<>();
+        for(String task:List.of("speaking.text","speaking.stt","speaking.tts","speaking.realtime","speaking.livekit"))
+            versions.put(task,policy.path(task+"Version").asText(""));
+        registry.pinVersions(versions);
+    }
+
+    public String connectionVersion(String task) {
+        var selected=registry==null?null:registry.resolve(task);
+        return selected==null?"":selected.versionId();
+    }
+    public String sttModel() { var p=registry==null?null:registry.resolve("speaking.stt");return p==null?properties.groqModel():p.model(); }
+    public String sttProvider() { return connectionVersion("speaking.stt").isEmpty()?"groq":"openai-compatible"; }
+    public String ttsModel() { var p=registry==null?null:registry.resolve("speaking.tts");return p==null?com.example.tnenglish.speakingservice.integration.SpeakingTtsGateway.TURN_TTS_MODEL:p.model(); }
+    public String ttsVoice() { var p=registry==null?null:registry.resolve("speaking.tts");return p==null?properties.elevenLabsVoice():p.voice(); }
+    public boolean sharedRealtimeSelected() { return registry!=null && registry.resolve("speaking.realtime")!=null; }
+    public boolean sttConfigured() { return (registry!=null && registry.resolve("speaking.stt")!=null) || properties.groqConfigured(); }
+    public boolean ttsConfigured() { return (registry!=null && registry.resolve("speaking.tts")!=null) || properties.ttsConfigured(); }
 
     public boolean reportTextReady() {
         return reportsEnabled() && textConfigured();
@@ -206,6 +257,10 @@ public class RuntimeSettingsService {
     @Transactional
     public Map<String, Object> update(String actor, Patch patch, List<String> grantedPermissions) {
         if (patch == null) throw new AppException(SpeakingErrorCode.REQUEST_INVALID);
+        requireLocalTextEditable(patch);
+        if(sharedRealtimeSelected()&&(patch.realtimeBaseUrl()!=null||patch.realtimeModel()!=null||patch.realtimeApiKey()!=null
+                ||Boolean.TRUE.equals(patch.resetRealtimeProvider())))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"AI_REALTIME_MANAGED_CENTRALLY");
         RuntimeSettingsEntity entity = repository.findById(1).orElseGet(() -> {
             RuntimeSettingsEntity created = new RuntimeSettingsEntity();
             created.setId(1);
@@ -239,6 +294,10 @@ public class RuntimeSettingsService {
         if (patch.defaultVoice() != null) {
             entity.setDefaultVoice(patch.defaultVoice().isBlank() ? null : patch.defaultVoice().strip());
         }
+        if (!Boolean.TRUE.equals(patch.resetTextProvider()))
+            com.example.tnenglish.common.ai.ProviderCredentialGuard.requireExplicitKey(patch.textBaseUrl(), textBaseUrl(), patch.textApiKey());
+        if (!Boolean.TRUE.equals(patch.resetRealtimeProvider()))
+            com.example.tnenglish.common.ai.ProviderCredentialGuard.requireExplicitKey(patch.realtimeBaseUrl(), realtimeBaseUrl(), patch.realtimeApiKey());
         boolean textKeyChanged = false;
         if (Boolean.TRUE.equals(patch.resetTextProvider())) {
             entity.setTextBaseUrl(null);
@@ -335,6 +394,9 @@ public class RuntimeSettingsService {
         body.put("realtimeProviderHost", realtimeCredentialsConfigured() ? hostOf(realtimeBaseUrl()) : "");
         body.put("realtimeActiveModel", realtimeCredentialsConfigured() ? realtimeModel() : "");
         body.put("realtimeProviderSource", realtimeProviderSource());
+        // Safe version metadata only; getters above already resolved this consumer's startup pin.
+        body.put("realtimeConnectionId", registry == null || registry.pinnedConnectionId("speaking.realtime") == null
+                ? "" : registry.pinnedConnectionId("speaking.realtime"));
         body.put("realtimeHasDbOverride", realtimeHasDbOverride());
         body.put("realtimeDefaultConfigured", properties.geminiCredentialsConfigured()
                 || (webRtc.credentialsConfigured() && notBlank(properties.geminiApiKey())));
@@ -346,12 +408,16 @@ public class RuntimeSettingsService {
         body.put("textProviderHost", textConfigured() ? hostOf(textBaseUrl()) : "");
         body.put("textActiveModel", textConfigured() ? textModel() : "");
         body.put("textProviderSource", textProviderSource());
+        // Safe version metadata only; getters above already resolved this consumer's startup pin.
+        body.put("textConnectionId", registry == null || registry.pinnedConnectionId("speaking.text") == null
+                ? "" : registry.pinnedConnectionId("speaking.text"));
         body.put("textHasDbOverride", textHasDbOverride());
+        body.put("textSharedConnection", sharedTextSelected());
         body.put("textDefaultConfigured", properties.textConfigured());
         body.put("textApiKeyConfigured", !textApiKey().isBlank());
         body.put("textApiKeySource", textKeySource());
-        body.put("sttConfigured", properties.groqConfigured());
-        body.put("ttsConfigured", properties.ttsConfigured());
+        body.put("sttConfigured", sttConfigured());
+        body.put("ttsConfigured", ttsConfigured());
         body.put("reportsEnabled", reportsEnabled());
         body.put("topicSpeakingEnabled", row.isTopicSpeakingEnabled());
         body.put("freeTalkEnabled", row.isFreeTalkEnabled());
@@ -388,16 +454,8 @@ public class RuntimeSettingsService {
     }
 
     private static void validateProviderBaseUrl(String raw) {
-        if (raw.length() > 300) throw new AppException(SpeakingErrorCode.REQUEST_INVALID);
-        java.net.URI uri;
-        try { uri = java.net.URI.create(raw); }
-        catch (IllegalArgumentException ex) { throw new AppException(SpeakingErrorCode.REQUEST_INVALID); }
-        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(java.util.Locale.ROOT);
-        String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
-        boolean localHttp = "http".equals(scheme) && ("localhost".equals(host) || "127.0.0.1".equals(host));
-        if ((!"https".equals(scheme) && !localHttp) || host.isBlank() || uri.getUserInfo() != null || uri.getQuery() != null) {
-            throw new AppException(SpeakingErrorCode.REQUEST_INVALID);
-        }
+        try { com.example.tnenglish.aicore.core.AiEndpointValidator.normalizeHttpsOrLocal(raw); }
+        catch (RuntimeException ex) { throw new AppException(SpeakingErrorCode.REQUEST_INVALID); }
     }
 
     public record TextProviderConfig(String baseUrl, String apiKey, String model) {}

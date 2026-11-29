@@ -25,6 +25,7 @@ import java.util.UUID;
 @RequestMapping("/shadowing")
 public class ShadowingCatalogMedia {
     private static final long MAX_ADMIN_AUDIO_BYTES = 20L * 1024 * 1024;
+    private static final long MAX_ADMIN_IMAGE_BYTES = 5L * 1024 * 1024;
     private static final Map<String, String> TYPES = Map.of(
             "audio/mpeg", "mp3",
             "audio/mp3", "mp3",
@@ -36,6 +37,11 @@ public class ShadowingCatalogMedia {
             "audio/m4a", "m4a",
             "audio/ogg", "ogg",
             "audio/webm", "webm");
+    private static final Map<String, String> IMAGE_TYPES = Map.of(
+            "image/png", "png",
+            "image/jpeg", "jpg",
+            "image/jpg", "jpg",
+            "image/webp", "webp");
 
     private final Path root;
     private final String ffmpegPath;
@@ -93,6 +99,21 @@ public class ShadowingCatalogMedia {
         } finally {
             Files.deleteIfExists(staged);
         }
+    }
+
+    @PostMapping(value = "/admin/thumbnail", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<Map<String, String>> uploadThumbnail(@RequestParam("file") MultipartFile file) throws IOException {
+        byte[] bytes = validateImageBytes(file);
+        String verifiedExt = detectImageMagicExtension(bytes);
+        Files.createDirectories(root);
+        String fileName = "thumb-" + UUID.randomUUID() + "." + verifiedExt;
+        Path target = root.resolve(fileName).normalize();
+        if (!target.startsWith(root)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Đường dẫn không hợp lệ");
+        }
+        Files.write(target, bytes, StandardOpenOption.CREATE_NEW);
+        return ApiResponse.success("Đã tải ảnh bìa Shadowing", Map.of("url", "/shadowing/catalog-media/" + target.getFileName()));
     }
 
     @GetMapping("/catalog-media/{*file}")
@@ -174,6 +195,60 @@ public class ShadowingCatalogMedia {
         if ((bytes[0] == 'I' && bytes[1] == 'D' && bytes[2] == '3')
                 || ((bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xE0) == 0xE0)) {
             return "mp3";
+        }
+        return null;
+    }
+
+    private static byte[] validateImageBytes(MultipartFile file) throws IOException {
+        if (file == null || file.isEmpty() || file.getSize() > MAX_ADMIN_IMAGE_BYTES) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ảnh bìa phải là PNG, JPG hoặc WebP, tối đa 5 MB");
+        }
+        if (resolveImageExtension(file) == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Định dạng ảnh bìa chỉ hỗ trợ PNG, JPG hoặc WebP");
+        }
+        byte[] bytes = file.getBytes();
+        if (detectImageMagicExtension(bytes) == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nội dung file ảnh bìa không hợp lệ");
+        }
+        return bytes;
+    }
+
+    private static String resolveImageExtension(MultipartFile file) {
+        String rawType = file.getContentType();
+        if (rawType != null && !rawType.isBlank()) {
+            String normalized = rawType.split(";")[0].trim().toLowerCase(Locale.ROOT);
+            String mapped = IMAGE_TYPES.get(normalized);
+            if (mapped != null) return mapped;
+            if (!"application/octet-stream".equals(normalized)) return null;
+        }
+        String name = file.getOriginalFilename();
+        if (name == null) return null;
+        int dot = name.lastIndexOf('.');
+        if (dot < 0 || dot == name.length() - 1) return null;
+        String ext = name.substring(dot + 1).toLowerCase(Locale.ROOT);
+        return switch (ext) {
+            case "png", "webp" -> ext;
+            case "jpg", "jpeg" -> "jpg";
+            default -> null;
+        };
+    }
+
+    private static String detectImageMagicExtension(byte[] bytes) {
+        if (bytes == null || bytes.length < 12) return null;
+        // PNG: 89 50 4E 47 0D 0A 1A 0A
+        if ((bytes[0] & 0xFF) == 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G'
+                && (bytes[4] & 0xFF) == 0x0D && (bytes[5] & 0xFF) == 0x0A
+                && (bytes[6] & 0xFF) == 0x1A && (bytes[7] & 0xFF) == 0x0A) {
+            return "png";
+        }
+        // JPEG: FF D8 FF
+        if ((bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xD8 && (bytes[2] & 0xFF) == 0xFF) {
+            return "jpg";
+        }
+        // WebP: RIFF....WEBP
+        if ("RIFF".equals(new String(bytes, 0, 4, StandardCharsets.US_ASCII))
+                && "WEBP".equals(new String(bytes, 8, 4, StandardCharsets.US_ASCII))) {
+            return "webp";
         }
         return null;
     }

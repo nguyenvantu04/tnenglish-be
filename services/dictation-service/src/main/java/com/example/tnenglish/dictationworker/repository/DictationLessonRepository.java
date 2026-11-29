@@ -15,6 +15,11 @@ import java.util.Optional;
 @Repository
 public interface DictationLessonRepository extends JpaRepository<DictationLesson, Long> {
 
+    /** Serializes content edits, acoustic rechecks and publication for the same lesson. */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT l FROM DictationLesson l WHERE l.id = :id")
+    Optional<DictationLesson> findForUpdate(@Param("id") Long id);
+
     Page<DictationLesson> findByStatus(DictationStatus status, Pageable pageable);
 
     Optional<DictationLesson> findByIdAndStatus(Long id, DictationStatus status);

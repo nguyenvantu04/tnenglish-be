@@ -1,7 +1,11 @@
 package com.example.tnenglish.speakingservice;
 
+import com.example.tnenglish.aicore.probe.ConnectionProbeResult;
+import com.example.tnenglish.aicore.probe.ModelListResult;
 import com.example.tnenglish.common.dto.ApiResponse;
 import com.example.tnenglish.speakingservice.catalog.CatalogService;
+import com.example.tnenglish.speakingservice.integration.SpeakingLlmGateway;
+import com.example.tnenglish.speakingservice.integration.SpeakingRealtimeGateway;
 import com.example.tnenglish.speakingservice.security.SpeakingPermission;
 import com.example.tnenglish.speakingservice.security.SpeakingUser;
 import com.example.tnenglish.speakingservice.session.SessionService;
@@ -16,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -29,18 +32,21 @@ public class AdminSpeakingController {
     private final SessionService sessions;
     private final com.example.tnenglish.speakingservice.operations.RuntimeSettingsService settings;
     private final com.example.tnenglish.speakingservice.operations.SpeakingStatistics statistics;
-    private final com.example.tnenglish.speakingservice.integration.ProviderClients providers;
+    private final SpeakingLlmGateway llm;
+    private final SpeakingRealtimeGateway realtime;
 
     public AdminSpeakingController(SpeakingUser users, CatalogService catalog, SessionService sessions,
                                    com.example.tnenglish.speakingservice.operations.RuntimeSettingsService settings,
                                    com.example.tnenglish.speakingservice.operations.SpeakingStatistics statistics,
-                                   com.example.tnenglish.speakingservice.integration.ProviderClients providers) {
+                                   SpeakingLlmGateway llm,
+                                   SpeakingRealtimeGateway realtime) {
         this.users = users;
         this.catalog = catalog;
         this.sessions = sessions;
         this.settings = settings;
         this.statistics = statistics;
-        this.providers = providers;
+        this.llm = llm;
+        this.realtime = realtime;
     }
 
     @GetMapping("/scenarios")
@@ -149,7 +155,14 @@ public class AdminSpeakingController {
         if (patch == null) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Thiếu dữ liệu cấu hình.", 400));
         }
-        // Verify-before-Save: block invalid provider changes before persisting so Admin cannot break live sessions.
+        settings.requireLocalTextEditable(patch);
+        if (patch.expectedRevision() == null || patch.expectedRevision() != settings.current().getRowVersion())
+            throw new com.example.tnenglish.common.exception.AppException(SpeakingErrorCode.REVISION_CONFLICT);
+        if (!Boolean.TRUE.equals(patch.resetTextProvider()))
+            com.example.tnenglish.common.ai.ProviderCredentialGuard.requireExplicitKey(patch.textBaseUrl(), settings.textBaseUrl(), patch.textApiKey());
+        if (!Boolean.TRUE.equals(patch.resetRealtimeProvider()))
+            com.example.tnenglish.common.ai.ProviderCredentialGuard.requireExplicitKey(patch.realtimeBaseUrl(), settings.realtimeBaseUrl(), patch.realtimeApiKey());
+        // Verify-before-Save: reject stale revisions/credential changes before sending requests.
         if (!Boolean.TRUE.equals(patch.resetTextProvider()) && !Boolean.TRUE.equals(patch.clearTextApiKey())) {
             boolean textChanged = (patch.textApiKey() != null && !patch.textApiKey().isBlank())
                     || (patch.textBaseUrl() != null && !patch.textBaseUrl().strip().equals(settings.textBaseUrl()))
@@ -160,7 +173,7 @@ public class AdminSpeakingController {
                 String candKey = (patch.textApiKey() != null && !patch.textApiKey().isBlank())
                         ? patch.textApiKey().strip() : settings.textApiKey();
                 if (!candUrl.isBlank() || !candModel.isBlank() || !candKey.isBlank()) {
-                    var probe = providers.testOpenAiCompatible(candUrl, candKey, candModel);
+                    var probe = llm.testConnection(candUrl, candKey, candModel);
                     if (!probe.ok()) {
                         String code = probe.errorCode().isBlank() ? "" : "[" + probe.errorCode() + "] ";
                         return ResponseEntity.badRequest().body(ApiResponse.error(
@@ -179,7 +192,7 @@ public class AdminSpeakingController {
                 String candKey = (patch.realtimeApiKey() != null && !patch.realtimeApiKey().isBlank())
                         ? patch.realtimeApiKey().strip() : settings.realtimeApiKey();
                 if (!candUrl.isBlank() || !candModel.isBlank() || !candKey.isBlank()) {
-                    var probe = providers.testGeminiLive(candUrl, candKey, candModel);
+                    var probe = realtime.testConnection(candUrl, candKey, candModel);
                     if (!probe.ok()) {
                         String code = probe.errorCode().isBlank() ? "" : "[" + probe.errorCode() + "] ";
                         return ResponseEntity.badRequest().body(ApiResponse.error(
@@ -193,51 +206,56 @@ public class AdminSpeakingController {
     }
 
     @PostMapping("/settings/test-llm")
-    public ApiResponse<com.example.tnenglish.speakingservice.integration.ProviderClients.ConnectionTestResult> testLlm(
+    public ApiResponse<ConnectionProbeResult> testLlm(
             @RequestBody(required = false) TestLlmRequest body) {
         users.requirePermission(SpeakingPermission.OPS_MANAGE);
         var resolved = settings.resolveTextProvider(
                 body == null ? null : body.textBaseUrl(),
                 body == null ? null : body.textApiKey(),
                 body == null ? null : body.textModel());
-        var result = providers.testOpenAiCompatible(resolved.baseUrl(), resolved.apiKey(), resolved.model());
+        var result = llm.testConnection(resolved.baseUrl(), resolved.apiKey(), resolved.model());
         return ApiResponse.success(result.ok() ? "Kết nối provider thành công" : "Kết nối provider thất bại", result);
     }
 
     @PostMapping("/settings/fetch-models")
-    public ApiResponse<com.example.tnenglish.speakingservice.integration.ProviderClients.ModelListResult> fetchModels(
+    public ApiResponse<ModelListResult> fetchModels(
             @RequestBody(required = false) FetchModelsRequest body) {
         users.requirePermission(SpeakingPermission.OPS_MANAGE);
         var resolved = settings.resolveTextProvider(
                 body == null ? null : body.textBaseUrl(),
                 body == null ? null : body.textApiKey(),
                 null);
-        var result = providers.fetchOpenAiModels(resolved.baseUrl(), resolved.apiKey());
+        var result = llm.fetchModels(resolved.baseUrl(), resolved.apiKey());
         return ApiResponse.success(result.ok() ? "Đã tải danh sách model" : "Không tải được danh sách model", result);
     }
 
     @PostMapping("/settings/test-realtime")
-    public ApiResponse<com.example.tnenglish.speakingservice.integration.ProviderClients.ConnectionTestResult> testRealtime(
+    public ApiResponse<ConnectionProbeResult> testRealtime(
             @RequestBody(required = false) TestRealtimeRequest body) {
         users.requirePermission(SpeakingPermission.OPS_MANAGE);
         var resolved = settings.resolveRealtimeProvider(
                 body == null ? null : body.realtimeBaseUrl(),
                 body == null ? null : body.realtimeApiKey(),
                 body == null ? null : body.realtimeModel());
-        var result = providers.testGeminiLive(resolved.baseUrl(), resolved.apiKey(), resolved.model());
+        var result = realtime.testConnection(resolved.baseUrl(), resolved.apiKey(), resolved.model());
         return ApiResponse.success(result.ok() ? "Kết nối Gemini Live thành công" : "Kết nối Gemini Live thất bại", result);
     }
 
     @PostMapping("/settings/fetch-realtime-models")
-    public ApiResponse<com.example.tnenglish.speakingservice.integration.ProviderClients.ModelListResult> fetchRealtimeModels(
+    public ApiResponse<ModelListResult> fetchRealtimeModels(
             @RequestBody(required = false) FetchRealtimeModelsRequest body) {
         users.requirePermission(SpeakingPermission.OPS_MANAGE);
         var resolved = settings.resolveRealtimeProvider(
                 body == null ? null : body.realtimeBaseUrl(),
                 body == null ? null : body.realtimeApiKey(),
                 null);
-        var result = providers.fetchGeminiLiveModels(resolved.baseUrl(), resolved.apiKey());
+        var result = realtime.fetchModels(resolved.baseUrl(), resolved.apiKey());
         return ApiResponse.success(result.ok() ? "Đã tải danh sách model Gemini Live" : "Không tải được model Gemini Live", result);
+    }
+
+    @org.springframework.web.bind.annotation.ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<Map<String,Object>> settingsFailure(org.springframework.web.server.ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode()).body(Map.of("message",ex.getReason()==null?"AI_SETTINGS_INVALID":ex.getReason()));
     }
 
     public record TestLlmRequest(String textBaseUrl, String textModel, String textApiKey) {}

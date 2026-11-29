@@ -37,6 +37,12 @@
 			<artifactId>tnenglish-common</artifactId>
 			<version>0.0.1-SNAPSHOT</version>
 		</dependency>
+		<!-- Dùng chung bộ lấy model và kiểm tra LLM với Speaking; không đọc cấu hình provider mặc định. -->
+		<dependency>
+			<groupId>com.example</groupId>
+			<artifactId>tnenglish-ai-core</artifactId>
+			<version>0.0.1-SNAPSHOT</version>
+		</dependency>
 		<!-- Silero VAD (ONNX runtime): phat hien khoang lang bang model neural,
 		     chiu duoc NHAC NEN / tieng on — thu ma nguong bien do cua ffmpeg khong lam duoc. -->
 		<dependency>
@@ -147,6 +153,7 @@
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 				<configuration>
+					<workingDirectory>${project.basedir}/../..</workingDirectory>
 					<excludes>
 						<exclude>
 							<groupId>org.projectlombok</groupId>

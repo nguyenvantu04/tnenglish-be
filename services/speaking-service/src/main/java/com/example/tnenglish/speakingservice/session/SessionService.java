@@ -13,8 +13,13 @@ import com.example.tnenglish.speakingservice.assessment.ReportRepository;
 import com.example.tnenglish.speakingservice.catalog.CatalogService;
 import com.example.tnenglish.speakingservice.catalog.ScenarioEntity;
 import com.example.tnenglish.speakingservice.catalog.ScenarioVersionEntity;
+import com.example.tnenglish.aicore.llm.LlmResponse;
+import com.example.tnenglish.aicore.realtime.RealtimeGrant;
 import com.example.tnenglish.speakingservice.integration.EntitlementClient;
-import com.example.tnenglish.speakingservice.integration.ProviderClients;
+import com.example.tnenglish.speakingservice.integration.SpeakingLlmGateway;
+import com.example.tnenglish.speakingservice.integration.SpeakingRealtimeGateway;
+import com.example.tnenglish.speakingservice.integration.SpeakingSttGateway;
+import com.example.tnenglish.speakingservice.integration.SpeakingTtsGateway;
 import com.example.tnenglish.speakingservice.realtime.ConnectionEntity;
 import com.example.tnenglish.speakingservice.realtime.ConnectionRepository;
 import com.example.tnenglish.speakingservice.realtime.EventReceiptEntity;
@@ -64,7 +69,10 @@ public class SessionService {
     private final OutboxRepository outbox;
     private final CatalogService catalog;
     private final EntitlementClient entitlement;
-    private final ProviderClients providers;
+    private final SpeakingLlmGateway llm;
+    private final SpeakingSttGateway stt;
+    private final SpeakingTtsGateway tts;
+    private final SpeakingRealtimeGateway realtime;
     private final SpeakingProperties properties;
     private final ObjectMapper mapper;
     private final JdbcTemplate jdbc;
@@ -81,7 +89,9 @@ public class SessionService {
     public SessionService(SessionRepository sessions, TurnRepository turns, ConnectionRepository connections,
                          EventReceiptRepository receipts, ReservationRepository reservations, ActiveSlotRepository slots,
                          ReportRepository reports, OutboxRepository outbox, CatalogService catalog,
-                         EntitlementClient entitlement, ProviderClients providers, SpeakingProperties properties, ObjectMapper mapper, JdbcTemplate jdbc, ProviderBudget budget, AnswerTransactions answers, PlatformTransactionManager transactions,
+                         EntitlementClient entitlement, SpeakingLlmGateway llm, SpeakingSttGateway stt,
+                         SpeakingTtsGateway tts, SpeakingRealtimeGateway realtime,
+                         SpeakingProperties properties, ObjectMapper mapper, JdbcTemplate jdbc, ProviderBudget budget, AnswerTransactions answers, PlatformTransactionManager transactions,
                          com.example.tnenglish.speakingservice.realtime.WebRtcTokens webRtc, TranscriptionTransactions transcriptions,
                          com.example.tnenglish.speakingservice.operations.RuntimeSettingsService settings,
                          RealtimeObjectiveEvaluator liveEvaluator,
@@ -97,7 +107,10 @@ public class SessionService {
         this.outbox = outbox;
         this.catalog = catalog;
         this.entitlement = entitlement;
-        this.providers = providers;
+        this.llm = llm;
+        this.stt = stt;
+        this.tts = tts;
+        this.realtime = realtime;
         this.properties = properties;
         this.mapper = mapper;
         this.jdbc = jdbc;
@@ -120,8 +133,8 @@ public class SessionService {
         body.put("realtimeEnabled", realtimeReady());
         body.put("realtimeTransport", settings.webrtcEnabled() ? "WEBRTC_AGENT" : "PROVIDER_WSS");
         body.put("turnBasedEnabled", settings.turnBasedEnabled());
-        body.put("sttEnabled", properties.groqConfigured());
-        body.put("ttsEnabled", properties.ttsConfigured());
+        body.put("sttEnabled", settings.sttConfigured());
+        body.put("ttsEnabled", settings.ttsConfigured());
         body.put("newSessionsEnabled", settings.newSessionsEnabled());
         body.put("reportsEnabled", settings.reportsEnabled());
         body.put("durations", List.of(300, 600, 900));
@@ -315,7 +328,7 @@ public class SessionService {
         requireRealtime(session, "gemini-wss", activeRealtimeModel);
         ConnectionEntity reserved = persistConnection(session, activeRealtimeModel, expire);
         try {
-            return grantView(reserved, providers.grant(realtimeInstructions(session), expire, null, session.getVoiceName()));
+            return grantView(reserved, realtime.issueGrant(realtimeInstructions(session), expire, null, session.getVoiceName()));
         } catch (RuntimeException ex) {
             reserved.setStatus("CLOSED");
             connections.save(reserved);
@@ -344,7 +357,7 @@ public class SessionService {
         Instant expire = session.getDeadlineAt();
         ConnectionEntity reserved = persistConnection(session, activeRealtimeModel, expire);
         try {
-            return grantView(reserved, providers.grant(instruction(session), expire, handle, session.getVoiceName()));
+            return grantView(reserved, realtime.issueGrant(instruction(session), expire, handle, session.getVoiceName()));
         } catch (RuntimeException ex) {
             reserved.setStatus("CLOSED");
             connections.save(reserved);
@@ -476,7 +489,8 @@ public class SessionService {
 
     public Map<String, Object> transcribe(String userId, UUID id, String key, byte[] audio, String mime) {
         SessionEntity pinned = turnSession(userId, id);
-        ConversationPolicy.requireSameModel(readSnapshot(pinned), "sttModel", properties.groqModel());
+        ConversationPolicy.requireSameConnection(readSnapshot(pinned),"speaking.stt",settings);
+        ConversationPolicy.requireSameModel(readSnapshot(pinned), "sttModel", settings.sttModel());
         entitlement.requireActive(userId);
         if (!settings.turnBasedEnabled()) throw new AppException(SpeakingErrorCode.FEATURE_DISABLED);
         if (key == null || !key.matches("[A-Za-z0-9-]{8,80}")) throw new AppException(SpeakingErrorCode.REQUEST_INVALID);
@@ -493,14 +507,14 @@ public class SessionService {
             boolean succeeded = false;
             try {
                 budget.reserve(id);
-                text = clean(providers.transcribe(audio, safeMime));
+                text = clean(stt.transcribe(audio, safeMime));
                 succeeded = true;
                 transcriptions.complete(userId, id, claim, text);
             } catch (RuntimeException ex) {
                 transcriptions.fail(userId, id, claim);
                 throw ex;
             } finally {
-                recordUsage("stt:" + claim.id(), pinned, "STT", "groq", properties.groqModel(),
+                recordUsage("stt:" + claim.id(), pinned, "STT", settings.sttProvider(), settings.sttModel(),
                         "AUDIO_BYTES", audio.length, 0, started, succeeded);
             }
         }
@@ -523,7 +537,7 @@ public class SessionService {
         if (claim.duplicate()) return answerView(claim, mode, true);
         SessionEntity metered = sessions.findById(id).orElseThrow();
         long started = System.nanoTime();
-        ProviderClients.TextResult raw = null;
+        LlmResponse raw = null;
         try {
             SessionEntity session = sessions.findById(id).orElseThrow();
             JsonNode objectives = EvaluationPolicy.objectives(mapper, readSnapshot(session));
@@ -531,9 +545,8 @@ public class SessionService {
             Map<String, String> evidence = EvaluationContext.evidence(committed);
             String context = EvaluationContext.payload(mapper, objectives, committed);
             String prompt = instruction(session) + "\n" + PracticeEvaluation.instructions(true, false);
-            String answerModel = EvaluationPolicy.reportModel(settings);
             budget.reserve(id);
-            raw = providers.evaluateWithUsage(prompt, context, answerModel, 1500);
+            raw = llm.evaluateJson(prompt, context, 1500, readSnapshot(session));
             JsonNode evaluation = PracticeEvaluation.latestTurnCorrections(
                     PracticeEvaluation.validate(mapper, raw.text(), objectives, evidence, true, false),
                     claim.userTurnId().toString());
@@ -579,15 +592,21 @@ public class SessionService {
     public byte[] voicePreview(String userId, String voiceName) {
         entitlement.requireActive(userId);
         String voice = settings.resolveVoice(voiceName);
-        java.nio.file.Path cached = java.nio.file.Path.of(properties.uploadDir(), "voice-previews", voice + ".wav");
-        synchronized (("speaking-voice-preview:" + voice).intern()) {
+        String version = settings.connectionVersion("speaking.voice-preview");
+        if (version.isEmpty() && settings.sharedRealtimeSelected()) {
+            throw new AppException(SpeakingErrorCode.PROVIDER_UNAVAILABLE);
+        }
+        // A newly selected TTS version must not reuse another connection's preview bytes.
+        String cacheKey = version.isEmpty() ? voice : version + "-" + voice;
+        java.nio.file.Path cached = java.nio.file.Path.of(properties.uploadDir(), "voice-previews", cacheKey + ".wav");
+        synchronized (("speaking-voice-preview:" + cacheKey).intern()) {
             try {
                 if (java.nio.file.Files.exists(cached) && java.nio.file.Files.size(cached) > 44) {
                     return java.nio.file.Files.readAllBytes(cached);
                 }
-                byte[] wav = providers.voicePreview(voice);
+                byte[] wav = tts.voicePreview(voice);
                 java.nio.file.Files.createDirectories(cached.getParent());
-                java.nio.file.Path tmp = cached.resolveSibling(voice + "." + UUID.randomUUID() + ".tmp");
+                java.nio.file.Path tmp = cached.resolveSibling(cacheKey + "." + UUID.randomUUID() + ".tmp");
                 java.nio.file.Files.write(tmp, wav);
                 java.nio.file.Files.move(tmp, cached, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 return wav;
@@ -616,16 +635,18 @@ public class SessionService {
             entitlement.requireActive(userId);
             if (!settings.turnBasedEnabled()) throw new AppException(SpeakingErrorCode.FEATURE_DISABLED);
             SessionEntity pinned = owned(userId, sessionId);
-            ConversationPolicy.requireSameModel(readSnapshot(pinned), "ttsVoice", properties.elevenLabsVoice());
+            ConversationPolicy.requireSameConnection(readSnapshot(pinned),"speaking.tts",settings);
+            ConversationPolicy.requireSameModel(readSnapshot(pinned),"ttsModel",settings.ttsModel());
+            ConversationPolicy.requireSameModel(readSnapshot(pinned), "ttsVoice", settings.ttsVoice());
             budget.reserve(sessionId);
             long started = System.nanoTime();
             byte[] audio;
             boolean succeeded = false;
             try {
-                audio = providers.speak(turn.getRawText());
+                audio = tts.speakTurn(turn.getRawText());
                 succeeded = true;
             } finally {
-                recordUsage("tts:" + UUID.randomUUID(), pinned, "TTS", "elevenlabs", ProviderClients.TTS_MODEL,
+                recordUsage("tts:" + UUID.randomUUID(), pinned, "TTS", "elevenlabs", settings.ttsModel(),
                         "CHARS", turn.getRawText().length(), 0, started, succeeded);
             }
             // Purge/delete uses the same owner lock: a late provider response must not recreate a removed cache.
@@ -1131,7 +1152,7 @@ public class SessionService {
         return connections.save(connection);
     }
 
-    private Map<String, Object> grantView(ConnectionEntity connection, ProviderClients.Grant issued) {
+    private Map<String, Object> grantView(ConnectionEntity connection, RealtimeGrant issued) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("connectionId", connection.getId().toString());
         body.put("provider", "gemini-live");
@@ -1260,6 +1281,8 @@ public class SessionService {
         if (policy.isObject() && !provider.equals(policy.path("realtimeProvider").asText(""))) {
             throw new AppException(SpeakingErrorCode.PROVIDER_UNAVAILABLE);
         }
+        ConversationPolicy.requireSameConnection(snapshot,"speaking.realtime",settings);
+        if("livekit-gemini".equals(provider)) ConversationPolicy.requireSameConnection(snapshot,"speaking.livekit",settings);
         ConversationPolicy.requireSameModel(snapshot, "realtimeModel", model);
     }
 
@@ -1315,9 +1338,7 @@ public class SessionService {
             evalPolicy.put("textModel", customEvalModel);
             evalPolicy.put("automaticModelFallback", false);
             data.put("evaluationPolicy", evalPolicy);
-            data.put("conversationPolicy", ConversationPolicy.pin(properties,
-                    settings.webrtcEnabled() ? "livekit-gemini" : "gemini-wss",
-                    settings.realtimeModel(), voice));
+            data.put("conversationPolicy", ConversationPolicy.pin(properties,settings,voice));
             return mapper.writeValueAsString(data);
         } catch (Exception ex) {
             throw new AppException(SpeakingErrorCode.REQUEST_INVALID);

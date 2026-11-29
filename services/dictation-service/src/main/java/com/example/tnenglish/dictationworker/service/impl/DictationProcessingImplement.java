@@ -52,14 +52,9 @@ public class DictationProcessingImplement implements DictationProcessingService 
             throw new IllegalArgumentException("Completion message phải có lessonId");
         }
 
-        DictationLesson lesson = lessonRepository.findByIdWithSentences(message.lessonId()).orElse(null);
+        DictationLesson lesson = lessonRepository.findForUpdate(message.lessonId()).orElse(null);
         if (lesson == null) {
             log.warn("Bỏ qua completion cho lesson {} không còn tồn tại", message.lessonId());
-            return DictationStatus.FAILED;
-        }
-
-        if (!"COMPLETED".equalsIgnoreCase(message.status())) {
-            markLessonFailed(lesson.getId());
             return DictationStatus.FAILED;
         }
 
@@ -72,8 +67,16 @@ public class DictationProcessingImplement implements DictationProcessingService 
             return lesson.getStatus();
         }
 
+        if (!"COMPLETED".equalsIgnoreCase(message.status())) {
+            markLessonFailed(lesson.getId());
+            return DictationStatus.FAILED;
+        }
+
         lesson.setAudioUrl(message.audioUrl());
         lesson.setThumbnailUrl(message.thumbnailUrl());
+        lesson.setAudioQualityReport(message.audioQualityReport() == null
+                ? "{\"status\":\"NEEDS_REVIEW\",\"issues\":[{\"code\":\"MISSING_WORKER_REPORT\"}]}"
+                : message.audioQualityReport());
 
         // ===== QA CHECK (tư vấn — không hủy mất bài import) =====
         // Bài sau import luôn ở trạng thái DRAFT (chưa xuất bản cho học viên).

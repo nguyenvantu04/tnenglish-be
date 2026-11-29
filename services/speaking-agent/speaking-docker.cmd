@@ -17,7 +17,7 @@ if not exist "%TN_LIVEKIT_CONFIG%" (
   echo Missing external LiveKit configuration file.
   exit /b 1
 )
-for %%F in (livekit-api-key livekit-api-secret speaking-agent-token gemini-api-key) do (
+for %%F in (livekit-api-key livekit-api-secret speaking-agent-token) do (
   if not exist "%TN_SPEAKING_SECRETS_DIR%\%%F" (
     echo Missing external secret file: %%F
     exit /b 1

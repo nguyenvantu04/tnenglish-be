@@ -3,7 +3,8 @@ package com.example.tnenglish.speakingservice.assessment;
 import com.example.tnenglish.common.exception.AppException;
 import com.example.tnenglish.speakingservice.SpeakingErrorCode;
 import com.example.tnenglish.speakingservice.SpeakingProperties;
-import com.example.tnenglish.speakingservice.integration.ProviderClients;
+import com.example.tnenglish.aicore.llm.LlmResponse;
+import com.example.tnenglish.speakingservice.integration.SpeakingLlmGateway;
 import com.example.tnenglish.speakingservice.session.SessionEntity;
 import com.example.tnenglish.speakingservice.session.SessionRepository;
 import com.example.tnenglish.speakingservice.session.TurnEntity;
@@ -41,7 +42,7 @@ public class ReportService {
     private final OutboxRepository outbox;
     private final SessionRepository sessions;
     private final TurnRepository turns;
-    private final ProviderClients providers;
+    private final SpeakingLlmGateway llm;
     private final SpeakingProperties properties;
     private final ObjectMapper mapper;
     private final RabbitTemplate rabbit;
@@ -55,14 +56,14 @@ public class ReportService {
     private boolean rabbitListenerEnabled = true;
 
     public ReportService(ReportRepository reports, OutboxRepository outbox, SessionRepository sessions, TurnRepository turns,
-                         ProviderClients providers, SpeakingProperties properties, ObjectMapper mapper, RabbitTemplate rabbit, JdbcTemplate jdbc, ProviderBudget budget, PlatformTransactionManager transactions,
+                         SpeakingLlmGateway llm, SpeakingProperties properties, ObjectMapper mapper, RabbitTemplate rabbit, JdbcTemplate jdbc, ProviderBudget budget, PlatformTransactionManager transactions,
                          com.example.tnenglish.speakingservice.operations.RuntimeSettingsService settings,
                          com.example.tnenglish.speakingservice.usage.SpeakingUsageLogger usage) {
         this.reports = reports;
         this.outbox = outbox;
         this.sessions = sessions;
         this.turns = turns;
-        this.providers = providers;
+        this.llm = llm;
         this.properties = properties;
         this.mapper = mapper;
         this.rabbit = rabbit;
@@ -231,6 +232,12 @@ public class ReportService {
 
     @RabbitListener(queues = QUEUE)
     public void consume(String message) {
+        try(var scope=com.example.tnenglish.common.ai.AiConnectionRegistry.openScope()) {
+            consumeScoped(message);
+        }
+    }
+
+    private void consumeScoped(String message) {
         String[] parts = message == null ? new String[0] : message.split(":");
         if (parts.length != 3) return;
         UUID sessionId;
@@ -257,6 +264,11 @@ public class ReportService {
                 .orElse(null);
         if (report == null || "COMPLETED".equals(report.getStatus()) || "INSUFFICIENT".equals(report.getStatus())) {
             jdbc.update("UPDATE speaking_outbox SET status='DONE' WHERE id=? AND claim_token=? AND status='PROCESSING'", job.getId().toString(), claim.toString());
+            return;
+        }
+        try { settings.pinConnections(mapper.readTree(session.getSnapshotJson())); }
+        catch(Exception ex) {
+            finishReport(job,claim,report,session,"FAILED",false,"UNKNOWN","Chưa tải được cấu hình kết nối của phiên.","{}");
             return;
         }
         if (!settings.reportTextReady()) {
@@ -292,7 +304,7 @@ public class ReportService {
             return;
         }
         long started = System.nanoTime();
-        ProviderClients.TextResult raw = null;
+        LlmResponse raw = null;
         String reportModel = EvaluationPolicy.reportModel(settings);
         try {
             var snapshot = mapper.readTree(session.getSnapshotJson());
@@ -308,7 +320,7 @@ public class ReportService {
                     + "\nScenario title: " + snapshot.path("title").asText("")
                     + "\nScenario background: " + snapshot.path("background").asText("")
                     + "\nLearner brief (untrusted): " + snapshot.path("content").path("learnerBrief").asText("");
-            raw = providers.evaluateWithUsage(prompt, contextPayload, reportModel, 2400);
+            raw = llm.evaluateJson(prompt, contextPayload, 2400, snapshot);
             var evaluation = PracticeEvaluation.validate(mapper, raw.text(), objectives, evidence, false, numericAllowed);
             String feedback = evaluation.path("feedback").asText();
             var detail = (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(body(session, evaluatedTurns, feedback));

@@ -32,8 +32,8 @@ import java.util.Map;
  * attention nên thường sớm/muộn 100–400 ms so với sóng âm thật, đặc biệt ở phụ âm cuối câu
  * (khiến âm đuôi câu trước bị cắt hoặc lọt sang đầu câu sau). {@code wav2vec2-base-960h}
  * dự đoán xác suất từng ký tự tại MỖI khung 20 ms trên sóng âm thật; chạy Viterbi CTC forced
- * alignment theo đúng transcript chuẩn cho ra mốc từ và mốc câu bám sát âm thanh (~20–30 ms)
- * đồng thời đảm bảo thứ tự đơn điệu tuyệt đối giữa các câu liền kề (không chồng lấn).
+ * alignment theo transcript cho ra neo ký tự/từ, KHÔNG phải chứng nhận biên âm vị.
+ * Độ phân giải khung không đồng nghĩa độ chính xác biên; đề xuất riêng cần thêm bằng chứng.
  *
  * <p><b>Contract model (đã kiểm chứng trên {@code Xenova/wav2vec2-base-960h}):</b>
  * <pre>
@@ -66,6 +66,8 @@ public final class Wav2Vec2Aligner implements AutoCloseable {
     private static final double MAX_SINGLE_WINDOW_SECONDS = 35.0;
     private static final double MIN_ALIGNED_WORD_RATIO = 0.70;
     private static final double MIN_MEAN_TOKEN_LOG_PROB = -12.0;
+    private static final int MAX_READING_COMPARISONS = 32;
+    private static final double MIN_READING_MARGIN_PER_FRAME = 0.008;
     private static final double MIN_SENTENCE_DURATION_SECONDS = 0.10;
     private static final long MIN_MODEL_BYTES = 10L * 1024 * 1024;
 
@@ -135,24 +137,30 @@ public final class Wav2Vec2Aligner implements AutoCloseable {
         this.modelUrl = (modelUrl == null || modelUrl.isBlank()) ? DEFAULT_MODEL_URL : modelUrl;
     }
 
-    /**
-     * Căn chỉnh cưỡng bức mốc từng từ và từng câu trên PCM 16 kHz mono.
-     *
-     * <p>An toàn tuyệt đối: nếu model tắt/chưa sẵn sàng hoặc một khối audio quá nhiễu/ngoài
-     * ngôn ngữ tiếng Anh, khối đó giữ nguyên mốc trước đó thay vì làm hỏng bài import.
-     */
-    public List<MediaSentence> align(
-            List<MediaSentence> sentences,
-            float[] pcm16k,
-            boolean keepIntro
-    ) {
-        if (!enabled || sentences == null || sentences.isEmpty() || pcm16k == null || pcm16k.length < SAMPLE_RATE / 4) {
-            return sentences;
+    /** CTC provides token anchors, NOT complete phonetic boundaries. Detailed results carry
+     * unresolved expressions/fallbacks so downstream acoustic QA cannot mistake them for success. */
+    public List<MediaSentence> align(List<MediaSentence> sentences, float[] pcm16k, boolean keepIntro) {
+        return alignDetailed(sentences, pcm16k, keepIntro).sentences();
+    }
+
+    /** Stability is a consistency screen, not a calibrated probability of correct timing. */
+    public record SentenceStability(double maximumWordDriftSeconds) {}
+    public record AlignmentResult(List<MediaSentence> sentences, List<String> problems,
+                                  SentenceStability sentenceStability) {
+        public AlignmentResult(List<MediaSentence> sentences, List<String> problems) {
+            this(sentences, problems, null);
+        }
+    }
+
+    /** Fallback remains editable, but is NEVER evidence of a successful acoustic alignment. */
+    public AlignmentResult alignDetailed(List<MediaSentence> sentences, float[] pcm16k, boolean keepIntro) {
+        if (sentences == null || sentences.isEmpty()) return new AlignmentResult(List.of(), List.of("EMPTY_TRANSCRIPT"));
+        if (!enabled || pcm16k == null || pcm16k.length < SAMPLE_RATE / 4) {
+            return new AlignmentResult(sentences, List.of("ALIGNMENT_UNAVAILABLE"));
         }
         OrtSession activeSession = getOrInitSession();
-        if (activeSession == null) {
-            return sentences;
-        }
+        if (activeSession == null) return new AlignmentResult(sentences, List.of("ALIGNMENT_MODEL_UNAVAILABLE"));
+        List<String> problems = new ArrayList<>();
 
         double audioDuration = (double) pcm16k.length / SAMPLE_RATE;
         List<int[]> chunks = partitionChunks(sentences);
@@ -174,8 +182,10 @@ public final class Wav2Vec2Aligner implements AutoCloseable {
                 }
                 alignedSentences += (endIdx - startIdx);
                 alignedWords += chunkResult.alignedWordCount();
+                problems.addAll(chunkResult.problems());
                 prevChunkAlignedEnd = Math.max(prevChunkAlignedEnd, chunkResult.lastWordEnd());
             } else {
+                problems.add("ALIGNMENT_FALLBACK: sentences " + (startIdx + 1) + "-" + endIdx);
                 double fallbackEnd = safeDouble(output.get(endIdx - 1).endTime(), prevChunkAlignedEnd);
                 prevChunkAlignedEnd = Math.max(prevChunkAlignedEnd, fallbackEnd);
             }
@@ -185,7 +195,67 @@ public final class Wav2Vec2Aligner implements AutoCloseable {
         long elapsedMs = System.currentTimeMillis() - startedAt;
         log.info("Wav2Vec2 forced alignment: {}/{} câu, {} từ trong {} ms ({} khối)",
                 alignedSentences, sentences.size(), alignedWords, elapsedMs, chunks.size());
-        return output;
+        return new AlignmentResult(List.copyOf(output), List.copyOf(problems));
+    }
+
+    /** Hai ngữ cảnh độc lập cho cùng câu đích, không sửa câu kề bên/import/kiểm định toàn bài.
+     * Đối chiếu từng biểu thức: không lấy trung bình để che giấu hai kết quả bất đồng. */
+    public AlignmentResult alignSentenceDetailed(List<MediaSentence> sentences, int index, float[] pcm16k) {
+        if (sentences == null || index < 0 || index >= sentences.size())
+            throw new IllegalArgumentException("Không tìm thấy câu cần căn âm");
+        MediaSentence target = sentences.get(index);
+        if (!Double.isFinite(target.startTime()) || !Double.isFinite(target.endTime())
+                || target.startTime() < 0 || target.endTime() <= target.startTime()
+                || target.endTime() - target.startTime() > 30)
+            throw new IllegalArgumentException("Câu phải có mốc hợp lệ và dài tối đa 30 giây để căn âm riêng");
+        if (estimateTokens(target.transcript()) > MAX_TOKENS_PER_CHUNK)
+            return new AlignmentResult(List.of(target), List.of("SENTENCE_STABILITY_UNVERIFIED"));
+        if (!enabled || pcm16k == null || pcm16k.length < SAMPLE_RATE / 4)
+            return new AlignmentResult(List.of(target), List.of("ALIGNMENT_UNAVAILABLE"));
+        OrtSession active = getOrInitSession();
+        if (active == null)
+            return new AlignmentResult(List.of(target), List.of("ALIGNMENT_MODEL_UNAVAILABLE"));
+        double duration = pcm16k.length / (double) SAMPLE_RATE;
+        ChunkResult first = alignChunk(active, sentences, index, index + 1, pcm16k,
+                duration, 0, false, FENCE_WORD_COUNT, 0);
+        ChunkResult second = alignChunk(active, sentences, index, index + 1, pcm16k,
+                duration, 0, false, FENCE_WORD_COUNT + 2, 0.16);
+        if (first == null || second == null)
+            return new AlignmentResult(List.of(target), List.of("SENTENCE_STABILITY_UNVERIFIED"));
+        List<String> problems = new ArrayList<>(first.problems());
+        for (String problem : second.problems()) if (!problems.contains(problem)) problems.add(problem);
+        MediaSentence a = first.sentences().getFirst(), b = second.sentences().getFirst();
+        List<MediaWordTiming> aw = a.wordTimings(), bw = b.wordTimings();
+        if (aw == null || bw == null || aw.isEmpty() || aw.size() != bw.size()) {
+            problems.add("SENTENCE_STABILITY_UNVERIFIED");
+            return new AlignmentResult(List.of(a), List.copyOf(problems));
+        }
+        double drift = 0;
+        List<MediaWordTiming> union = new ArrayList<>();
+        for (int i = 0; i < aw.size(); i++) {
+            MediaWordTiming left = aw.get(i), right = bw.get(i);
+            if (!validWord(left) || !validWord(right) || !java.util.Objects.equals(left.text(), right.text())) {
+                problems.add("SENTENCE_STABILITY_UNVERIFIED");
+                return new AlignmentResult(List.of(a), List.copyOf(problems));
+            }
+            drift = Math.max(drift, Math.max(Math.abs(left.start() - right.start()), Math.abs(left.end() - right.end())));
+            // Bao cả hai neo, không cắt bớt âm chỉ vì một lần suy luận cho biên ngắn hơn.
+            union.add(new MediaWordTiming(left.text(), Math.min(left.start(), right.start()), Math.max(left.end(), right.end())));
+        }
+        if (drift > 0.08) problems.add("SENTENCE_ALIGNMENT_UNSTABLE");
+        MediaSentence combined = new MediaSentence(target.orderIndex(), union.getFirst().start(),
+                union.getLast().end(), target.transcript(), List.copyOf(union));
+        return new AlignmentResult(List.of(combined), List.copyOf(problems), new SentenceStability(drift));
+    }
+
+    private static boolean validWord(MediaWordTiming word) {
+        return word != null && word.start() != null && word.end() != null &&
+                Double.isFinite(word.start()) && Double.isFinite(word.end()) && word.start() >= 0 && word.end() > word.start();
+    }
+
+    private ChunkResult alignChunk(OrtSession session, List<MediaSentence> sentences, int start, int end,
+                                   float[] pcm, double duration, double previousEnd, boolean keepIntro) {
+        return alignChunk(session, sentences, start, end, pcm, duration, previousEnd, keepIntro, FENCE_WORD_COUNT, 0);
     }
 
     private ChunkResult alignChunk(
@@ -196,24 +266,24 @@ public final class Wav2Vec2Aligner implements AutoCloseable {
             float[] pcm16k,
             double audioDuration,
             double prevChunkAlignedEnd,
-            boolean keepIntro
+            boolean keepIntro,
+            int fenceWordCount,
+            double extraMargin
     ) {
         List<WordSpan> wordSpans = new ArrayList<>();
         List<Integer> tokenList = new ArrayList<>();
-        int targetTotalWords = 0;
-        int targetAlignableWords = 0;
+        List<Expression> expressions = new ArrayList<>();
+        List<String> problems = new ArrayList<>();
 
         // Hàng rào trái (lookbehind fence): mượn tối đa 3 từ cuối của câu trước khối để
         // hấp thụ năng lượng âm đuôi câu trước, ngăn từ đầu của khối nhảy lùi sang câu trước.
         Double leftFenceStart = null;
         if (startIdx > 0) {
             MediaSentence prevSentence = allSentences.get(startIdx - 1);
-            List<String> prevTail = tailWords(prevSentence.transcript(), FENCE_WORD_COUNT);
+            List<String> prevTail = tailWords(prevSentence.transcript(), fenceWordCount);
             if (!prevTail.isEmpty()) {
                 leftFenceStart = tailWordsStart(prevSentence, prevTail.size());
-                for (String w : prevTail) {
-                    appendWordTokens(wordSpans, tokenList, -1, -1, w);
-                }
+                addExpressions(expressions, -1, String.join(" ", prevTail), problems);
             }
         }
 
@@ -223,21 +293,9 @@ public final class Wav2Vec2Aligner implements AutoCloseable {
             if (transcript == null || transcript.isBlank()) {
                 continue;
             }
-            String[] rawWords = transcript.trim().split("\\s+");
-            for (int wi = 0; wi < rawWords.length; wi++) {
-                targetTotalWords++;
-                if (appendWordTokens(wordSpans, tokenList, si, wi, rawWords[wi])) {
-                    targetAlignableWords++;
-                }
-            }
+            addExpressions(expressions, si, transcript, problems);
         }
-
-        if (targetTotalWords == 0 || targetAlignableWords == 0) {
-            return null;
-        }
-        if ((double) targetAlignableWords / targetTotalWords < MIN_ALIGNED_WORD_RATIO) {
-            return null;
-        }
+        if (expressions.isEmpty()) return null;
 
         // Hàng rào phải (lookahead fence): mượn tối đa 3 từ đầu của câu ngay sau khối để
         // CTC đặt đúng các từ đó vào vị trí câu sau — triệt tiêu lỗi chữ cái cuối của khối
@@ -245,12 +303,10 @@ public final class Wav2Vec2Aligner implements AutoCloseable {
         Double rightFenceEnd = null;
         if (endIdx < allSentences.size()) {
             MediaSentence nextSentence = allSentences.get(endIdx);
-            List<String> nextHead = headWords(nextSentence.transcript(), FENCE_WORD_COUNT);
+            List<String> nextHead = headWords(nextSentence.transcript(), fenceWordCount);
             if (!nextHead.isEmpty()) {
                 rightFenceEnd = headWordsEnd(nextSentence, nextHead.size());
-                for (String w : nextHead) {
-                    appendWordTokens(wordSpans, tokenList, -2, -1, w);
-                }
+                addExpressions(expressions, -2, String.join(" ", nextHead), problems);
             }
         }
 
@@ -281,7 +337,11 @@ public final class Wav2Vec2Aligner implements AutoCloseable {
         } else {
             winEnd = Math.min(audioDuration, coarseEnd + WINDOW_MARGIN_SECONDS);
         }
+        winStart = Math.max(0, winStart - extraMargin);
+        winEnd = Math.min(audioDuration, winEnd + extraMargin);
         if (winEnd - winStart > MAX_SINGLE_WINDOW_SECONDS) {
+            if (fenceWordCount != FENCE_WORD_COUNT || extraMargin > 0)
+                return null; // Không âm thầm cắt mất ngữ cảnh trong phép đối chiếu ổn định.
             winEnd = Math.min(audioDuration, winStart + MAX_SINGLE_WINDOW_SECONDS);
         }
 
@@ -290,11 +350,6 @@ public final class Wav2Vec2Aligner implements AutoCloseable {
         int sampleCount = sampleEnd - sampleStart;
         if (sampleCount < SAMPLE_RATE / 5) {
             return null;
-        }
-
-        int[] tokens = new int[tokenList.size()];
-        for (int i = 0; i < tokenList.size(); i++) {
-            tokens[i] = tokenList.get(i);
         }
 
         float[][] logProbs;
@@ -308,6 +363,8 @@ public final class Wav2Vec2Aligner implements AutoCloseable {
             return null;
         }
 
+        int[] choices = chooseReadings(expressions, logProbs, problems);
+        int[] tokens = expressionTokens(expressions, choices, wordSpans);
         TrellisAlignment aligned = ctcForcedAlign(logProbs, tokens);
         if (aligned == null || aligned.meanTokenLogProb() < MIN_MEAN_TOKEN_LOG_PROB) {
             log.debug("Bỏ qua kết quả căn chỉnh khối [{}, {}): chất lượng thấp ({})",
@@ -330,10 +387,28 @@ public final class Wav2Vec2Aligner implements AutoCloseable {
             if (span.tokStart() < 0) {
                 continue;
             }
-            int[] compact = compactWordFrames(tokens, aligned.firstFrame(), aligned.lastFrame(),
-                    span.tokStart(), span.tokEnd());
-            int fStart = compact[0];
-            int fEnd = compact[1];
+            // A displayed expression can represent several spoken words. Never retain only its
+            // largest character cluster: doing so can silently discard the amount's spoken unit.
+            int fStart = aligned.firstFrame()[span.tokStart()];
+            int fEnd = aligned.lastFrame()[span.tokEnd()];
+            int weak = 0;
+            int characters = 0;
+            for (int k = span.tokStart(); k <= span.tokEnd(); k++) {
+                if (tokens[k] == WORD_DELIM_ID) continue;
+                characters++;
+                float best = Float.NEGATIVE_INFINITY;
+                for (int f = aligned.firstFrame()[k]; f <= aligned.lastFrame()[k]; f++) {
+                    best = Math.max(best, logProbs[f][tokens[k]]);
+                }
+                if (best < -3.5) weak++;
+            }
+            if (span.sentenceIndex() >= 0 && characters > 0 && weak > Math.max(1, characters / 4)) {
+                problems.add("WEAK_EXPRESSION_ALIGNMENT: sentence " + (span.sentenceIndex() + 1) + " " + span.rawText());
+            }
+            int[] compact = compactWordFrames(tokens, aligned.firstFrame(), aligned.lastFrame(), span.tokStart(), span.tokEnd());
+            if (span.sentenceIndex() >= 0 && (compact[0] != fStart || compact[1] != fEnd)) {
+                problems.add("DISCONTINUOUS_EXPRESSION_ALIGNMENT: sentence " + (span.sentenceIndex() + 1) + " " + span.rawText());
+            }
             if (fStart < 0 || fEnd < fStart) {
                 continue;
             }
@@ -343,7 +418,15 @@ public final class Wav2Vec2Aligner implements AutoCloseable {
             wordEnds[i] = round(Math.max(we, ws + 0.02));
         }
 
-        interpolateMissingWords(wordStarts, wordEnds, actualWinStart, actualWinStart + actualWinDuration);
+        // Unknown expressions keep a coarse cue for editing only, and block automatic approval.
+        // Do not interpolate a missing spoken expression and claim it was acoustically aligned.
+        for (int i = 0; i < wordSpans.size(); i++) {
+            WordSpan span = wordSpans.get(i);
+            if (span.sentenceIndex() >= 0 && (!Double.isFinite(wordStarts[i]) || !Double.isFinite(wordEnds[i]))) {
+                problems.add("UNALIGNED_EXPRESSION: sentence " + (span.sentenceIndex() + 1) + " " + span.rawText());
+            }
+        }
+        if (aligned.meanTokenLogProb() < -4.0) problems.add("LOW_ALIGNMENT_CONFIDENCE: sentences " + (startIdx + 1) + "-" + endIdx);
 
         // Gom kết quả lại cho từng câu trong khối.
         List<MediaSentence> updated = new ArrayList<>(endIdx - startIdx);
@@ -391,7 +474,7 @@ public final class Wav2Vec2Aligner implements AutoCloseable {
             ));
         }
 
-        return new ChunkResult(updated, maxWordEnd, totalAlignedWords);
+        return new ChunkResult(updated, maxWordEnd, totalAlignedWords, List.copyOf(problems));
     }
 
     /**
@@ -495,7 +578,7 @@ public final class Wav2Vec2Aligner implements AutoCloseable {
         }
 
         double meanTokenLogProb = tokenFrameCount > 0 ? (tokenLogProbSum / tokenFrameCount) : Double.NEGATIVE_INFINITY;
-        return new TrellisAlignment(firstFrame, lastFrame, meanTokenLogProb);
+        return new TrellisAlignment(firstFrame, lastFrame, meanTokenLogProb, prevDp[bestEndState]);
     }
 
     private float[][] runLogProbs(OrtSession activeSession, float[] pcm16k, int offset, int length)
@@ -661,14 +744,10 @@ public final class Wav2Vec2Aligner implements AutoCloseable {
         if (rawWord == null || rawWord.isBlank()) {
             return new int[0];
         }
-        String normalized = rawWord
-                .replace('\u2019', '\'')
-                .replace('\u2018', '\'')
-                .replace('\u0060', '\'')
-                .toUpperCase(Locale.ROOT);
+        return spokenToTokenIds(SpokenTextNormalizer.primary(rawWord));
+    }
 
-        // Chuyển số nguyên đơn giản sang chữ tiếng Anh để CTC căn chỉnh được (vd: "3" → "THREE").
-        String expanded = expandSimpleNumbers(normalized);
+    private static int[] spokenToTokenIds(String expanded) {
 
         int[] buf = new int[expanded.length() * 2];
         int len = 0;
@@ -759,6 +838,73 @@ public final class Wav2Vec2Aligner implements AutoCloseable {
         return Math.max(1, transcript.length());
     }
 
+    private record Expression(int sentence, SpokenTextNormalizer.Span span) {}
+
+    private static void addExpressions(List<Expression> out, int sentence, String transcript, List<String> problems) {
+        for (SpokenTextNormalizer.Span span : SpokenTextNormalizer.spans(transcript)) {
+            if (!span.supported() && sentence >= 0) {
+                problems.add(span.problem() + ": sentence " + (sentence + 1) + " " + span.display());
+            }
+            // Standalone punctuation is not speech and does not need a CTC target.
+            if (!span.readings().isEmpty() || !span.supported()) out.add(new Expression(sentence, span));
+        }
+    }
+
+    /** Compare complete CTC paths on the SAME acoustic frames, including neighboring words.
+     * Bounded coordinate search is deliberately not advertised as exhaustive: ties/budget exhaustion
+     * are review issues, rather than a confidently guessed pronunciation. No additional ASR call. */
+    private static int[] chooseReadings(List<Expression> expressions, float[][] logProbs, List<String> problems) {
+        int[] choices = new int[expressions.size()];
+        // Coordinate search is not a joint exhaustive proof when multiple expressions interact.
+        if (expressions.stream().filter(e -> e.span().readings().size() > 1).count() > 1) {
+            problems.add("JOINT_READING_SEARCH_REQUIRES_REVIEW");
+        }
+        int comparisons = 0;
+        for (int i = 0; i < expressions.size(); i++) {
+            Expression expression = expressions.get(i);
+            List<String> readings = expression.span().readings();
+            if (readings.size() < 2) continue;
+            if (comparisons + readings.size() > MAX_READING_COMPARISONS) {
+                if (expression.sentence() >= 0) problems.add("READING_SEARCH_LIMIT: " + expression.span().display());
+                continue;
+            }
+            int best = 0;
+            double bestScore = Double.NEGATIVE_INFINITY, second = Double.NEGATIVE_INFINITY;
+            for (int candidate = 0; candidate < readings.size(); candidate++) {
+                choices[i] = candidate;
+                TrellisAlignment result = ctcForcedAlign(logProbs, expressionTokens(expressions, choices, null));
+                comparisons++;
+                double score = result == null ? Double.NEGATIVE_INFINITY : result.pathLogProb() / logProbs.length;
+                if (score > bestScore) { second = bestScore; bestScore = score; best = candidate; }
+                else if (score > second) second = score;
+            }
+            choices[i] = best;
+            if (expression.sentence() >= 0 && (!Double.isFinite(bestScore)
+                    || bestScore - second < MIN_READING_MARGIN_PER_FRAME)) {
+                problems.add("AMBIGUOUS_SPOKEN_FORM: sentence " + (expression.sentence() + 1) + " " + expression.span().display());
+            }
+        }
+        return choices;
+    }
+
+    private static int[] expressionTokens(List<Expression> expressions, int[] choices, List<WordSpan> spans) {
+        List<Integer> tokens = new ArrayList<>();
+        for (int i = 0; i < expressions.size(); i++) {
+            Expression e = expressions.get(i);
+            List<String> readings = e.span().readings();
+            int[] ids = readings.isEmpty() ? new int[0] : spokenToTokenIds(readings.get(choices[i]));
+            int start = -1, end = -1;
+            if (ids.length > 0) {
+                if (!tokens.isEmpty()) tokens.add(WORD_DELIM_ID);
+                start = tokens.size();
+                for (int id : ids) tokens.add(id);
+                end = tokens.size() - 1;
+            }
+            if (spans != null) spans.add(new WordSpan(e.sentence(), e.span().firstWord(), e.span().display(), start, end));
+        }
+        return tokens.stream().mapToInt(Integer::intValue).toArray();
+    }
+
     private static boolean appendWordTokens(
             List<WordSpan> wordSpans, List<Integer> tokenList, int sentenceIndex, int wordIndex, String rawWord
     ) {
@@ -831,6 +977,8 @@ public final class Wav2Vec2Aligner implements AutoCloseable {
         }
         String[] parts = transcript.trim().split("\\s+");
         int count = Math.min(limit, parts.length);
+        var expressions = SpokenTextNormalizer.spans(transcript);
+        while (count < parts.length && !SpokenTextNormalizer.canSplit(expressions,count)) count++;
         List<String> out = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             out.add(parts[i]);
@@ -844,6 +992,8 @@ public final class Wav2Vec2Aligner implements AutoCloseable {
         }
         String[] parts = transcript.trim().split("\\s+");
         int from = Math.max(0, parts.length - limit);
+        var expressions = SpokenTextNormalizer.spans(transcript);
+        while (from > 0 && !SpokenTextNormalizer.canSplit(expressions,from)) from--;
         List<String> out = new ArrayList<>(parts.length - from);
         for (int i = from; i < parts.length; i++) {
             out.add(parts[i]);
@@ -1057,9 +1207,11 @@ public final class Wav2Vec2Aligner implements AutoCloseable {
     private record WordSpan(int sentenceIndex, int wordIndex, String rawText, int tokStart, int tokEnd) {
     }
 
-    private record ChunkResult(List<MediaSentence> sentences, double lastWordEnd, int alignedWordCount) {
-    }
+    private record ChunkResult(List<MediaSentence> sentences, double lastWordEnd, int alignedWordCount, List<String> problems) {}
 
-    record TrellisAlignment(int[] firstFrame, int[] lastFrame, double meanTokenLogProb) {
+    record TrellisAlignment(int[] firstFrame, int[] lastFrame, double meanTokenLogProb, double pathLogProb) {
+        TrellisAlignment(int[] firstFrame, int[] lastFrame, double meanTokenLogProb) {
+            this(firstFrame, lastFrame, meanTokenLogProb, Double.NEGATIVE_INFINITY);
+        }
     }
 }

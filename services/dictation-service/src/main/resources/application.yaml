@@ -55,15 +55,31 @@ tnenglish:
     enabled: true
 
 app:
+  ai-monitoring:
+    enabled: ${APP_AI_MONITORING_ENABLED:true}
+  ai-registry:
+    enabled: ${APP_AI_REGISTRY_ENABLED:true}
+    owner-url: ${AI_REGISTRY_OWNER_URL:http://localhost:8081}
+    service-token: "dR35ukv4O3T+W6imvcegbT4ERIMqHViBuE5DGZU8aQo="
+    # Khóa dùng chung; giữ bí mật repository và bản sao lưu.
+    # Không thay khóa nếu chưa có kế hoạch chuyển đổi dữ liệu.
+    encryption-key: "a7pXgTwx5qQeZWek938vVGbflVYSQP3/tslLTc6iQnI="
+  # Hai service phải cùng đường dẫn vật lý; local Windows không phụ thuộc thư mục chạy.
+  shared-practice:
+    dictation-root: C:/tnenglish/be-tnenglish/uploads/dictation
+    shadowing-root: C:/tnenglish/be-tnenglish/uploads/shadowing/catalog
+    vault: C:/tnenglish/be-tnenglish/private-media/practice-content
   topics:
-    enabled: ${TOPICS_ENABLED:false}
+    enabled: ${TOPICS_ENABLED:true}
     owner-url: ${TOPICS_OWNER_URL:http://localhost:8081}
-    internal-token: ${TOPICS_INTERNAL_TOKEN:}
+    internal-token: ${TOPICS_INTERNAL_TOKEN:OBRqlQtsWo9cLDS84HhPlTAbtjTPvkolOZrBwJsePmozCqYLp3OrbeuzK7bU4NIM}
     sync-delay-ms: ${TOPICS_SYNC_DELAY_MS:30000}
+  upload:
+    dir: ${DICTATION_UPLOAD_ROOT:${APP_UPLOAD_ROOT:./uploads}}
   dictation:
     # PHẢI trỏ tới CÙNG thư mục api đang expose /uploads (FE phát audio từ đây
     # qua gateway).
-    upload-dir: ${DICTATION_UPLOAD_ROOT:./uploads}/dictation
+    upload-dir: ${DICTATION_UPLOAD_ROOT:${APP_UPLOAD_ROOT:./uploads}}/dictation
     yt-dlp-path: ${YT_DLP_PATH:yt-dlp}
     # Cấu hình chống YouTube chặn bot cho yt-dlp (deno EJS + IPv4 + fallback).
     yt-dlp:

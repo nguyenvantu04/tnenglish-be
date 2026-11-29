@@ -25,7 +25,13 @@ public class GatewayRoutes {
             @Value("${services.auth.url:http://localhost:8083}") String authUrl,
             @Value("${services.dictation.url:http://localhost:8084}") String dictationUrl,
             @Value("${services.vocabulary.url:http://localhost:8085}") String vocabularyUrl,
-            @Value("${services.speaking.url:http://localhost:8086}") String speakingUrl) {
+            @Value("${services.speaking.url:http://localhost:8086}") String speakingUrl,
+            @Value("${services.reading.url:http://localhost:8087}") String readingUrl,
+            @Value("${services.reading.admin-enabled:true}") boolean readingAdminEnabled,
+            @Value("${services.reading.learner-enabled:true}") boolean readingLearnerEnabled,
+            @Value("${services.writing.url:http://localhost:8088}") String writingUrl,
+            @Value("${services.writing.admin-enabled:true}") boolean writingAdminEnabled,
+            @Value("${services.writing.learner-enabled:true}") boolean writingLearnerEnabled) {
         return builder.routes()
                 .route("block-internal", route -> route.path("/internal", "/internal/**")
                         .filters(filters -> filters.setStatus(404))
@@ -53,6 +59,18 @@ public class GatewayRoutes {
                 .route("speaking-service", route -> route
                         .path("/speaking/**", "/admin/speaking/**")
                         .uri(speakingUrl))
+                .route("reading-admin", route -> route.path("/reading/admin", "/reading/admin/**")
+                        .filters(filters -> readingAdminEnabled ? filters : filters.setStatus(404))
+                        .uri(readingAdminEnabled ? readingUrl : "no://op"))
+                .route("reading-service", route -> route.path("/reading", "/reading/**")
+                        .filters(filters -> readingLearnerEnabled ? filters : filters.setStatus(404))
+                        .uri(readingLearnerEnabled ? readingUrl : "no://op"))
+                .route("writing-admin", route -> route.path("/writing/admin", "/writing/admin/**")
+                        .filters(filters -> writingAdminEnabled ? filters : filters.setStatus(404))
+                        .uri(writingAdminEnabled ? writingUrl : "no://op"))
+                .route("writing-service", route -> route.path("/writing", "/writing/**")
+                        .filters(filters -> writingLearnerEnabled ? filters : filters.setStatus(404))
+                        .uri(writingLearnerEnabled ? writingUrl : "no://op"))
                 .route("api-service", route -> route
                         .path("/**")
                         .uri(apiUrl))

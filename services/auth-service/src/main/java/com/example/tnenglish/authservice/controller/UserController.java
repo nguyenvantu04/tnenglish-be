@@ -2,6 +2,7 @@ package com.example.tnenglish.authservice.controller;
 
 import com.example.tnenglish.authservice.dto.request.ChangePasswordRequest;
 import com.example.tnenglish.authservice.dto.request.UserUpdateRequest;
+import com.example.tnenglish.authservice.dto.request.WelcomeRequest;
 import com.example.tnenglish.authservice.dto.response.UserResponse;
 import com.example.tnenglish.authservice.service.UserService;
 import com.example.tnenglish.common.dto.ApiResponse;
@@ -35,6 +36,13 @@ public class UserController {
             @RequestBody @Valid UserUpdateRequest request) {
         return ResponseEntity.ok(ApiResponse.success(
                 "Cập nhật thông tin thành công", userService.updateCurrentUser(request)));
+    }
+
+    @PutMapping("/me/welcome")
+    public ResponseEntity<ApiResponse<UserResponse>> completeWelcome(
+            @RequestBody @Valid WelcomeRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Đã ghi nhận lời chào", userService.completeWelcome(request)));
     }
 
     @PutMapping("/me/password")
