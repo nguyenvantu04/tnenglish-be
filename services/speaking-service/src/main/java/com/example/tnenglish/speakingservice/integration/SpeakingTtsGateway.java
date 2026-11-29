@@ -63,15 +63,18 @@ public class SpeakingTtsGateway {
     }
 
     /** Đọc câu phản hồi của AI ở chế độ theo lượt (ElevenLabs MP3). */
-    public byte[] speakTurn(String text) {
+    public byte[] speakTurn(String text) { return speakTurn(text,settings.ttsVoice()); }
+
+    public byte[] speakTurn(String text,String pinnedVoice) {
+        if(pinnedVoice==null || !pinnedVoice.matches("[A-Za-z0-9_-]{1,160}")) throw new AppException(SpeakingErrorCode.REQUEST_INVALID);
         var selected=registry==null?null:registry.resolve("speaking.tts");
         if ((selected==null && !properties.ttsConfigured()) || text == null || text.length() > 500) {
             throw new AppException(SpeakingErrorCode.PROVIDER_UNAVAILABLE);
         }
         try {
             return elevenLabsTts.synthesize(selected==null
-                    ?new TtsRequest(null,properties.elevenLabsApiKey(),properties.elevenLabsVoice(),text)
-                    :new TtsRequest(selected.baseUrl(),selected.apiKey(),selected.voice(),text,selected.model()));
+                    ?new TtsRequest(null,properties.elevenLabsApiKey(),pinnedVoice,text)
+                    :new TtsRequest(selected.baseUrl(),selected.apiKey(),pinnedVoice,text,selected.model()));
         } catch (AiProviderException ex) {
             throw new AppException(SpeakingErrorCode.PROVIDER_UNAVAILABLE);
         }

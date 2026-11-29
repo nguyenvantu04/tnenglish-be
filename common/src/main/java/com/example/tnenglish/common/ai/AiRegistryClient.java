@@ -60,6 +60,24 @@ public final class AiRegistryClient {
                     .header("X-Ai-Service-Token",token).body(payload).retrieve().toBodilessEntity();
         } catch(RuntimeException ex) { throw unavailable(); }
     }
+    public AiVoicePolicy voicePolicy(String task) {
+        if(token.isBlank() || !"speaking".equals(module)) throw unavailable();
+        try {
+            var result=client.post().uri("/internal/ai-registry/{module}/voice-policy",module)
+                    .header("X-Ai-Service-Token",token).body(Map.of("task",task)).retrieve().body(AiVoicePolicy.class);
+            if(result==null || result.voices()==null) throw unavailable();
+            return result;
+        } catch(RuntimeException ex){throw unavailable();}
+    }
+    public byte[] voiceSample(String task,String voice) {
+        if(token.isBlank() || !"speaking".equals(module)) throw unavailable();
+        try {
+            byte[] audio=client.post().uri("/internal/ai-registry/{module}/voice-sample",module)
+                    .header("X-Ai-Service-Token",token).body(Map.of("task",task,"voice",voice)).retrieve().body(byte[].class);
+            if(audio==null || audio.length<=44 || audio.length>2097152) throw unavailable();
+            return audio;
+        }catch(RuntimeException ex){throw unavailable();}
+    }
     public String module() { return module; }
     private static ResponseStatusException unavailable() {
         return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"AI_REGISTRY_UNAVAILABLE");

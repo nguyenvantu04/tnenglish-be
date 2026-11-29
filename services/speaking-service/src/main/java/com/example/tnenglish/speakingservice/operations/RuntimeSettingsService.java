@@ -22,6 +22,22 @@ public class RuntimeSettingsService {
     private com.example.tnenglish.common.ai.AiConnectionRegistry registry;
     @org.springframework.beans.factory.annotation.Autowired
     void useRegistry(com.example.tnenglish.common.ai.AiConnectionRegistry registry) { this.registry=registry; }
+    @org.springframework.beans.factory.annotation.Autowired
+    private SpeakingVoicePolicies voicePolicies;
+    public com.example.tnenglish.common.ai.AiVoicePolicy liveVoicePolicy() {
+        return voicePolicies==null?com.example.tnenglish.common.ai.AiVoicePolicy.legacy():voicePolicies.policy("speaking.realtime");
+    }
+    public List<String> allowedVoices() {
+        var p=liveVoicePolicy();
+        return p.managed()?p.voices().stream().map(com.example.tnenglish.common.ai.AiVoicePolicy.Voice::id).toList():properties.voices();
+    }
+    public List<com.example.tnenglish.common.ai.AiVoicePolicy.Voice> voiceOptions() {
+        var p=liveVoicePolicy();
+        return p.managed()?p.voices():properties.voices().stream().map(id->new com.example.tnenglish.common.ai.AiVoicePolicy.Voice(id,id,"")).toList();
+    }
+    public byte[] managedVoiceSample(String voice) { return voicePolicies.sample("speaking.realtime",voice); }
+    public boolean managedPreviewPolicy() { return voicePolicies.policy("speaking.voice-preview").managed(); }
+    public byte[] managedPreviewSample(String voice) { return voicePolicies.sample("speaking.voice-preview",voice); }
     private final RuntimeSettingsRepository repository;
     private final AdminAuditRepository audits;
     private final SpeakingProperties properties;
@@ -85,6 +101,8 @@ public class RuntimeSettingsService {
     }
 
     public String defaultVoice() {
+        var policy=liveVoicePolicy();
+        if(policy.managed()) return policy.defaultVoice();
         String override = current().getDefaultVoice();
         List<String> voices = properties.voices();
         if (override != null && voices.contains(override)) return override;
@@ -92,9 +110,16 @@ public class RuntimeSettingsService {
     }
 
     public String resolveVoice(String requested) {
-        if (requested == null || requested.isBlank()) return defaultVoice();
+        var policy=liveVoicePolicy();
+        if (requested == null || requested.isBlank()) {
+            if(policy.managed()) return policy.defaultVoice();
+            String override=current().getDefaultVoice();
+            return override!=null && properties.voices().contains(override)?override:
+                    properties.voices().isEmpty()?"Aoede":properties.voices().getFirst();
+        }
         String trimmed = requested.strip();
-        if (!properties.voices().contains(trimmed)) throw new AppException(SpeakingErrorCode.REQUEST_INVALID);
+        var allowed=policy.managed()?policy.voices().stream().map(com.example.tnenglish.common.ai.AiVoicePolicy.Voice::id).toList():properties.voices();
+        if (!allowed.contains(trimmed)) throw new AppException(SpeakingErrorCode.REQUEST_INVALID);
         return trimmed;
     }
 
@@ -245,7 +270,11 @@ public class RuntimeSettingsService {
     public String sttModel() { var p=registry==null?null:registry.resolve("speaking.stt");return p==null?properties.groqModel():p.model(); }
     public String sttProvider() { return connectionVersion("speaking.stt").isEmpty()?"groq":"openai-compatible"; }
     public String ttsModel() { var p=registry==null?null:registry.resolve("speaking.tts");return p==null?com.example.tnenglish.speakingservice.integration.SpeakingTtsGateway.TURN_TTS_MODEL:p.model(); }
-    public String ttsVoice() { var p=registry==null?null:registry.resolve("speaking.tts");return p==null?properties.elevenLabsVoice():p.voice(); }
+    public String ttsVoice() {
+        var policy=voicePolicies==null?com.example.tnenglish.common.ai.AiVoicePolicy.legacy():voicePolicies.policy("speaking.tts");
+        if(policy.managed()) return policy.defaultVoice();
+        var p=registry==null?null:registry.resolve("speaking.tts");return p==null?properties.elevenLabsVoice():p.voice();
+    }
     public boolean sharedRealtimeSelected() { return registry!=null && registry.resolve("speaking.realtime")!=null; }
     public boolean sttConfigured() { return (registry!=null && registry.resolve("speaking.stt")!=null) || properties.groqConfigured(); }
     public boolean ttsConfigured() { return (registry!=null && registry.resolve("speaking.tts")!=null) || properties.ttsConfigured(); }
@@ -275,6 +304,8 @@ public class RuntimeSettingsService {
         if (patch.retentionDays() != null && (patch.retentionDays() < 1 || patch.retentionDays() > 365)) {
             throw new AppException(SpeakingErrorCode.REQUEST_INVALID);
         }
+        if (patch.defaultVoice()!=null && liveVoicePolicy().managed())
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"AI_VOICES_MANAGED_CENTRALLY");
         if (patch.defaultVoice() != null && !patch.defaultVoice().isBlank()
                 && !properties.voices().contains(patch.defaultVoice().strip())) {
             throw new AppException(SpeakingErrorCode.REQUEST_INVALID);
@@ -426,7 +457,8 @@ public class RuntimeSettingsService {
         body.put("dailyQuotaSeconds", dailyQuotaSeconds());
         body.put("retentionDays", retentionDays());
         body.put("defaultVoice", defaultVoice());
-        body.put("voices", properties.voices());
+        body.put("voices", allowedVoices());
+        body.put("voicesManaged", liveVoicePolicy().managed());
         body.put("policyVersion", properties.policyVersion());
         body.put("promptVersion", properties.promptVersion());
         body.put("rubricVersion", properties.rubricVersion());

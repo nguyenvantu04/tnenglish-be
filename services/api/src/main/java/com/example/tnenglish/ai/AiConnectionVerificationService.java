@@ -26,6 +26,7 @@ public class AiConnectionVerificationService {
     private final com.example.tnenglish.aicore.probe.AzureSpeechProber azure = new com.example.tnenglish.aicore.probe.AzureSpeechProber();
     private final MultimediaConnectionProber multimedia;
     private final TtsModelCatalog ttsModels;
+    private final AiVoiceCatalog voices;
     private final Semaphore slots = new Semaphore(4);
     private final ConcurrentHashMap<String, Verification> verified = new ConcurrentHashMap<>();
 
@@ -34,6 +35,7 @@ public class AiConnectionVerificationService {
         this.live = new com.example.tnenglish.aicore.probe.GeminiLiveProber(mapper);
         this.multimedia = new MultimediaConnectionProber(mapper);
         this.ttsModels = new TtsModelCatalog(mapper);
+        this.voices = new AiVoiceCatalog(mapper);
     }
 
     public record Candidate(String baseUrl, String apiKey, String model, String capability,
@@ -69,6 +71,19 @@ public class AiConnectionVerificationService {
             return new Models(ok && !models.isEmpty(), latency, models,
                     ok && models.isEmpty() ? "EMPTY_MODELS" : safeCode(code));
         } finally { slots.release(); }
+    }
+
+    public record VoiceRequest(Candidate candidate, String pageToken) {
+        @Override public String toString() { return "VoiceRequest[credentials=REDACTED]"; }
+    }
+    public AiVoiceCatalog.Page voices(VoiceRequest request) {
+        if(request==null) throw invalid();
+        Candidate candidate=validate(request.candidate(),false);
+        String token=request.pageToken()==null?"":request.pageToken();
+        if(token.length()>2048 || token.chars().anyMatch(Character::isISOControl)) throw invalid();
+        acquire();
+        try { return voices.fetch(candidate,token); }
+        finally { slots.release(); }
     }
 
     public record SavedProbe(boolean ok, long latencyMs, String errorCode, Instant checkedAt) {}

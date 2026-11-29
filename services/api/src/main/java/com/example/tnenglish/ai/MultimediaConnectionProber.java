@@ -45,21 +45,33 @@ final class MultimediaConnectionProber {
         CompletableFuture<Boolean> ready=new CompletableFuture<>();
         WebSocket.Listener listener=new WebSocket.Listener() {
             final StringBuilder message=new StringBuilder();
+            final java.io.ByteArrayOutputStream binary=new java.io.ByteArrayOutputStream();
+            private void accept(JsonNode json) {
+                if(json==null || !json.isObject() || json.has("error")) ready.complete(false);
+                else if(json.path("setupComplete").isObject() || json.path("setup_complete").isObject()) ready.complete(true);
+            }
             @Override public void onOpen(WebSocket socket) { socket.request(1); }
             @Override public CompletionStage<?> onText(WebSocket socket,CharSequence data,boolean last) {
                 if(message.length()+data.length()>65536) { ready.complete(false);socket.abort();return null; }
                 message.append(data);
                 if(last) {
-                    try { JsonNode json=mapper.readTree(message.toString());
-                        if(json.has("setupComplete")||json.has("setup_complete")) ready.complete(true);
-                        else if(json.has("error")) ready.complete(false);
-                    } catch(Exception ex) { ready.complete(false); }
+                    try { accept(mapper.readTree(message.toString())); }
+                    catch(Exception ex) { ready.complete(false); }
                     message.setLength(0);
                 }
                 socket.request(1);return null;
             }
             @Override public CompletionStage<?> onBinary(WebSocket socket,ByteBuffer data,boolean last) {
-                ready.complete(false);socket.abort();return null;
+                // Gemini can send UTF-8 JSON (including setupComplete) in binary frames.
+                // Accumulate fragments before parsing, with the same bounded message policy.
+                if(binary.size()+(long)data.remaining()>65536) { ready.complete(false);socket.abort();return null; }
+                byte[] part=new byte[data.remaining()];data.get(part);binary.writeBytes(part);
+                if(last) {
+                    try { accept(mapper.readTree(binary.toByteArray())); }
+                    catch(Exception ex) { ready.complete(false); }
+                    binary.reset();
+                }
+                socket.request(1);return null;
             }
             @Override public CompletionStage<?> onClose(WebSocket socket,int status,String reason) { ready.complete(false);return null; }
             @Override public void onError(WebSocket socket,Throwable error) { ready.complete(false); }
@@ -74,6 +86,13 @@ final class MultimediaConnectionProber {
             socket.sendText(setup,true).get(5,TimeUnit.SECONDS);
             return ready.get(12,TimeUnit.SECONDS)?"":"CAPABILITY_NOT_VERIFIED";
         } catch(TimeoutException ex) { return "TIMEOUT"; }
+        catch(ExecutionException ex) {
+            // Classify only safe protocol status; never expose a URL, key or provider body.
+            if(ex.getCause() instanceof WebSocketHandshakeException handshake)
+                return status(handshake.getResponse().statusCode());
+            if(ex.getCause() instanceof HttpTimeoutException) return "TIMEOUT";
+            return "PROVIDER_ERROR";
+        }
         finally {
             if(socket!=null) socket.abort();
             else opening.whenComplete((late,error)->{if(late!=null) late.abort();});

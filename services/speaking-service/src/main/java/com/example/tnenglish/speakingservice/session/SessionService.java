@@ -148,7 +148,8 @@ public class SessionService {
         body.put("retentionDays", settings.retentionDays());
         body.put("directWebsocketLimits", "Token expiry is not instant revoke. Browser usage is unverified and is not a bill.");
         body.put("pronunciationScoring", false);
-        body.put("voices", properties.voices()); body.put("defaultVoice", settings.defaultVoice());
+        body.put("voices", settings.allowedVoices()); body.put("defaultVoice", settings.defaultVoice());
+        body.put("voiceOptions", settings.voiceOptions());
         body.put("topicSpeakingEnabled", settings.topicSpeakingEnabled());
         body.put("freeTalkEnabled", settings.freeTalkEnabled());
         body.put("numericRubricEnabled", settings.numericRubricEnabled());
@@ -592,6 +593,8 @@ public class SessionService {
     public byte[] voicePreview(String userId, String voiceName) {
         entitlement.requireActive(userId);
         String voice = settings.resolveVoice(voiceName);
+        if(settings.liveVoicePolicy().managed()) return settings.managedVoiceSample(voice);
+        if(settings.managedPreviewPolicy()) return settings.managedPreviewSample(voice);
         String version = settings.connectionVersion("speaking.voice-preview");
         if (version.isEmpty() && settings.sharedRealtimeSelected()) {
             throw new AppException(SpeakingErrorCode.PROVIDER_UNAVAILABLE);
@@ -637,13 +640,17 @@ public class SessionService {
             SessionEntity pinned = owned(userId, sessionId);
             ConversationPolicy.requireSameConnection(readSnapshot(pinned),"speaking.tts",settings);
             ConversationPolicy.requireSameModel(readSnapshot(pinned),"ttsModel",settings.ttsModel());
-            ConversationPolicy.requireSameModel(readSnapshot(pinned), "ttsVoice", settings.ttsVoice());
+            // New policies change only new sessions; always synthesize the voice pinned at creation.
+            String pinnedVoice=readSnapshot(pinned).path("conversationPolicy").isObject()
+                    ?readSnapshot(pinned).path("conversationPolicy").path("ttsVoice").asText("")
+                    :settings.ttsVoice();
+            if(pinnedVoice.isBlank()) throw new AppException(SpeakingErrorCode.PROVIDER_UNAVAILABLE);
             budget.reserve(sessionId);
             long started = System.nanoTime();
             byte[] audio;
             boolean succeeded = false;
             try {
-                audio = tts.speakTurn(turn.getRawText());
+                audio = tts.speakTurn(turn.getRawText(),pinnedVoice);
                 succeeded = true;
             } finally {
                 recordUsage("tts:" + UUID.randomUUID(), pinned, "TTS", "elevenlabs", settings.ttsModel(),

@@ -34,6 +34,12 @@ public class AdminAiConnectionsController {
     public AiConnectionVerificationService.Models models(@RequestBody AiConnectionVerificationService.Candidate request) {
         return verification.models(request);
     }
+    @PostMapping("/fetch-voices")
+    public org.springframework.http.ResponseEntity<AiVoiceCatalog.Page> voices(
+            @RequestBody AiConnectionVerificationService.VoiceRequest request) {
+        return org.springframework.http.ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(verification.voices(request));
+    }
     @PostMapping("/test-connection")
     public AiConnectionVerificationService.Probe probe(@RequestBody AiConnectionVerificationService.Candidate request, Authentication auth) {
         return verification.probe(request, auth.getName());

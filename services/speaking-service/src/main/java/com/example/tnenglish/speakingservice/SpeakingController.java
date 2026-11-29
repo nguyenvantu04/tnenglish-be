@@ -51,7 +51,7 @@ public class SpeakingController {
     public ResponseEntity<byte[]> voicePreview(@PathVariable String voiceName) {
         return ResponseEntity.ok()
                 .contentType(MediaType.valueOf("audio/wav"))
-                .header(HttpHeaders.CACHE_CONTROL, "private, max-age=86400")
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(sessions.voicePreview(users.id(), voiceName));
     }
 

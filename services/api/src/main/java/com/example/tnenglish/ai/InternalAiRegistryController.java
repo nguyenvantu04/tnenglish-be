@@ -21,8 +21,26 @@ public class InternalAiRegistryController {
     private final AiConnectionRegistry registry;
     private final Environment environment;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
-    public InternalAiRegistryController(AiConnectionRegistry registry,Environment environment,org.springframework.jdbc.core.JdbcTemplate jdbc) {
-        this.registry=registry; this.environment=environment; this.jdbc=jdbc;
+    private final AiVoicePolicyService voices;
+    public InternalAiRegistryController(AiConnectionRegistry registry,Environment environment,org.springframework.jdbc.core.JdbcTemplate jdbc, AiVoicePolicyService voices) {
+        this.registry=registry; this.environment=environment; this.jdbc=jdbc; this.voices=voices;
+    }
+    @PostMapping("/{module}/voice-policy")
+    public ResponseEntity<com.example.tnenglish.common.ai.AiVoicePolicy> voicePolicy(@PathVariable String module,
+            @RequestHeader(value="X-Ai-Service-Token",required=false) String presented,
+            @RequestBody Map<String,String> request) {
+        authorize(module,presented);
+        if(!"speaking".equals(module) || request.size()!=1) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(voices.effective(request.get("task")));
+    }
+    @PostMapping("/{module}/voice-sample")
+    public ResponseEntity<byte[]> voiceSample(@PathVariable String module,
+            @RequestHeader(value="X-Ai-Service-Token",required=false) String presented,
+            @RequestBody Map<String,String> request) {
+        authorize(module,presented);
+        if(!"speaking".equals(module) || request.size()!=2) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        var sample=voices.learnerSample(request.get("task"),request.get("voice"));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(org.springframework.http.MediaType.parseMediaType(sample.mime())).body(sample.audio());
     }
     @PostMapping("/{module}/resolve")
     public ResponseEntity<AiRegistryClient.Snapshot> resolve(@PathVariable String module,
