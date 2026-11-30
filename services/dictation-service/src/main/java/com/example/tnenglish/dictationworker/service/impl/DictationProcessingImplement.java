@@ -47,6 +47,7 @@ public class DictationProcessingImplement implements DictationProcessingService 
      */
     @Override
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public DictationStatus saveProcessedResults(DictationProcessingCompletedMessage message) {
         if (message == null || message.lessonId() == null) {
             throw new IllegalArgumentException("Completion message phải có lessonId");

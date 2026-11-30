@@ -14,6 +14,7 @@ public class DictationTopicProjection {
     private final EntityManager em;
     public DictationTopicProjection(EntityManager em) { this.em = em; }
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public void apply(TopicSnapshot snapshot) {
         snapshot.validate();
         var state = em.find(DictationTopicSyncState.class, 1, LockModeType.PESSIMISTIC_WRITE);

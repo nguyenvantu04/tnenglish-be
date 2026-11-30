@@ -2,3 +2,4 @@ com.example.tnenglish.common.autoconfigure.TnEnglishSecurityAutoConfiguration
 com.example.tnenglish.common.autoconfigure.TnEnglishWebSocketAutoConfiguration
 com.example.tnenglish.common.autoconfigure.TnEnglishWebCommonAutoConfiguration
 com.example.tnenglish.common.autoconfigure.AiRegistryAutoConfiguration
+com.example.tnenglish.common.autoconfigure.CatalogCacheAutoConfiguration

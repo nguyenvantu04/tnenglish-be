@@ -79,7 +79,7 @@ services:
       retries: 10
       start_period: 15s
 
-  # Khởi tạo tự động 8 database riêng biệt cho các microservices
+  # Bootstrap schema + catalog sạch cho 8 DB mới; từ chối ghi đè DB đang dùng.
   sqlserver-init:
     image: mcr.microsoft.com/mssql/server:2022-latest
     container_name: tnenglish-sqlserver-init
@@ -91,16 +91,18 @@ services:
       - tnenglish-net
     volumes:
       - ./docker/sqlserver/init-databases.sql:/init-databases.sql:ro
+      - ./dbchangelog:/bootstrap:ro
     entrypoint:
       - /bin/bash
       - -c
       - >-
         echo '=== [sqlserver-init] Kiem tra & khoi tao 8 database... ===' &&
         /opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa
-        -P "$$MSSQL_SA_PASSWORD" -C -b -i /init-databases.sql &&
+        -C -b -x -f 65001 -i /init-databases.sql &&
         echo '=== [sqlserver-init] Hoan tat chuan bi co so du lieu! ==='
     environment:
       MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-123456a@}"
+      SQLCMDPASSWORD: "${MSSQL_SA_PASSWORD:-123456a@}"
 
   redis:
     image: redis:7-alpine
@@ -274,6 +276,9 @@ services:
       YT_DLP_JS_RUNTIMES: node
       DICTATION_FORCED_ALIGNMENT_MODEL: /app/models/wav2vec2-base-960h-quantized.onnx
       SERVER_PORT: 8084
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      CATALOG_CACHE_ENABLED: "${CATALOG_CACHE_ENABLED:-true}"
       SPRING_DATASOURCE_URL: >-
         jdbc:sqlserver://sqlserver:1433;databaseName=${DB_NAME_DICTATION:-tnenglish_dictation};encrypt=false;trustServerCertificate=true
       DICTATION_DB_USERNAME: sa
@@ -331,6 +336,9 @@ services:
       YT_DLP_JS_RUNTIMES: node
       DICTATION_FORCED_ALIGNMENT_MODEL: /app/models/wav2vec2-base-960h-quantized.onnx
       SERVER_PORT: 8082
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      CATALOG_CACHE_ENABLED: "${CATALOG_CACHE_ENABLED:-true}"
       SPRING_DATASOURCE_URL: >-
         jdbc:sqlserver://sqlserver:1433;databaseName=${DB_NAME_SHADOWING:-tnenglish_shadowing};encrypt=false;trustServerCertificate=true
       SPRING_DATASOURCE_USERNAME: sa
@@ -388,6 +396,9 @@ services:
       VOCABULARY_WORD_LOOKUP_AI_MODEL: "${SPEAKING_TEXT_MODEL}"
       VOCABULARY_INTERNAL_TOKEN: "${INTERNAL_API_TOKEN}"
       SERVER_PORT: 8085
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      CATALOG_CACHE_ENABLED: "${CATALOG_CACHE_ENABLED:-true}"
       VOCABULARY_DB_URL: >-
         jdbc:sqlserver://sqlserver:1433;databaseName=${DB_NAME_VOCABULARY:-tnenglish_vocabulary};encrypt=true;trustServerCertificate=true
       VOCABULARY_DB_USERNAME: sa

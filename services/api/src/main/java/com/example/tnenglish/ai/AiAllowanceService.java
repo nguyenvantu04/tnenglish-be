@@ -133,7 +133,12 @@ public class AiAllowanceService {
         jdbc.update("INSERT dbo.ai_allowance_audit(request_id,actor,action,user_id,feature,[plan],period_key,before_value,after_value,reason) VALUES(CONVERT(uniqueidentifier,?),?,?,?,?,?,?,?,?,?)",request,actor,action,user,feature,plan,period,before,after,reason);
     }
     private void lock(String key) {
-        Integer result=jdbc.queryForObject("DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource=?,@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=3000; SELECT @r",Integer.class,"ai-allowance:"+key);
+        // SQL Server JDBC defers the server transaction after setAutoCommit(false).
+        // A zero-row catalog read starts that implicit transaction before the procedure;
+        // EXEC alone can return -999 because @LockOwner='Transaction' needs @@TRANCOUNT > 0.
+        // Keep the lock, subsequent writes and audit on the same Spring-bound connection.
+        Integer result=jdbc.queryForObject("DECLARE @prime int = (SELECT TOP 1 1 FROM sys.objects WHERE 1=0); "
+                + "DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource=?,@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=3000; SELECT @r",Integer.class,"ai-allowance:"+key);
         if(result==null||result<0) throw unavailable();
     }
     private static void validateFeature(String feature) { if(!ZONES.containsKey(Objects.toString(feature,""))) throw invalid(); }

@@ -103,17 +103,22 @@ export class SpeakingBackend {
     const url = new URL(`/internal/speaking/agent/sessions/${sessionId}/connections/${connectionId}/${action}`, this.base);
     // Context includes a bounded Auth call (4s) and owner lock wait (5s). A 1.8s
     // timeout plus retries stacked abandoned requests and tore down healthy media.
-    // One bounded context request tolerates that budget without bypassing revocation.
-    // Event/close delivery retains stable operation IDs and its existing retry policy.
-    const timeoutMs = action === 'context' ? 12000 : 1800;
-    const maxAttempts = action === 'context' ? 1 : 3;
+    // A fast transient context failure may retry inside the SAME 12s total budget.
+    // A timed-out request does not start another full budget or extend revocation.
+    // Event/close also take the owner's lock (up to 5s). Do not abandon them at
+    // 1.8s and stack retries behind the same lock. Retries keep stable event IDs;
+    // authorization rejection is still terminal and pending storage stays bounded.
+    const timeoutMs = action === 'context' ? 12000 : 6500;
+    const maxAttempts = action === 'context' ? 2 : 3;
+    const requestDeadline = Date.now() + (action === 'context' ? 12000 : 8000);
     // Never log transcript, token, URL, provider errors or response body.
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const startedAt = Date.now();
       let status: number | null = null;
       try {
         const response = await fetch(url, {
-          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(timeoutMs),
+          method: 'POST', redirect: 'error',
+          signal: AbortSignal.timeout(Math.max(1, Math.min(timeoutMs, requestDeadline - Date.now()))),
           headers: { 'X-Speaking-Agent-Token': this.token, 'X-Speaking-Worker-Id': this.workerId, 'Content-Type': 'application/json' },
           body: body === undefined ? undefined : JSON.stringify(body),
         });
@@ -129,10 +134,11 @@ export class SpeakingBackend {
         }
         return result;
       } catch (error) {
+        const terminal = error instanceof BackendRejected || attempt === maxAttempts - 1
+          || requestDeadline - Date.now() < 1500;
         this.diagnostic('backend_request_failed', { action, attempt: attempt + 1, status,
-          elapsedMs: Date.now() - startedAt, terminal: error instanceof BackendRejected || attempt === maxAttempts - 1,
-          ...diagnosticFailure(error) });
-        if (error instanceof BackendRejected || attempt === maxAttempts - 1) throw error;
+          elapsedMs: Date.now() - startedAt, terminal, ...diagnosticFailure(error) });
+        if (terminal) throw error;
         await new Promise(resolve => setTimeout(resolve, 150 * (attempt + 1)));
       }
     }

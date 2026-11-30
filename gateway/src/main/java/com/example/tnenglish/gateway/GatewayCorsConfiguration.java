@@ -30,6 +30,9 @@ public class GatewayCorsConfiguration {
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setExposedHeaders(exposedHeaders());
         configuration.setAllowCredentials(true);
+        // Lưu quyền preflight 10 phút để chuyển trang không phải OPTIONS lại liên tục.
+        // Không cache nội dung API và không mở rộng danh sách origin được phép.
+        configuration.setMaxAge(600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);

@@ -40,6 +40,16 @@ When answering questions about the existing codebase:
    `Sao lưu pre-image (nếu cần) → Áp dụng thay đổi → Xác minh kết quả → Tạo/hoàn thiện file .sql tương ứng`.
    Nhiệm vụ KHÔNG được xem là hoàn tất nếu file `.sql` tương ứng chưa tồn tại trong `dbchangelog/`.
 
+## Docker Bootstrap Sync — yêu cầu chủ dự án (2026-11-30)
+
+- Mọi thay đổi schema hoặc dữ liệu nền/catalog bài học phải đồng bộ bộ khởi tạo DB mới trong **cùng lần thay đổi**; không chỉ sửa DB local hoặc migration.
+- Điểm vào: `docker/sqlserver/init-databases.sql` → dispatcher SQL hiện hành trong `dbchangelog/` → snapshot schema/catalog đủ 8 DB + manifest. Cập nhật đường dẫn/hash và tài liệu khi chuyển snapshot.
+- Không sửa migration/snapshot SQL đã áp dụng hoặc phát hành. Tạo file có số mới và thư mục snapshot có version mới; dispatcher/init là con trỏ hiện hành được cập nhật.
+- Bootstrap chỉ cho DB mới/rỗng hoặc nhận diện READY đúng gói. DB đang dùng phải có migration tăng dần; không DROP/reset/restore hoặc tự ghi đè để bootstrap chạy được.
+- Giữ schema bảng tài khoản/lịch sử nhưng không seed tài khoản thật, hash mật khẩu, refresh token, thanh toán, bài làm/ghi âm cá nhân, audit người dùng hoặc secret/provider connection/binding. Chỉ seed allowlist catalog và dữ liệu nền sạch.
+- Không hồi sinh nội dung đã xóa bằng snapshot cũ. Media cần manifest/quyền tái sử dụng và cấp riêng; không giả định có URL trong DB là đã có file.
+- Khi bàn giao phân biệt kiểm tra tĩnh/hash với thực thi bootstrap trên SQL Server mới. Không tự chạy test/build hoặc bootstrap vào DB đang dùng để nghiệm thu.
+
 ## GitNexus Usage Policy
 
 GitNexus is the default code-intelligence tool for this repository.

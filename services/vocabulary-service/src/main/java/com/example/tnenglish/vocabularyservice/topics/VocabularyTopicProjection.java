@@ -14,6 +14,7 @@ public class VocabularyTopicProjection {
     private final EntityManager em;
     public VocabularyTopicProjection(EntityManager em) { this.em = em; }
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public void apply(TopicSnapshot snapshot) {
         snapshot.validate();
         var state = em.find(VocabularyTopicSyncState.class, 1, LockModeType.PESSIMISTIC_WRITE);

@@ -15,6 +15,7 @@ public class ClassificationController {
         catalog = new ClassificationCatalog(jdbc, manager, "VOCABULARY", "vocabulary_sets", "is_published=1");
     }
     @GetMapping("/vocabulary/classification")
+    @com.example.tnenglish.common.cache.CatalogCached(seconds = 30)
     public ApiResponse<ClassificationCatalog.Metadata> metadata() {
         return ApiResponse.success("Danh mục trình độ và mục tiêu học", catalog.metadata());
     }
@@ -25,6 +26,7 @@ public class ClassificationController {
     }
     @PutMapping("/vocabulary/admin/classification/{id}")
     @PreAuthorize("hasRole('ADMIN')")
+    @com.example.tnenglish.common.cache.CatalogChanged
     public ApiResponse<ClassificationCatalog.Assignment> update(@PathVariable String id,
             @RequestBody ClassificationCatalog.Draft draft, Authentication auth) {
         return ApiResponse.success("Đã lưu mục tiêu học", catalog.update(id, draft, auth.getName()));

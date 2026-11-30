@@ -44,6 +44,7 @@ public class ShadowingCatalogService {
     public record Page<T>(List<T> items, int page, int size, long totalElements, int totalPages, boolean hasNext, boolean hasPrevious) {}
 
     @Transactional(readOnly = true)
+    @com.example.tnenglish.common.cache.CatalogCached(seconds = 30, condition = "!#p0")
     public Page<Lesson> list(boolean admin, String keyword, Long topicId, int page, int size) {
         bounds(page, size);
         String term = keyword == null ? "" : keyword.strip();
@@ -68,6 +69,7 @@ public class ShadowingCatalogService {
     }
 
     @Transactional(readOnly = true)
+    @com.example.tnenglish.common.cache.CatalogCached(seconds = 30)
     public Page<Map<String, Object>> publicTopics(int page, int size) {
         bounds(page, size);
         String from = " FROM module_topics t WHERE EXISTS(SELECT 1 FROM shadowing_lessons l WHERE l.topic_id=t.id AND l.status='PUBLISHED')";
@@ -85,6 +87,7 @@ public class ShadowingCatalogService {
     }
 
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public Lesson save(Long id, Draft draft, String actor) {
         validate(draft);
         String normalizedYoutube = clean(draft.youtubeUrl());
@@ -156,6 +159,7 @@ public class ShadowingCatalogService {
     }
 
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public Lesson createProcessingLesson(String title, String youtubeUrl, String level, Long topicId, String actor) {
         if (title == null || title.isBlank() || title.strip().length() > 255) {
             throw bad("Tiêu đề bài học không hợp lệ (tối đa 255 ký tự)");
@@ -181,11 +185,13 @@ public class ShadowingCatalogService {
     }
 
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public void completeImportedLesson(long id, String audioUrl, String thumbnailUrl, List<MediaSentence> sentences, String actor) {
         completeImportedLesson(id,audioUrl,thumbnailUrl,sentences,actor,null);
     }
 
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public void completeImportedLesson(
             long id, String audioUrl, String thumbnailUrl, List<MediaSentence> sentences, String actor,
             com.example.tnenglish.mediacore.AudioBoundaryQuality.Report quality
@@ -224,6 +230,7 @@ public class ShadowingCatalogService {
     }
 
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public void failImportedLesson(long id, String errorMessage, String actor) {
         var rows = jdbc.query("SELECT status,content_version FROM shadowing_lessons WITH(UPDLOCK,HOLDLOCK) WHERE id=?",
                 (rs, i) -> Map.entry(rs.getString(1), rs.getLong(2)), id);
@@ -240,6 +247,7 @@ public class ShadowingCatalogService {
     }
 
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public Lesson status(long id, Status request, String actor) {
         if (request == null || request.expectedVersion() == null
                 || !Set.of("DRAFT", "PUBLISHED", "ARCHIVED").contains(Objects.toString(request.status(), ""))) {

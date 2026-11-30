@@ -42,6 +42,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-aop</artifactId>
         </dependency>
+        <!-- API cache annotations compile here; Redis client remains opt-in per service. -->
+        <dependency>
+            <groupId>org.springframework.data</groupId>
+            <artifactId>spring-data-redis</artifactId>
+            <optional>true</optional>
+        </dependency>
         <!-- Security dùng chung: stateless JWT resource server (HS512). -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

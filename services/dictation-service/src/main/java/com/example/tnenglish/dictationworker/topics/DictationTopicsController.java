@@ -34,6 +34,7 @@ public class DictationTopicsController {
         return ApiResponse.success("Chủ đề bài nghe", new Assignment(id, row == null ? null : row.getTopicId(), row == null ? 0 : row.getVersion()));
     }
     @PutMapping("/{id}") @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public ApiResponse<Assignment> save(@PathVariable long id, @RequestBody Draft draft) {
         if (draft == null || draft.expectedVersion() == null || draft.expectedVersion() < 0
                 || (draft.topicId() != null && draft.topicId() <= 0)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);

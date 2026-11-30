@@ -22,6 +22,11 @@
     </properties>
 
     <dependencies>
+        <!-- Best-effort shared public catalog cache; no user/session data. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
         <!-- Thư viện lõi xử lý media dùng chung (Wav2Vec2, Silero VAD, RMS snapper, CBR ffmpeg, yt-dlp, OpenAI STT). -->
         <dependency>
             <groupId>com.example</groupId>

@@ -2,6 +2,8 @@
 
 Thư mục này dành cho người **pull code và dựng dữ liệu lần đầu**, không phải công cụ nâng cấp hay khôi phục đè database đang sử dụng.
 
+> **Docker hiện hành:** xem [DOCKER.md](DOCKER.md). Điểm vào `docker/sqlserver/init-databases.sql` dùng snapshot mới đủ **8 DB**, gồm Reading/Writing và schema bổ sung. Nội dung bên dưới mô tả **gói legacy 28/11/2026 và `install.py` sáu DB**, không phải trạng thái Docker hiện tại. Không dùng gói cũ để khôi phục bài Dictation/Shadowing đã xóa. Biên nhận `verification.json` chỉ thuộc gói cũ, không chứng nhận bộ Docker mới.
+
 ## Có gì trong gói?
 
 Ảnh chụp catalog ngày **28/11/2026**, gồm **6 database, 88 bảng nghiệp vụ / 787 cột** với kiểu dữ liệu, PK/FK, index, default, CHECK và collation hiện tại. Các bảng người dùng/lịch sử vẫn có đầy đủ cấu trúc nhưng bắt đầu rỗng.

@@ -22,16 +22,19 @@ public abstract class ModuleTopicController {
         return ApiResponse.success("Danh mục của tính năng", store.list(keyword, page, size, activeOnly));
     }
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
+    @com.example.tnenglish.common.cache.CatalogChanged
     public ApiResponse<TopicSnapshot.Topic> create(Authentication auth, @RequestBody ModuleTopicStore.Draft draft) {
         authorize(auth);
         return ApiResponse.success("Đã tạo danh mục", store.create(draft, auth.getName()));
     }
     @PutMapping("/{id}")
+    @com.example.tnenglish.common.cache.CatalogChanged
     public ApiResponse<TopicSnapshot.Topic> update(Authentication auth, @PathVariable long id, @RequestBody ModuleTopicStore.Draft draft) {
         authorize(auth);
         return ApiResponse.success("Đã sửa danh mục", store.update(id, draft, auth.getName()));
     }
     @PutMapping("/{id}/status")
+    @com.example.tnenglish.common.cache.CatalogChanged
     public ApiResponse<TopicSnapshot.Topic> status(Authentication auth, @PathVariable long id, @RequestBody ModuleTopicStore.Status status) {
         authorize(auth);
         return ApiResponse.success("Đã đổi trạng thái danh mục", store.status(id, status, auth.getName()));

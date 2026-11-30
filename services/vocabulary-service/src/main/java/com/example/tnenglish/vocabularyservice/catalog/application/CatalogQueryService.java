@@ -48,6 +48,7 @@ public class CatalogQueryService {
         this.policy = policy;
     }
 
+    @com.example.tnenglish.common.cache.CatalogCached(seconds = 30, condition = "!#p5")
     public PageResponse<CollectionCardResponse> listCollections(
             String keyword, Long categoryId, String categorySlug, Integer page, Integer size, boolean adminView) {
         return listCollections(keyword, categoryId, categorySlug, page, size, adminView, null);
@@ -63,6 +64,7 @@ public class CatalogQueryService {
         return listCollections(keyword, categoryId, categorySlug, page, size, adminView, topicId, level, null);
     }
 
+    @com.example.tnenglish.common.cache.CatalogCached(seconds = 30, condition = "!#p5")
     public PageResponse<CollectionCardResponse> listCollections(
             String keyword, Long categoryId, String categorySlug, Integer page, Integer size, boolean adminView, Long topicId, String level, String goal) {
         if (goal != null && !java.util.Set.of("GENERAL", "COMMUNICATION", "WORKPLACE", "TOEIC", "IELTS").contains(goal))

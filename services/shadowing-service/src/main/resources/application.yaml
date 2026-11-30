@@ -2,6 +2,12 @@ server:
   # Port nội bộ — gateway :8080 route /shadowing/** và /ws-shadow/** sang đây.
   port: ${SERVER_PORT:8082}
 spring:
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      connect-timeout: 150ms
+      timeout: 150ms
   application:
     name: tnenglish-shadowing-service
   datasource:
@@ -47,6 +53,8 @@ spring:
 #   websocket → STOMP broker /ws-shadow + xác thực JWT handshake + CONNECT
 #   exception-handler → GlobalExceptionHandler chuẩn
 tnenglish:
+  catalog-cache:
+    enabled: ${CATALOG_CACHE_ENABLED:true}
   jwt:
     # PHẢI trùng secret với api để đọc được cùng loại JWT FE gửi.
     secret-key: "${JWT_SECRET_KEY:your-256-bit-secret-key-at-least-64-\

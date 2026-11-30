@@ -17,6 +17,7 @@ public class VocabularyPublicTopicsController {
     public VocabularyPublicTopicsController(EntityManager em) { this.em = em; }
     public record Topic(long id, String name, String slug, boolean active) {}
     @GetMapping @Transactional(readOnly = true)
+    @com.example.tnenglish.common.cache.CatalogCached(seconds = 30)
     public ApiResponse<PageResponse<Topic>> list(@RequestParam(defaultValue="0") int page,
             @RequestParam(defaultValue="50") int size) {
         var bounds = PageBounds.parse(page,size);

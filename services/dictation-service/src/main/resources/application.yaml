@@ -3,6 +3,12 @@ server:
   # consumer) chung JVM.
   port: ${SERVER_PORT:8084}
 spring:
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      connect-timeout: 150ms
+      timeout: 150ms
   application:
     name: tnenglish-dictation-service
   datasource:
@@ -41,6 +47,8 @@ spring:
 # Thư viện dùng chung: security (JWT HS512), websocket /ws (FE
 # video-notification), exception handler.
 tnenglish:
+  catalog-cache:
+    enabled: ${CATALOG_CACHE_ENABLED:true}
   jwt:
     secret-key: "${JWT_SECRET_KEY:your-256-bit-secret-key-at-least-64-chara\
       cters-long-for-hs512-signing}"

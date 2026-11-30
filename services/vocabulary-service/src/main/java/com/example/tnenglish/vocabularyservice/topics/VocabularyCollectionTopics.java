@@ -36,6 +36,7 @@ public class VocabularyCollectionTopics {
         return new Assignment(id, row.getContentVersion(), ids, List.of());
     }
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public Assignment save(long id, Draft draft, String actor) {
         if (!writes) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Admin writes disabled");
         if (draft == null || draft.expectedVersion() == null || draft.expectedVersion() < 1 || draft.topicIds() == null

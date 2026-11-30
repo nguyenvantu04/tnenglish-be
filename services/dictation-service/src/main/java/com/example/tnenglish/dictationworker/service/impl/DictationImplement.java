@@ -66,6 +66,7 @@ public class DictationImplement implements DictationService {
 
     @Override
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public DictationLessonResponse createFromSubtitles(DictationLessonAutoCreateRequest request) {
         String currentUserId = currentUserProvider.getCurrentUserId();
 
@@ -95,6 +96,7 @@ public class DictationImplement implements DictationService {
 
     @Override
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public DictationLessonResponse createFromAudio(org.springframework.web.multipart.MultipartFile file, String title,
             com.example.tnenglish.dictationworker.enums.Level level, Long categoryId) {
         if (title == null || title.isBlank() || title.trim().length() > 255) {
@@ -122,6 +124,7 @@ public class DictationImplement implements DictationService {
 
     @Override
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public DictationLessonResponse createManual(DictationLessonManualCreateRequest request) {
         String actor = currentUserProvider.getCurrentUserId();
         String title = normalizeTitle(request.title());
@@ -159,6 +162,7 @@ public class DictationImplement implements DictationService {
 
     @Override
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public DictationLessonResponse uploadManualLessonAudio(Long id, org.springframework.web.multipart.MultipartFile file) {
         DictationLesson lesson = findActiveOrThrow(id);
         ensureLessonEditable(lesson);
@@ -178,6 +182,7 @@ public class DictationImplement implements DictationService {
 
     @Override
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public DictationLessonResponse uploadLessonThumbnail(Long id, org.springframework.web.multipart.MultipartFile file) {
         DictationLesson lesson = findActiveOrThrow(id);
         ensureLessonEditable(lesson);
@@ -194,6 +199,7 @@ public class DictationImplement implements DictationService {
 
     @Override
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public DictationLessonResponse clearLessonThumbnail(Long id) {
         DictationLesson lesson = findActiveOrThrow(id);
         ensureLessonEditable(lesson);
@@ -225,6 +231,7 @@ public class DictationImplement implements DictationService {
 
     @Override
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public DictationLessonResponse update(Long id, DictationLessonUpdateRequest request) {
         DictationLesson lesson = findActiveOrThrow(id);
         ensureLessonEditable(lesson);
@@ -346,6 +353,7 @@ public class DictationImplement implements DictationService {
 
     @Override
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public void delete(Long id) {
         DictationLesson lesson = lessonRepository.findById(id)
                 .orElseThrow(() -> new AppException(DictationErrorCode.DICTATION_LESSON_NOT_FOUND));
@@ -383,6 +391,7 @@ public class DictationImplement implements DictationService {
 
     @Override
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public DictationLessonResponse updateStatus(Long id, DictationStatus status) {
         DictationLesson lesson = lessonRepository.findForUpdate(id)
                 .orElseThrow(() -> new AppException(DictationErrorCode.DICTATION_LESSON_NOT_FOUND));
@@ -419,6 +428,8 @@ public class DictationImplement implements DictationService {
 
     @Override
     @Transactional(readOnly = true)
+    @com.example.tnenglish.common.cache.CatalogCached(seconds = 30,
+            key = "{#p0.pageNumber, #p0.pageSize, #p0.sort.toString()}")
     public PageResponse<DictationLessonResponse> list(Pageable pageable) {
         Page<DictationLesson> page = lessonRepository.findByStatus(
                 DictationStatus.PUBLISHED, pageable);

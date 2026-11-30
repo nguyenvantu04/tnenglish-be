@@ -6,6 +6,12 @@ server:
     include-binding-errors: never
 
 spring:
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      connect-timeout: 150ms
+      timeout: 150ms
   application:
     name: tnenglish-vocabulary-service
   servlet:
@@ -31,6 +37,8 @@ spring:
         dialect: org.hibernate.dialect.SQLServerDialect
 
 tnenglish:
+  catalog-cache:
+    enabled: ${CATALOG_CACHE_ENABLED:true}
   jwt:
     # Key mặc định CHỈ dùng local, trùng auth/api để xác minh token đăng nhập.
     # Khi triển khai phải đặt JWT_SECRET_KEY riêng (>= 64 ký tự), giống nhau giữa các service.

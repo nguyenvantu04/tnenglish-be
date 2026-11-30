@@ -23,7 +23,10 @@ export class LiveDiagnostics {
   private mismatchedFrames = 0;
   private transport?: LiveInputTransport;
   private lastTranscriptAt = Date.now();
-  private lastStallWarningAt = 0;
+  private inputExpectedSince = 0;
+  private readonly energySamples: number[] = [];
+  private inputHealth: 'OK' | 'NO_TRANSCRIPT' = 'OK';
+  private stalledTranscriptAt = 0;
 
   constructor(private readonly log: Log) {}
 
@@ -119,7 +122,43 @@ export class LiveDiagnostics {
     }
     const rms = Math.sqrt(squares / count);
     this.peakRms = Math.max(this.peakRms, rms);
-    if (rms >= 0.01) this.lastEnergyAt = now;
+    if (rms >= 0.01) {
+      this.lastEnergyAt = now;
+      // Bounded timestamps only. Energy can also be noise, never proof of speech.
+      this.energySamples.push(now);
+      if (this.energySamples.length > 200) this.energySamples.shift();
+    }
+  }
+
+  /** Only assess progress while this learner is present and the input gate is open.
+   * AI playout, intentional mute/gating and silence must not trigger a recovery.
+   * This is an advisory signal: never replay audio, restart a call or mark data lost.
+   */
+  checkInputProgress(inputExpected: boolean, now = Date.now()): 'OK' | 'NO_TRANSCRIPT' {
+    if (!inputExpected) {
+      this.inputExpectedSince = 0;
+      this.energySamples.length = 0;
+    } else if (!this.inputExpectedSince) {
+      this.inputExpectedSince = now;
+      this.energySamples.length = 0;
+    }
+    while (this.energySamples.length && this.energySamples[0]! < now - 15_000) {
+      this.energySamples.shift();
+    }
+    const stillStalled = this.inputHealth === 'NO_TRANSCRIPT' && this.lastTranscriptAt === this.stalledTranscriptAt;
+    const observedStall = now - this.inputExpectedSince >= 15_000
+      && now - this.lastTranscriptAt >= 15_000
+      && now - this.lastEnergyAt <= 3000 && this.energySamples.length >= 15;
+    // Once warned, don't turn green just because the learner stopped repeating
+    // themselves. Clear on transcript progress or an intentional readiness reset.
+    const health = inputExpected && (stillStalled || observedStall) ? 'NO_TRANSCRIPT' : 'OK';
+    if (health !== this.inputHealth) {
+      this.inputHealth = health;
+      if (health === 'NO_TRANSCRIPT') this.stalledTranscriptAt = this.lastTranscriptAt;
+      this.log('input_progress', { health, sinceTranscriptMs: now - this.lastTranscriptAt,
+        sinceEnergyMs: this.lastEnergyAt ? now - this.lastEnergyAt : null });
+    }
+    return health;
   }
 
   snapshot(): void {
@@ -127,13 +166,6 @@ export class LiveDiagnostics {
     try {
       this.inspectTransport?.();
       if (this.transport) this.log('provider_wire_snapshot', this.transport.snapshot(now));
-      // Signal amplitude is not proof of speech. Warn only; never replay audio or restart paid calls.
-      if (this.lastEnergyAt > this.lastTranscriptAt && now - this.lastTranscriptAt >= 15_000 &&
-          now - this.lastEnergyAt <= 30_000 && now - this.lastStallWarningAt >= 30_000) {
-        this.lastStallWarningAt = now;
-        this.log('input_progress_warning', { sinceTranscriptMs: now - this.lastTranscriptAt,
-          sinceEnergyMs: now - this.lastEnergyAt });
-      }
     } catch { /* Unsupported SDK internals are not media errors. */ }
     this.log('audio_input_boundary', { windowMs: now - this.lastSnapshotAt,
       frames: this.frames - this.previousFrames,

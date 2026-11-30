@@ -11,13 +11,13 @@ for (const key of ['LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET', 'SPEA
 }
 
 console.warn(JSON.stringify({ component: 'speaking-diagnostic', event: 'worker_module_ready',
-  diagnosticVersion: 3, at: new Date().toISOString() }));
+  diagnosticVersion: 4, at: new Date().toISOString() }));
 
 export default defineAgent({
   entry: async (ctx: JobContext) => {
     const backend = new SpeakingBackend(readBinding(ctx.job.metadata));
     const authorized = await backend.context();
-    backend.diagnostic('job_authorized', { diagnosticVersion: 3 });
+    backend.diagnostic('job_authorized', { diagnosticVersion: 4 });
     if (ctx.job.room?.name !== authorized.roomName) throw new Error('Room does not match authorized session');
     const remaining = Date.parse(authorized.deadlineAt) - Date.now();
     if (!Number.isFinite(remaining) || remaining <= 0 || remaining > 910_000) throw new Error('Invalid session deadline');
@@ -58,6 +58,11 @@ export default defineAgent({
     let checking = false;
     let pollPending = false;
     let started = false;
+    let greetingComplete = false;
+    let topicPromptRunning = false;
+    let agentState = 'initializing';
+    let userSpeechEndedAt = 0;
+    let awaitingReply = false;
     let interval: ReturnType<typeof setInterval> | undefined;
     let deadline: ReturnType<typeof setTimeout> | undefined;
     let disconnectTimer: ReturnType<typeof setTimeout> | undefined;
@@ -88,22 +93,72 @@ export default defineAgent({
         // Non-fatal UI hint channel; authoritative persistence uses backend.flush().
       }
     };
-    // Persistent room attributes survive late browser subscription/reconnection, unlike a one-off data message.
-    // This only describes the worker input gate, not proof that Gemini recognized the learner's speech.
-    let inputGateUpdates: Promise<void> = Promise.resolve();
-    const setInputGate = (enabled: boolean, phase: string): Promise<void> => {
-      session.input.setAudioEnabled(enabled);
-      backend.diagnostic('input_gate', { enabled, phase });
-      inputGateUpdates = inputGateUpdates.then(async () => {
-        if (closed || !ctx.room.isConnected || !ctx.room.localParticipant) return;
-        await ctx.room.localParticipant.setAttributes({
-          'tn.speaking.inputEnabled': String(enabled),
-        });
-      }).catch(() => {
-        // State signalling must never stop media or expose a raw SDK/provider error.
-        backend.diagnostic('input_gate_signal_failed', { phase });
+    // Persistent attributes survive late subscription. Coalesce changes while an ACK
+    // is pending; signalling must neither block media nor grow an unbounded queue.
+    let inputHealth: 'OK' | 'NO_TRANSCRIPT' = 'OK';
+    let statusRevision = 1;
+    let publishedRevision = 0;
+    let publishingStatus = false;
+    const publishInputStatus = () => {
+      if (closed || publishingStatus || publishedRevision === statusRevision
+        || !ctx.room.isConnected || !ctx.room.localParticipant) return;
+      publishingStatus = true;
+      const revision = statusRevision;
+      let delivered = false;
+      void ctx.room.localParticipant.setAttributes({
+        'tn.speaking.inputEnabled': String(session.input.audioEnabled),
+        'tn.speaking.inputHealth': inputHealth,
+      }).then(() => {
+        publishedRevision = revision;
+        delivered = true;
+      }).catch(() => backend.diagnostic('input_status_signal_failed')).finally(() => {
+        publishingStatus = false;
+        // Retry failures on the next owner tick, never in a tight signalling loop.
+        if (delivered && statusRevision !== revision) publishInputStatus();
       });
-      return inputGateUpdates;
+    };
+    const setInputGate = (enabled: boolean, phase: string) => {
+      session.input.setAudioEnabled(enabled);
+      if (!enabled) {
+        diagnostics.checkInputProgress(false);
+        inputHealth = 'OK';
+        awaitingReply = false;
+      }
+      statusRevision++;
+      backend.diagnostic('input_gate', { enabled, phase });
+      publishInputStatus();
+    };
+    // Never reopen input while a timed-out, non-interruptible prompt is still playing.
+    // Clearing losing timers also avoids retaining the job after successful playout.
+    const waitForSpeech = async (handle: ReturnType<typeof session.generateReply>, timeoutMs: number) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([
+          handle.waitForPlayout().then(() => true),
+          new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(false), timeoutMs); }),
+        ]);
+      } finally { clearTimeout(timer); }
+    };
+    const speakPrompt = async (text: string, phase: 'greeting' | 'topic_prompt') => {
+      setInputGate(false, phase);
+      let safeToListen = false;
+      try {
+        if (closed) return;
+        const handle = session.generateReply({
+          instructions: `Say ONLY this exact ${phase === 'greeting' ? 'greeting' : 'topic question'} word-for-word and nothing else, then wait silently for the learner: ${JSON.stringify(text)}`,
+          allowInterruptions: false,
+        });
+        if (!await waitForSpeech(handle, 10_000)) {
+          backend.diagnostic('prompt_playout_timeout', { phase });
+          handle.interrupt(true);
+          if (!await waitForSpeech(handle, 1000)) throw new Error('Prompt did not stop');
+        }
+        safeToListen = true;
+        if (!closed) await new Promise<void>(resolve => setTimeout(resolve, 250));
+      } finally {
+        // A failed cancellation stays gated until the caller tears the session down.
+        if (!closed && safeToListen) setInputGate(true, `${phase}_done`);
+      }
     };
     const stop = (reason: string): Promise<void> => {
       if (stopping) return stopping;
@@ -126,7 +181,8 @@ export default defineAgent({
             backend.diagnostic('delivery_close_failed', diagnosticFailure(error));
           }
           backend.diagnostic('room_cleanup', { healthy });
-          await ctx.deleteRoom(authorized.roomName); ctx.shutdown('speaking-media-ended');
+          try { await ctx.deleteRoom(authorized.roomName); }
+          finally { ctx.shutdown('speaking-media-ended'); }
           if (closeError !== undefined) return Promise.reject(closeError);
         }
       })();
@@ -153,9 +209,20 @@ export default defineAgent({
     });
     session.on(voice.AgentSessionEventTypes.UserStateChanged, event => {
       backend.diagnostic('user_state', { state: event.newState, inputEnabled: session.input.audioEnabled });
+      if (event.newState === 'speaking') awaitingReply = false;
+      if (event.oldState === 'speaking' && event.newState !== 'speaking' && session.input.audioEnabled) {
+        userSpeechEndedAt = Date.now();
+        awaitingReply = true;
+      }
     });
     session.on(voice.AgentSessionEventTypes.AgentStateChanged, event => {
+      agentState = event.newState;
       backend.diagnostic('agent_state', { state: event.newState });
+      if (event.newState === 'speaking' && awaitingReply) {
+        backend.diagnostic('speech_end_to_agent_playout', { elapsedMs: Date.now() - userSpeechEndedAt });
+        // SDK speaking state, NOT a measurement of sound reaching the browser speakers.
+        awaitingReply = false;
+      }
     });
     session.on(voice.AgentSessionEventTypes.UserTranscriptionTimeout, () => {
       backend.diagnostic('input_transcription_timeout');
@@ -212,27 +279,31 @@ export default defineAgent({
       }
       checking = true;
       void backend.context().then(async context => {
-        if (started && context.currentQuestionId !== currentQuestionId) {
-          await partner.updateInstructions(context.instructions);
-          currentQuestionId = context.currentQuestionId;
-          if (context.opening?.trim()) {
-            await setInputGate(false, 'topic_prompt');
-            try {
-              const promptHandle = session.generateReply({
-                instructions: `Ask ONLY this exact topic question word-for-word and nothing else, then wait silently for the learner: ${JSON.stringify(context.opening)}`,
-                allowInterruptions: false,
-              });
-              await Promise.race([
-                promptHandle.waitForPlayout(),
-                new Promise<void>(resolve => setTimeout(resolve, 10_000)),
-              ]);
-              await new Promise<void>(resolve => setTimeout(resolve, 250));
-            } finally {
-              if (!closed) await setInputGate(true, 'topic_prompt_done');
-            }
-          }
+        if (closed) return;
+        // A topic change must not overlap the startup greeting or reopen its mic gate.
+        if (started && greetingComplete && !topicPromptRunning && context.currentQuestionId !== currentQuestionId) {
+          topicPromptRunning = true;
+          // Keep ownership polling independent of playout; a long prompt must not
+          // postpone finish/revocation checks. Only one prompt task may run at once.
+          void (async () => {
+            await partner.updateInstructions(context.instructions);
+            if (closed) return;
+            currentQuestionId = context.currentQuestionId;
+            if (context.opening?.trim()) await speakPrompt(context.opening, 'topic_prompt');
+          })().catch(error => {
+            if (closed) return;
+            backend.diagnostic('topic_prompt_failed', diagnosticFailure(error));
+            healthy = false;
+            return stop('topic_prompt_failed');
+          }).catch(() => ctx.shutdown('topic-prompt-failed')).finally(() => { topicPromptRunning = false; });
         }
-        await backend.flush();
+        // The delivery path is single-flight; don't hold up ownership checks behind it.
+        void backend.flush().catch(error => {
+          if (closed) return;
+          backend.diagnostic('delivery_failed', diagnosticFailure(error));
+          healthy = false;
+          return stop('delivery_failed');
+        }).catch(() => ctx.shutdown('owner-unavailable'));
       }).catch(error => {
         const revoked = error instanceof BackendRejected && error.status === 409;
         backend.diagnostic('owner_poll_failed', diagnosticFailure(error));
@@ -259,11 +330,22 @@ export default defineAgent({
       if (participant.identity === authorized.participantIdentity) {
         backend.diagnostic('learner_connected');
         clearTimeout(disconnectTimer);
+        disconnectTimer = undefined;
       }
     });
     // Business owner is polled, not browser echoes. Finish/delete/fallback/config disable revokes media.
     interval = setInterval(() => {
       if (closed) return;
+      const learner = ctx.room.remoteParticipants.get(authorized.participantIdentity);
+      const learnerMic = learner ? [...learner.trackPublications.values()]
+        .some(publication => publication.mimeType?.startsWith('audio/') && publication.muted === false) : false;
+      const nextInputHealth = diagnostics.checkInputProgress(started && session.input.audioEnabled
+        && learnerMic && (agentState === 'listening' || agentState === 'thinking'));
+      if (nextInputHealth !== inputHealth) {
+        inputHealth = nextInputHealth;
+        statusRevision++;
+      }
+      publishInputStatus();
       if (Date.now() - lastSnapshotAt >= 5000) {
         lastSnapshotAt = Date.now();
         diagnostics.snapshot();
@@ -284,7 +366,7 @@ export default defineAgent({
     try {
       await ctx.connect();
       if (closed) { await ctx.room.disconnect(); return; }
-      await setInputGate(false, 'startup');
+      setInputGate(false, 'startup');
       await session.start({
         agent: partner,
         room: ctx.room,
@@ -302,22 +384,11 @@ export default defineAgent({
       backend.diagnostic('media_started', { elapsedMs: Date.now() - jobStartedAt });
       // The SYSTEM opening is already pinned in Java. Hold mic input until greeting playout finishes to prevent room echo triggering a second AI turn.
       if (authorized.opening?.trim()) {
-        try {
-          const greetingHandle = session.generateReply({
-            instructions: `Say ONLY this exact greeting word-for-word and nothing else, then wait silently for the learner: ${JSON.stringify(authorized.opening)}`,
-            allowInterruptions: false,
-          });
-          await Promise.race([
-            greetingHandle.waitForPlayout(),
-            new Promise<void>(resolve => setTimeout(resolve, 10_000)),
-          ]);
-          await new Promise<void>(resolve => setTimeout(resolve, 250));
-        } finally {
-          if (!closed) await setInputGate(true, 'greeting_done');
-        }
+        await speakPrompt(authorized.opening, 'greeting');
       } else {
-        await setInputGate(true, 'resume');
+        setInputGate(true, 'resume');
       }
+      greetingComplete = !closed;
     } catch (error) {
       backend.diagnostic('startup_failed', diagnosticFailure(error));
       healthy = false;

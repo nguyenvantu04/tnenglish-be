@@ -54,6 +54,7 @@ public class AdminContentService {
     }
 
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public ImportedWords importWords(long id, AdminWordImportDraft input, String actor) {
         requireWrite(actor);
         if (input == null) throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
@@ -189,6 +190,7 @@ public class AdminContentService {
     public record CreatedCollection(long id, String slug, String accessLevel, boolean published, AdminCollectionDraft draft) {}
 
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public CreatedCollection createCollection(AdminCollectionCreateDraft input, String actor) {
         requireWrite(actor);
         if (input == null) throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
@@ -221,6 +223,7 @@ public class AdminContentService {
     }
 
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public CollectionContent updateCollection(long id, AdminCollectionDraft input, String actor) {
         requireWrite(actor);
         AdminCollectionDraft draft = input.validated();
@@ -257,6 +260,7 @@ public class AdminContentService {
     }
 
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public WordSetGroup updateWordSetGroup(long id, AdminWordSetGroupDraft input, String actor) {
         requireWrite(actor);
         if (input == null) throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
@@ -317,6 +321,7 @@ public class AdminContentService {
     }
 
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public WordSetLevel updateWordSetLevel(long id, AdminWordSetLevelDraft input, String actor) {
         requireWrite(actor);
         if (input == null) throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
@@ -368,6 +373,7 @@ public class AdminContentService {
     }
 
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public WordSetContent updateWordSet(long id, AdminWordSetDraft input, String actor) {
         requireWrite(actor);
         AdminWordSetDraft draft = input.validated();
@@ -399,6 +405,7 @@ public class AdminContentService {
     }
 
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public WordSetContent createWordSet(long collectionId, AdminWordSetDraft input, String actor) {
         requireWrite(actor);
         if (input == null) throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
@@ -430,6 +437,7 @@ public class AdminContentService {
 
     /** Create all editable lesson metadata atomically; retain core creation for existing callers. */
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public WordSetContent createWordSetWithDetails(long collectionId, AdminWordSetCreateDraft input, String actor) {
         requireWrite(actor);
         if (input == null) throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
@@ -455,6 +463,7 @@ public class AdminContentService {
 
     /** Swap adjacent display positions only; membership, grouping and learning records are untouched. */
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public MovedWordSet moveWordSet(long id, int expectedCollectionVersion, String direction, String actor) {
         requireWrite(actor);
         if (expectedCollectionVersion < 1 || expectedCollectionVersion == Integer.MAX_VALUE
@@ -515,6 +524,7 @@ public class AdminContentService {
 
     /** Remove only a draft with no sets; never cascade into children or learning history. */
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public DeletedCollection deleteEmptyCollection(long id, int expectedVersion, String actor) {
         requireWrite(actor);
         if (expectedVersion < 1) throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
@@ -538,6 +548,7 @@ public class AdminContentService {
 
     /** Deliberately restricted: populated sets require coordination with learning snapshot creation. */
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public DeletedWordSet deleteEmptyWordSet(long id, int expectedCollectionVersion, String actor) {
         requireWrite(actor);
         if (expectedCollectionVersion < 1) throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
@@ -577,6 +588,7 @@ public class AdminContentService {
     }
 
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public WordContent createWord(long wordSetId, AdminWordCreateDraft input, String actor) {
         requireWrite(actor);
         if (input == null) throw new AppException(VocabularyErrorCode.REQUEST_INVALID);
@@ -606,6 +618,7 @@ public class AdminContentService {
     }
 
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public WordContent updateWord(long id, AdminContentDraft input, String actor) {
         requireWrite(actor);
         AdminContentDraft draft = input.validated();
@@ -656,6 +669,7 @@ public class AdminContentService {
     }
 
     @Transactional
+    @com.example.tnenglish.common.cache.CatalogChanged
     public Publication publish(long id, int expectedVersion, boolean published, String actor) {
         requireWrite(actor);
         if (expectedVersion < 1) throw new AppException(VocabularyErrorCode.REQUEST_INVALID);

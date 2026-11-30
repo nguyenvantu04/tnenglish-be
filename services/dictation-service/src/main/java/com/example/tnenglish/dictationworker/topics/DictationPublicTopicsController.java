@@ -21,6 +21,7 @@ public class DictationPublicTopicsController {
     public DictationPublicTopicsController(EntityManager em) { this.em=em; }
     public record Topic(long id,String name,String slug,boolean active) {}
     @GetMapping @Transactional(readOnly=true)
+    @com.example.tnenglish.common.cache.CatalogCached(seconds = 30)
     public ApiResponse<PageResponse<Topic>> topics(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="50") int size) {
         var bounds=bounds(page,size);
         String from=" from DictationTopicEntity t where exists (select 1 from DictationLessonTopic link, DictationLesson l where link.topicId=t.id and link.lessonId=l.id and l.status=:status)";
@@ -31,6 +32,7 @@ public class DictationPublicTopicsController {
         return ApiResponse.success("Chủ đề bài nghe đã xuất bản",PageResponse.of(new PageImpl<>(rows,bounds,count)));
     }
     @GetMapping("/{topicId}/lessons") @Transactional(readOnly=true)
+    @com.example.tnenglish.common.cache.CatalogCached(seconds = 30)
     public ApiResponse<PageResponse<DictationLessonResponse>> lessons(@PathVariable long topicId,
             @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
         if(topicId<=0)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);

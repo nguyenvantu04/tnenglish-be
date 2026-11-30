@@ -21,6 +21,11 @@
     </properties>
 
     <dependencies>
+        <!-- Best-effort shared public catalog cache; no user/session data. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
         <!-- Thư viện dùng chung: security JWT + STOMP websocket + web plumbing (auto-config). -->
         <dependency>
             <groupId>com.example</groupId>
