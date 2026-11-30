@@ -82,7 +82,7 @@ public class SpeakingController {
                                                                   @Valid @RequestBody Create body) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Đã tạo phiên",
                 sessions.create(users.id(), body.scenarioId(), body.supportMode(), body.durationSeconds(), key, body.ageConfirmed(),
-                        body.voiceName(), body.lessonMode(), body.level(), body.topic())));
+                        body.voiceName(), body.lessonMode(), body.level(), body.topic(), body.turnVoiceName())));
     }
 
     @GetMapping("/sessions")
@@ -109,6 +109,12 @@ public class SpeakingController {
     public ResponseEntity<ApiResponse<Map<String, Object>>> grant(@PathVariable UUID id) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success("Đã cấp quyền kết nối", sessions.grant(users.id(), id)));
+    }
+
+    @PostMapping("/sessions/{id}/realtime/connections/{connectionId}/reconnect")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> reconnect(@PathVariable UUID id, @PathVariable UUID connectionId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success("Đã cấp quyền kết nối lại Live", sessions.reconnect(users.id(), id, connectionId)));
     }
 
     @PostMapping("/sessions/{id}/realtime/connections/{connectionId}/resume")
@@ -201,7 +207,7 @@ public class SpeakingController {
     }
 
     public record Create(UUID scenarioId, String supportMode, @Min(300) @Max(900) int durationSeconds,
-                         boolean ageConfirmed, String voiceName, String lessonMode, String level, String topic) {}
+                         boolean ageConfirmed, String voiceName, String lessonMode, String level, String topic, String turnVoiceName) {}
     public record NextQuestion(String currentQuestionId) {}
     public record Answer(@Min(1) int expectedVersion, String inputMode, String text, UUID transcriptionId) {}
     public record Finish(String reason, boolean syncIncomplete) {}

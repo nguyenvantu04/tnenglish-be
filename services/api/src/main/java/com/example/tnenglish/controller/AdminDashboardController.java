@@ -27,6 +27,7 @@ public class AdminDashboardController {
     @GetMapping("/stats")
     public ResponseEntity<ApiResponse<AdminDashboardStatsResponse>> getStats() {
         AdminDashboardStatsResponse data = adminStatsService.getDashboardStats();
-        return ResponseEntity.ok(ApiResponse.success("Lấy thống kê dashboard thành công", data));
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(ApiResponse.success("Lấy thống kê dashboard thành công", data));
     }
 }

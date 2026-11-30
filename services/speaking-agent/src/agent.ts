@@ -2,6 +2,7 @@ import { type JobContext, ServerOptions, cli, defineAgent, voice, llm } from '@l
 import * as google from '@livekit/agents-plugin-google';
 import { fileURLToPath } from 'node:url';
 import { BackendRejected, SpeakingBackend, diagnosticFailure, readBinding } from './backend.js';
+import { LiveDiagnostics } from './live-diagnostics.js';
 
 // No auto-discovery/default dispatch. Deployment must explicitly approve paid media use.
 if (process.env.SPEAKING_AGENT_ENABLED !== 'true') throw new Error('Speaking agent is disabled');
@@ -10,13 +11,13 @@ for (const key of ['LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET', 'SPEA
 }
 
 console.warn(JSON.stringify({ component: 'speaking-diagnostic', event: 'worker_module_ready',
-  diagnosticVersion: 1, at: new Date().toISOString() }));
+  diagnosticVersion: 3, at: new Date().toISOString() }));
 
 export default defineAgent({
   entry: async (ctx: JobContext) => {
     const backend = new SpeakingBackend(readBinding(ctx.job.metadata));
     const authorized = await backend.context();
-    backend.diagnostic('job_authorized', { diagnosticVersion: 1 });
+    backend.diagnostic('job_authorized', { diagnosticVersion: 3 });
     if (ctx.job.room?.name !== authorized.roomName) throw new Error('Room does not match authorized session');
     const remaining = Date.parse(authorized.deadlineAt) - Date.now();
     if (!Number.isFinite(remaining) || remaining <= 0 || remaining > 910_000) throw new Error('Invalid session deadline');
@@ -30,9 +31,10 @@ export default defineAgent({
       thinkingConfig: { thinkingBudget: 0 },
       realtimeInputConfig: {
         automaticActivityDetection: {
-          startOfSpeechSensitivity: 'START_SENSITIVITY_LOW' as never,
+          startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH' as never,
           prefixPaddingMs: 150,
-          silenceDurationMs: 550,
+          // Allow a learner's short thinking pause; adds up to 250ms versus the previous 550ms.
+          silenceDurationMs: 800,
         },
       },
       inputAudioTranscription: {},
@@ -42,6 +44,8 @@ export default defineAgent({
       realtimeOpts.httpOptions = { baseUrl: customBaseUrl };
     }
     const model = new google.realtime.RealtimeModel(realtimeOpts);
+    const diagnostics = new LiveDiagnostics((event, fields) => backend.diagnostic(event, fields));
+    diagnostics.attach(model);
     const session = new voice.AgentSession({
       llm: model,
       vad: null,
@@ -84,6 +88,23 @@ export default defineAgent({
         // Non-fatal UI hint channel; authoritative persistence uses backend.flush().
       }
     };
+    // Persistent room attributes survive late browser subscription/reconnection, unlike a one-off data message.
+    // This only describes the worker input gate, not proof that Gemini recognized the learner's speech.
+    let inputGateUpdates: Promise<void> = Promise.resolve();
+    const setInputGate = (enabled: boolean, phase: string): Promise<void> => {
+      session.input.setAudioEnabled(enabled);
+      backend.diagnostic('input_gate', { enabled, phase });
+      inputGateUpdates = inputGateUpdates.then(async () => {
+        if (closed || !ctx.room.isConnected || !ctx.room.localParticipant) return;
+        await ctx.room.localParticipant.setAttributes({
+          'tn.speaking.inputEnabled': String(enabled),
+        });
+      }).catch(() => {
+        // State signalling must never stop media or expose a raw SDK/provider error.
+        backend.diagnostic('input_gate_signal_failed', { phase });
+      });
+      return inputGateUpdates;
+    };
     const stop = (reason: string): Promise<void> => {
       if (stopping) return stopping;
       closed = true;
@@ -115,6 +136,15 @@ export default defineAgent({
       clearInterval(interval); clearTimeout(deadline);
       if (!closed) healthy = false;
       await stop('job_shutdown');
+    });
+    session.on(voice.AgentSessionEventTypes.MetricsCollected, event => {
+      const metrics = event.metrics;
+      if (metrics.type !== 'realtime_model_metrics') return;
+      backend.diagnostic('provider_response_metrics', {
+        durationMs: Number.isFinite(metrics.durationMs) ? Math.round(metrics.durationMs) : null,
+        ttftMs: Number.isFinite(metrics.ttftMs) ? Math.round(metrics.ttftMs) : null,
+        cancelled: metrics.cancelled,
+      });
     });
     session.on(voice.AgentSessionEventTypes.UserInputTranscribed, event => {
       inputSegments++;
@@ -186,8 +216,7 @@ export default defineAgent({
           await partner.updateInstructions(context.instructions);
           currentQuestionId = context.currentQuestionId;
           if (context.opening?.trim()) {
-            session.input.setAudioEnabled(false);
-            backend.diagnostic('input_gate', { enabled: false, phase: 'topic_prompt' });
+            await setInputGate(false, 'topic_prompt');
             try {
               const promptHandle = session.generateReply({
                 instructions: `Ask ONLY this exact topic question word-for-word and nothing else, then wait silently for the learner: ${JSON.stringify(context.opening)}`,
@@ -199,8 +228,7 @@ export default defineAgent({
               ]);
               await new Promise<void>(resolve => setTimeout(resolve, 250));
             } finally {
-              if (!closed) session.input.setAudioEnabled(true);
-              backend.diagnostic('input_gate', { enabled: session.input.audioEnabled, phase: 'topic_prompt_done' });
+              if (!closed) await setInputGate(true, 'topic_prompt_done');
             }
           }
         }
@@ -236,8 +264,9 @@ export default defineAgent({
     // Business owner is polled, not browser echoes. Finish/delete/fallback/config disable revokes media.
     interval = setInterval(() => {
       if (closed) return;
-      if (Date.now() - lastSnapshotAt >= 15000) {
+      if (Date.now() - lastSnapshotAt >= 5000) {
         lastSnapshotAt = Date.now();
+        diagnostics.snapshot();
         backend.diagnostic('media_snapshot', { started, checking, inputEnabled: session.input.audioEnabled,
           learnerPresent: ctx.room.remoteParticipants.has(authorized.participantIdentity), inputSegments,
           finalUserTurns, finalAssistantTurns,
@@ -255,12 +284,13 @@ export default defineAgent({
     try {
       await ctx.connect();
       if (closed) { await ctx.room.disconnect(); return; }
-      session.input.setAudioEnabled(false);
-      backend.diagnostic('input_gate', { enabled: false, phase: 'startup' });
+      await setInputGate(false, 'startup');
       await session.start({
         agent: partner,
         room: ctx.room,
-        inputOptions: { participantIdentity: authorized.participantIdentity },
+        // Match Gemini's native input format at the RTC boundary; avoid a second 24k→16k resampler.
+        inputOptions: { participantIdentity: authorized.participantIdentity,
+          audioSampleRate: 16000, audioNumChannels: 1 },
         outputOptions: { syncTranscription: true },
         record: false,
       });
@@ -283,12 +313,10 @@ export default defineAgent({
           ]);
           await new Promise<void>(resolve => setTimeout(resolve, 250));
         } finally {
-          if (!closed) session.input.setAudioEnabled(true);
-          backend.diagnostic('input_gate', { enabled: session.input.audioEnabled, phase: 'greeting_done' });
+          if (!closed) await setInputGate(true, 'greeting_done');
         }
       } else {
-        session.input.setAudioEnabled(true);
-        backend.diagnostic('input_gate', { enabled: true, phase: 'resume' });
+        await setInputGate(true, 'resume');
       }
     } catch (error) {
       backend.diagnostic('startup_failed', diagnosticFailure(error));

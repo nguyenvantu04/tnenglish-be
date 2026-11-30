@@ -49,6 +49,11 @@ public class WordLookupAiService {
     private final LlmConfig override;
     private final int dailyLimit;
     private final int hourlyLimit;
+    private com.example.tnenglish.common.ai.AiAllowance allowance;
+    @org.springframework.beans.factory.annotation.Autowired
+    void useAllowance(com.example.tnenglish.common.ai.AiAllowance allowance) {
+        this.allowance=allowance; allowance.register("vocabulary.word-lookup",()->dailyLimit);
+    }
     // Giới hạn cục bộ, có kích thước tối đa. Không thay thế quota bền vững đa replica.
     private final Map<String, Budget> budgets = new HashMap<>();
     private final Set<String> activeUsers = new HashSet<>();
@@ -134,7 +139,7 @@ public class WordLookupAiService {
         if (activeUsers.contains(userId) || activeUsers.size() >= 2)
             throw new AppException(VocabularyErrorCode.WORD_LOOKUP_AI_BUSY);
         Budget budget = budgets.getOrDefault(userId, new Budget(today, 0));
-        if (budget.used() >= dailyLimit || hourlyUsed >= hourlyLimit || (!budgets.containsKey(userId) && budgets.size() >= 10000))
+        if (budget.used() >= allowance.limit("vocabulary.word-lookup",userId,dailyLimit) || hourlyUsed >= hourlyLimit || (!budgets.containsKey(userId) && budgets.size() >= 10000))
             throw new AppException(VocabularyErrorCode.WORD_LOOKUP_AI_LIMIT);
         budgets.put(userId, new Budget(today, budget.used() + 1));
         hourlyUsed++;

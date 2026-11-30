@@ -275,6 +275,19 @@ public class RuntimeSettingsService {
         if(policy.managed()) return policy.defaultVoice();
         var p=registry==null?null:registry.resolve("speaking.tts");return p==null?properties.elevenLabsVoice():p.voice();
     }
+    public List<com.example.tnenglish.common.ai.AiVoicePolicy.Voice> turnVoiceOptions() {
+        var policy=voicePolicies==null?com.example.tnenglish.common.ai.AiVoicePolicy.legacy():voicePolicies.policy("speaking.tts");
+        if(policy.managed()) return policy.voices();
+        String voice=ttsVoice();
+        return voice==null || voice.isBlank()?List.of():List.of(new com.example.tnenglish.common.ai.AiVoicePolicy.Voice(voice,"",""));
+    }
+    public String resolveTurnVoice(String requested) {
+        if(requested==null || requested.isBlank()) return ttsVoice();
+        String voice=requested.strip();
+        if(turnVoiceOptions().stream().noneMatch(item->item.id().equals(voice)))
+            throw new AppException(SpeakingErrorCode.REQUEST_INVALID);
+        return voice;
+    }
     public boolean sharedRealtimeSelected() { return registry!=null && registry.resolve("speaking.realtime")!=null; }
     public boolean sttConfigured() { return (registry!=null && registry.resolve("speaking.stt")!=null) || properties.groqConfigured(); }
     public boolean ttsConfigured() { return (registry!=null && registry.resolve("speaking.tts")!=null) || properties.ttsConfigured(); }

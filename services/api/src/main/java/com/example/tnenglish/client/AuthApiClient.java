@@ -64,6 +64,26 @@ public class AuthApiClient {
         return summary;
     }
 
+    /** Allowance decisions must not use cached role/plan state or unbounded identity transport. */
+    public InternalUserSummaryView getAllowanceSummary(String userId) {
+        var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(500); factory.setReadTimeout(1500);
+        var client = new RestTemplate(factory);
+        HttpHeaders headers = new HttpHeaders(); headers.set("X-Internal-Token", internalToken);
+        try {
+            String raw = client.exchange(baseUrl + "/internal/users/" + userId + "/summary", HttpMethod.GET,
+                    new HttpEntity<>(headers), String.class).getBody();
+            JsonNode data = MAPPER.readTree(raw == null ? "{}" : raw).path("data");
+            if (!data.isObject() || !data.path("id").asText().equals(userId)
+                    || !data.path("deactivated").isBoolean() || !data.path("premiumActive").isBoolean())
+                throw new IllegalStateException("Invalid allowance identity");
+            return MAPPER.treeToValue(data, InternalUserSummaryView.class);
+        } catch (RestClientException | com.fasterxml.jackson.core.JsonProcessingException | IllegalStateException ex) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "AI_ALLOWANCE_UNAVAILABLE");
+        }
+    }
+
     public List<InternalUserSummaryView> getBatch(List<String> userIds) {
         if (userIds == null || userIds.isEmpty()) {
             return List.of();
@@ -88,7 +108,31 @@ public class AuthApiClient {
     }
 
     public InternalUserStatsView getStats() {
-        return exchange("/internal/users/stats", HttpMethod.GET, null, InternalUserStatsView.class);
+        // Dashboard must fail visibly and finish within a bounded upstream wait.
+        // Keep the other identity/payment operations' transport behavior unchanged.
+        var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(1000);
+        factory.setReadTimeout(3000);
+        var client = new RestTemplate(factory);
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Internal-Token", internalToken);
+        try {
+            String raw = client.exchange(baseUrl + "/internal/users/stats", HttpMethod.GET,
+                    new HttpEntity<>(headers), String.class).getBody();
+            JsonNode data = MAPPER.readTree(raw == null ? "{}" : raw).path("data");
+            if (!data.isObject()) throw new IllegalStateException("Missing statistics");
+            for (String key : List.of("totalUsers", "activeUsers", "newUsersToday", "newUsersThisWeek",
+                    "newUsersThisMonth", "activePremiumUsers", "expiredPremiumUsers")) {
+                JsonNode count = data.path(key);
+                if (!count.isIntegralNumber() || !count.canConvertToLong() || count.longValue() < 0)
+                    throw new IllegalStateException("Invalid statistics");
+            }
+            return MAPPER.treeToValue(data, InternalUserStatsView.class);
+        } catch (RestClientException | com.fasterxml.jackson.core.JsonProcessingException | IllegalStateException e) {
+            log.warn("Dashboard identity statistics unavailable ({})", e.getClass().getSimpleName());
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "Account statistics unavailable");
+        }
     }
 
     private <T> T exchange(String path, HttpMethod method, Object body, Class<T> type) {

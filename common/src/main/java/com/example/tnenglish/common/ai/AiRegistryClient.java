@@ -78,6 +78,25 @@ public final class AiRegistryClient {
             return audio;
         }catch(RuntimeException ex){throw unavailable();}
     }
+    public AiAllowance.Decision allowance(AiAllowance.Request request) {
+        if (token.isBlank()) throw unavailable();
+        try {
+            var result=client.post().uri("/internal/ai-registry/{module}/allowance",module)
+                    .header("X-Ai-Service-Token",token).body(request).retrieve().body(AiAllowance.Decision.class);
+            if(result==null || result.limit()<0 || result.limit()>1000000) throw unavailable();
+            return result;
+        } catch(org.springframework.web.client.HttpClientErrorException.Forbidden ex) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,"AI_ALLOWANCE_BLOCKED");
+        } catch(RuntimeException ex) { throw unavailable(); }
+    }
+    public void allowanceBaseline(String feature, int baseline) {
+        if (token.isBlank()) throw unavailable();
+        try {
+            client.post().uri("/internal/ai-registry/{module}/allowance-baseline",module)
+                    .header("X-Ai-Service-Token",token).body(new AiAllowance.Request(feature,"",baseline))
+                    .retrieve().toBodilessEntity();
+        } catch(RuntimeException ex) { throw unavailable(); }
+    }
     public String module() { return module; }
     private static ResponseStatusException unavailable() {
         return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"AI_REGISTRY_UNAVAILABLE");

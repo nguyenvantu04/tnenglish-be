@@ -117,6 +117,31 @@ npm start
 - Empty-room guard: in addition to `participantDisconnected`, the 2-second poll verifies `ctx.room.remoteParticipants.has(authorized.participantIdentity)` after session start so a learner who disconnects during worker startup still triggers the 5-second teardown timer.
 - On emergency feature disable, context rejects and stops media; authenticated final drain/close remains available while the agent secret is retained. Token rotation removes that grace. Fallback rejects late worker events so they cannot reorder an already-started turn-based answer; the session is marked partial.
 
+## Live input correction and diagnostics (version 3)
+
+The worker requests mono 16kHz from RTC input (instead of the default 24kHz followed by a second plugin resampler), explicitly labels outgoing PCM `audio/pcm;rate=16000`, and uses `START_SENSITIVITY_HIGH` for brief learner replies. Prefix padding remains150ms. The learner-pause trial increases silence detection from550ms to800ms to tolerate a brief thinking pause; this can add about250ms before a reply starts, and is not a latency-reduction claim. Model, voice, provider, automatic turn detection and retry policy are unchanged. These are scoped input-path corrections, not proof that every provider stall is fixed.
+
+`src/live-input-transport.ts` isolates a compatibility adapter for pinned Google plugin1.10.1 / GenAI2.32.0 ordinary prototype methods. It preserves original calls/returns/errors and changes only the MIME of already-converted PCM. It does not edit dependencies, decode/copy/retain audio, inject text, force turn completion, replay audio or reconnect automatically. A missing method contract fails startup rather than silently claiming observation.
+
+Metadata-only diagnostics distinguish plugin input from provider results:
+
+- `audio_input_boundary` every ~6 seconds: frames and audio duration passed to the plugin's public `pushAudio` method, frame gaps and a sparse RMS amplitude sample. This is **not** acknowledgement that the WebSocket sent bytes or that Google received them. RMS >=0.01 is an observation threshold, not VAD or a speech-end detector. No audio is copied, retained or recorded.
+- `plugin_transport_snapshot`: read-only SDK 1.10.1 queue depth, queued PCM duration (mono 16kHz assumption) and WebSocket buffered bytes/ready state. Unsupported fields are null, not zero. A bounded 2,000-item scan reports truncation. This does not decode audio, inspect message text, mutate SDK dependencies or acknowledge Google receipt.
+- `audio_input_boundary` also reports input sample rate/channels and cumulative frame layout mismatches (declared sample count versus typed-array/backing-buffer size).
+- `provider_transcript_first` / `provider_transcript_final`: first partial and final transcript arrival times and character counts, never transcript text. Their delta reveals finalization delay.
+- `provider_wire_snapshot`: PCM byte/duration counts at enqueue and synchronous Google SDK send, outgoing chunk counts, time since send/receive, incoming message-category counts, pending tool count and SDK closing state. Send counts are **not Google acknowledgement**. Enqueue/send deltas help distinguish input conversion or SDK dropping from later recognition delay. Incoming category counts are observed before plugin processing; no message content is logged.
+- `input_progress_warning`: metadata-only warning when signal energy has occurred without recent transcript progress. This does not infer speech content, auto-retry, reconnect, extend a paid session or change the UI.
+- `provider_generation_created`: SDK generation event, not browser playback or measured end-of-user-speech latency.
+- `provider_response_metrics`: SDK response duration and first-audio-token timing. SDK TTFT is not microphone-to-browser audible latency.
+
+Apart from the explicit input format/MIME and sensitivity corrections above, observers do not change voice/model, mute handling, provider payload content or retries. Audio input and wire counters can reveal starvation or catch-up bursts, but cannot prove original browser capture age, Google receipt, a provider-side fault or browser playback latency. Human-authorized observation is required to confirm latency improvement; do not generate extra paid audio automatically.
+
+## Learner input-gate trial
+
+The worker publishes `tn.speaking.inputEnabled` as a persistent LiveKit agent participant attribute at startup, after greeting playout, and around topic prompts. Updates are serialized and signalling failures log metadata only; they do not stop media. The browser only reports LIVE when the current agent attribute is `true`; otherwise it shows a short waiting message and clears its speaker meter. Late subscriptions/reconnections read the current attribute, rather than relying on a transient data event. This is input readiness, **not** a promise that Gemini recognized speech. The learner's own mute control remains independent.
+
+Deploy worker and frontend together: a new frontend with an old worker lacking the attribute stays in the waiting state instead of falsely claiming to listen. No model, voice, provider binding, recording or database changes are part of this trial. Real microphone turn-taking and audible latency must be compared by the owner; source review/startup are not evidence of improved recognition.
+
 ## Acceptance boundary
 
 Local handshake verified on self-hosted Docker LiveKit (`1.9.12`) + `gemini-2.5-flash-native-audio-preview-12-2025`: room grant, browser WebRTC connect, named job dispatch, worker context claim/fence, Gemini Live opening reply + `ASSISTANT_TRANSCRIPT_FINAL` persistence in SQL Server, and finish/close room teardown. Live two-way learner microphone speech could not be spoken from Orca's headless browser (`microphone` permission denied); real human mic turn-taking, interruption, NAT/TURN, multi-tab concurrency and report broker E2E remain to be verified. See `../../docs/architecture/speaking-base-webrtc-checkpoint.md`.

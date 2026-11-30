@@ -14,6 +14,10 @@ import org.springframework.transaction.PlatformTransactionManager;
         "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration"})
 @ConditionalOnBean({JdbcTemplate.class, PlatformTransactionManager.class})
 public class AiRegistryAutoConfiguration {
+    @Bean(destroyMethod="close") @ConditionalOnMissingBean
+    com.example.tnenglish.common.ai.AiAllowance aiAllowance(AiConnectionRegistry registry) {
+        return new com.example.tnenglish.common.ai.AiAllowance(registry);
+    }
     @Bean @ConditionalOnMissingBean
     com.example.tnenglish.common.ai.AiOperationScopeAspect aiOperationScopeAspect() {
         return new com.example.tnenglish.common.ai.AiOperationScopeAspect();

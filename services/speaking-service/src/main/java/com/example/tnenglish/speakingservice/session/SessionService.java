@@ -83,6 +83,12 @@ public class SessionService {
     private final RealtimeObjectiveEvaluator liveEvaluator;
     private final com.example.tnenglish.speakingservice.usage.SpeakingUsageLogger usage;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private com.example.tnenglish.common.ai.AiAllowance allowance;
+    @org.springframework.beans.factory.annotation.Autowired
+    void useAllowance(com.example.tnenglish.common.ai.AiAllowance allowance) {
+        this.allowance=allowance; allowance.register("speaking.practice",settings::dailyQuotaSeconds);
+    }
+    private int dailyAllowance(String userId) { return allowance.limit("speaking.practice",userId,settings.dailyQuotaSeconds()); }
     private final TransactionTemplate recoveryTransaction;
     private final com.example.tnenglish.speakingservice.realtime.WebRtcTokens webRtc;
 
@@ -140,9 +146,10 @@ public class SessionService {
         body.put("durations", List.of(300, 600, 900));
         body.put("levels", List.of("A1", "A2", "B1", "B2", "C1", "C2"));
         body.put("supportModes", List.of("MINIMAL", "HINTS"));
-        body.put("quotaSeconds", settings.dailyQuotaSeconds());
+        int limit=dailyAllowance(userId);
+        body.put("quotaSeconds", limit);
         body.put("usedSeconds", used);
-        body.put("remainingSeconds", Math.max(0, settings.dailyQuotaSeconds() - used));
+        body.put("remainingSeconds", Math.max(0, limit - used));
         body.put("policyVersion", properties.policyVersion());
         body.put("consentVersion", properties.consentVersion());
         body.put("retentionDays", settings.retentionDays());
@@ -150,6 +157,8 @@ public class SessionService {
         body.put("pronunciationScoring", false);
         body.put("voices", settings.allowedVoices()); body.put("defaultVoice", settings.defaultVoice());
         body.put("voiceOptions", settings.voiceOptions());
+        body.put("turnVoiceOptions", settings.turnVoiceOptions());
+        body.put("defaultTurnVoice", settings.ttsVoice());
         body.put("topicSpeakingEnabled", settings.topicSpeakingEnabled());
         body.put("freeTalkEnabled", settings.freeTalkEnabled());
         body.put("numericRubricEnabled", settings.numericRubricEnabled());
@@ -170,9 +179,17 @@ public class SessionService {
     @Transactional
     public Map<String, Object> create(String userId, UUID scenarioId, String support, int seconds, String key,
                                       boolean adult, String voiceName, String lessonMode, String level, String topic) {
+        return create(userId, scenarioId, support, seconds, key, adult, voiceName, lessonMode, level, topic, null);
+    }
+
+    @Transactional
+    public Map<String, Object> create(String userId, UUID scenarioId, String support, int seconds, String key,
+                                      boolean adult, String voiceName, String lessonMode, String level, String topic,
+                                      String turnVoiceName) {
         lockUser(userId);
         if (key == null || !key.matches("[A-Za-z0-9-]{8,80}")) throw new AppException(SpeakingErrorCode.REQUEST_INVALID);
         String voice = settings.resolveVoice(voiceName);
+        String turnVoice = settings.resolveTurnVoice(turnVoiceName);
         String supportMode = "HINTS".equals(support) ? "HINTS" : "MINIMAL";
         boolean freeTalk = "FREE_TALK".equals(lessonMode);
         if (freeTalk && (scenarioId != null || !settings.freeTalkEnabled())) throw new AppException(SpeakingErrorCode.FEATURE_DISABLED);
@@ -190,7 +207,8 @@ public class SessionService {
                 SessionEntity prior = existing.get();
                 if (!"LEARNER".equals(prior.getPurpose()) || !java.util.Objects.equals(scenarioId, prior.getScenarioId())
                         || seconds != prior.getPlannedSeconds() || !supportMode.equals(prior.getSupportMode())
-                        || !voice.equals(prior.getVoiceName()) || freeTalk != "FREE_TALK".equals(prior.getLessonMode())
+                        || !voice.equals(prior.getVoiceName())
+                        || !java.util.Objects.equals(turnVoice, readSnapshot(prior).path("conversationPolicy").path("ttsVoice").asText("")) || freeTalk != "FREE_TALK".equals(prior.getLessonMode())
                         || (freeTalk && !level.equals(prior.getLevel()))) throw new AppException(SpeakingErrorCode.EVENT_CONFLICT);
                 return view(prior);
             }
@@ -207,6 +225,11 @@ public class SessionService {
         session.setLessonMode(freeTalk ? "FREE_TALK" : version.getLessonMode());
         session.setVoiceName(voice);
         session.setSnapshotJson(freeTalk ? freeTalkSnapshot(voice, topic) : snapshot(version, voice));
+        // Voice is immutable session policy, stored in the existing snapshot rather than a new column.
+        var selectedSnapshot = (com.fasterxml.jackson.databind.node.ObjectNode) readSnapshot(session);
+        ((com.fasterxml.jackson.databind.node.ObjectNode) selectedSnapshot.path("conversationPolicy"))
+                .put("ttsVoice", turnVoice == null ? "" : turnVoice);
+        session.setSnapshotJson(selectedSnapshot.toString());
         session.setCurrentQuestionId(firstQuestion(session));
         session.setLevel(freeTalk ? level : version.getLevel());
         session.setSupportMode("HINTS".equals(support) ? "HINTS" : "MINIMAL");
@@ -335,6 +358,29 @@ public class SessionService {
             connections.save(reserved);
             throw ex;
         }
+    }
+
+    /** Thay kết nối Live của chính phiên này, không đổi chế độ, deadline hay hạn mức. */
+    @Transactional
+    public Map<String, Object> reconnect(String userId, UUID id, UUID connectionId) {
+        lockUser(userId);
+        SessionEntity session = live(userId, id);
+        if (!"REALTIME".equals(session.getMode()) || !settings.realtimeEnabled()) {
+            throw new AppException(SpeakingErrorCode.MODE_MISMATCH);
+        }
+        entitlement.requireActive(userId);
+        ConnectionEntity previous = connections.findByIdAndSessionId(connectionId, id)
+                .orElseThrow(() -> new AppException(SpeakingErrorCode.SPEAKING_SESSION_NOT_FOUND));
+        var open = connections.findFirstBySessionIdAndStatusInOrderByCreatedAtDesc(id, List.of("ISSUED", "LIVE"));
+        // Không cho request cũ thu hồi một kết nối mới vừa được cấp ở tab/request khác.
+        if (open.isPresent() && !open.get().getId().equals(previous.getId())
+                && open.get().getExpiresAt().isAfter(Instant.now())) {
+            throw new AppException(SpeakingErrorCode.CONFLICT);
+        }
+        previous.setStatus("CLOSED");
+        connections.saveAndFlush(previous);
+        // Dùng lại kiểm tra quyền, cấu hình và lịch sử của luồng cấp kết nối hiện có.
+        return grant(userId, id);
     }
 
     @Transactional
@@ -1112,7 +1158,7 @@ public class SessionService {
     }
 
     private void reserveCapacity(String userId, int seconds) {
-        if (reservations.usedSeconds(userId, period()) + seconds > properties.dailyQuotaSeconds()) {
+        if (reservations.usedSeconds(userId, period()) + seconds > dailyAllowance(userId)) {
             throw new AppException(SpeakingErrorCode.QUOTA_EXCEEDED);
         }
     }
@@ -1200,6 +1246,7 @@ public class SessionService {
         body.put("scenarioId", session.getScenarioId() == null ? null : session.getScenarioId().toString());
         body.put("lessonMode", session.getLessonMode());
         body.put("voiceName", session.getVoiceName());
+        body.put("turnVoiceName", readSnapshot(session).path("conversationPolicy").path("ttsVoice").asText(""));
         body.put("currentQuestion", questionView(session));
         body.put("purgedAt", session.getPurgedAt() == null ? null : session.getPurgedAt().toString());
         body.put("scenarioVersion", session.getScenarioVersion());

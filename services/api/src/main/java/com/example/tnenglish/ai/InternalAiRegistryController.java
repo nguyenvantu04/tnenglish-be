@@ -25,6 +25,22 @@ public class InternalAiRegistryController {
     public InternalAiRegistryController(AiConnectionRegistry registry,Environment environment,org.springframework.jdbc.core.JdbcTemplate jdbc, AiVoicePolicyService voices) {
         this.registry=registry; this.environment=environment; this.jdbc=jdbc; this.voices=voices;
     }
+    @org.springframework.beans.factory.annotation.Autowired
+    private AiAllowanceService allowances;
+    @PostMapping("/{module}/allowance")
+    public ResponseEntity<com.example.tnenglish.common.ai.AiAllowance.Decision> allowance(@PathVariable String module,
+            @RequestHeader(value="X-Ai-Service-Token",required=false) String token,
+            @RequestBody com.example.tnenglish.common.ai.AiAllowance.Request request) {
+        authorize(module,token);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(allowances.decision(module,request));
+    }
+    @PostMapping("/{module}/allowance-baseline")
+    public ResponseEntity<Void> allowanceBaseline(@PathVariable String module,
+            @RequestHeader(value="X-Ai-Service-Token",required=false) String token,
+            @RequestBody com.example.tnenglish.common.ai.AiAllowance.Request request) {
+        authorize(module,token); allowances.baseline(module,request);
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
     @PostMapping("/{module}/voice-policy")
     public ResponseEntity<com.example.tnenglish.common.ai.AiVoicePolicy> voicePolicy(@PathVariable String module,
             @RequestHeader(value="X-Ai-Service-Token",required=false) String presented,

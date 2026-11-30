@@ -17,6 +17,11 @@ public class ReadingAiService {
     private final ReadingAiSettings settings;
     private final ObjectMapper json;
     private LlmPort llm;
+    private com.example.tnenglish.common.ai.AiAllowance allowance;
+    @org.springframework.beans.factory.annotation.Autowired
+    void useAllowance(com.example.tnenglish.common.ai.AiAllowance allowance) {
+        this.allowance=allowance; allowance.register("reading.explanation",settings::dailyLimit);
+    }
     @org.springframework.beans.factory.annotation.Autowired
     void observeAi(com.example.tnenglish.common.ai.AiRuntimeMonitor monitor) {
         llm = new com.example.tnenglish.common.ai.MonitoredLlmPort(llm, monitor, "reading.explanation");
@@ -108,7 +113,7 @@ public class ReadingAiService {
             }
             Integer daily = store.jdbc.queryForObject("SELECT COUNT(*) FROM reading_ai_usage WHERE user_id=? AND created_at>=CONVERT(date,SYSUTCDATETIME())",Integer.class,user);
             Integer hourly = store.jdbc.queryForObject("SELECT COUNT(*) FROM reading_ai_usage WHERE created_at>=DATEADD(hour,-1,SYSUTCDATETIME())",Integer.class);
-            if (daily>=settings.dailyLimit() || hourly>=settings.hourlyLimit()) throw new ReadingFailure(429,"READING_AI_LIMIT");
+            if (daily>=allowance.limit("reading.explanation",user,settings.dailyLimit()) || hourly>=settings.hourlyLimit()) throw new ReadingFailure(429,"READING_AI_LIMIT");
             // Giữ 7 ngày usage; cache hết hạn không được tái sử dụng. Không đụng dữ liệu bài/điểm.
             store.jdbc.update("DELETE TOP (200) FROM reading_ai_usage WHERE created_at<DATEADD(day,-7,SYSUTCDATETIME())");
             store.jdbc.update("DELETE TOP (100) FROM reading_ai_explanations WHERE (expires_at<SYSUTCDATETIME() OR updated_at<DATEADD(day,-30,SYSUTCDATETIME())) AND lease_until<SYSUTCDATETIME()");

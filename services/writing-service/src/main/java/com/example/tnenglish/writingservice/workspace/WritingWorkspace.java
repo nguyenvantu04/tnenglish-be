@@ -16,6 +16,9 @@ public class WritingWorkspace {
     private final WritingDb db;
     private final WritingCatalog catalog;
     private final WritingSettings settings;
+    private com.example.tnenglish.common.ai.AiAllowance allowance;
+    @org.springframework.beans.factory.annotation.Autowired
+    void useAllowance(com.example.tnenglish.common.ai.AiAllowance allowance){this.allowance=allowance;allowance.register("writing.grading",()->settings.daily);}
     public WritingWorkspace(WritingDb db,WritingCatalog catalog,WritingSettings settings){this.db=db;this.catalog=catalog;this.settings=settings;}
     public Map<String,Object> owned(UUID id,String user){var rows=db.jdbc.queryForList("SELECT * FROM writing_works WHERE id=? AND user_id=?",id.toString(),user);if(rows.isEmpty())throw new WritingFailure(404,"WRITING_NOT_FOUND");return rows.getFirst();}
     public Work get(UUID id,String user){
@@ -59,7 +62,8 @@ public class WritingWorkspace {
         """,user,user);}
     public Map<String,Object> options(String user){
         LocalDate day=LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));int used=db.jdbc.queryForObject("SELECT COUNT(*) FROM writing_evaluations WHERE user_id=? AND quota_date=? AND is_retry=0",Integer.class,user,day);
-        return Map.of("gradingAvailable",settings.available(),"writesAvailable",settings.writes,"dailyLimit",settings.daily,"remaining",Math.max(0,settings.daily-used),"maxWords",1000,"maxChars",10000,"minWords",5,"minChars",20,"policyVersion",POLICY);
+        int limit=allowance.limit("writing.grading",user,settings.daily);
+        return Map.of("gradingAvailable",settings.available(),"writesAvailable",settings.writes,"dailyLimit",limit,"remaining",Math.max(0,limit-used),"maxWords",1000,"maxChars",10000,"minWords",5,"minChars",20,"policyVersion",POLICY);
     }
     private void access(Map<String,Object> w){catalog.available(uuid(w.get("lesson_id")));if(!"OPEN".equals(w.get("lifecycle")))throw new WritingFailure(409,"WRITING_WORK_CLOSED");}
     public Work start(UUID lesson,String user,String key,Start body){
@@ -86,7 +90,8 @@ public class WritingWorkspace {
         int fresh=db.jdbc.queryForObject("SELECT COUNT(*) FROM writing_evaluations WHERE user_id=? AND quota_date=? AND is_retry=0",Integer.class,user,day);
         int global=db.jdbc.queryForObject("SELECT COUNT(*) FROM writing_evaluations WHERE quota_date=?",Integer.class,day);
         int queue=db.jdbc.queryForObject("SELECT COUNT(*) FROM writing_evaluations WHERE state IN('QUEUED','RUNNING')",Integer.class);
-        if(attempts>=settings.attempts||(!retry&&fresh>=settings.daily)||global>=settings.global)throw new WritingFailure(429,"WRITING_QUOTA_EXCEEDED");
+        int limit=allowance.limit("writing.grading",user,settings.daily);
+        if(limit==0||attempts>=settings.attempts||(!retry&&fresh>=limit)||global>=settings.global)throw new WritingFailure(429,"WRITING_QUOTA_EXCEEDED");
         if(queue>=50)throw new WritingFailure(503,"WRITING_QUEUE_FULL");
         int seq=db.jdbc.queryForObject("SELECT COALESCE(MAX(sequence),0)+1 FROM writing_evaluations WHERE submission_id=?",Integer.class,submission.toString());
         if(retry&&seq>3)throw new WritingFailure(429,"WRITING_RETRY_LIMIT");

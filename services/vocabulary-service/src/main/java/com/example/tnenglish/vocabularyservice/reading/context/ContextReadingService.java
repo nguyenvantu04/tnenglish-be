@@ -31,6 +31,11 @@ public class ContextReadingService {
     private final ContextReadingSettings settings;
     private final ContextPassageGenerator generator;
     private final VocabularyWriteGate writes;
+    private com.example.tnenglish.common.ai.AiAllowance allowance;
+    @org.springframework.beans.factory.annotation.Autowired
+    void useAllowance(com.example.tnenglish.common.ai.AiAllowance allowance) {
+        this.allowance=allowance; allowance.register("vocabulary.context-reading",settings::dailyLimit);
+    }
 
     public record Snapshot(CreateRequest request, Input input) {}
     private record Row(String id, String owner, long wordSetId, String requestJson, String status,
@@ -84,7 +89,7 @@ public class ContextReadingService {
             if (active != null && active > 0) fail(VocabularyErrorCode.CONTEXT_READING_BUSY);
             Integer daily = jdbc.queryForObject("SELECT COUNT(*) FROM " + TABLE + " WHERE owner_id=? AND created_at >= CONVERT(date,SYSUTCDATETIME())", Integer.class, learner.userId());
             Integer global = jdbc.queryForObject("SELECT COUNT(*) FROM " + TABLE + " WHERE created_at >= DATEADD(hour,-1,SYSUTCDATETIME())", Integer.class);
-            if (daily == null || global == null || daily >= Math.max(1, settings.dailyLimit())
+            if (daily == null || global == null || daily >= allowance.limit("vocabulary.context-reading",learner.userId(),Math.max(1,settings.dailyLimit()))
                     || global >= Math.max(1, settings.globalHourlyLimit())) fail(VocabularyErrorCode.CONTEXT_READING_LIMIT);
             // Chỉ lấy dữ liệu được catalog cho phép; không gửi ID người học hoặc thông tin tài khoản sang AI.
             var words = catalog.listWords(request.wordSetId(), null, null, 0, 50, false).items();
