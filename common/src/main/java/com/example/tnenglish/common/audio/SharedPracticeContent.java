@@ -13,7 +13,7 @@ import java.util.*;
 
 /** Explicit immutable snapshots. Same SQL Server/storage deployment only; never edits an existing counterpart. */
 public final class SharedPracticeContent {
-    private static final String REGISTRY = "tnenglish_dictation.dbo.";
+    private static final String REGISTRY = "dictation.";
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
     private final TransactionTemplate transaction;
@@ -87,13 +87,12 @@ public final class SharedPracticeContent {
             copy(vault.resolve(version.id()).resolve("full.mp3"), destination, snapshot.audioSha256());
             String audioUrl = target.equals("dictation") ? "dictation/" + targetId + "/" + fileName : "/shadowing/catalog-media/lesson-" + targetId + "/" + fileName;
             jdbc.update("UPDATE " + table(target, "lessons") + " SET audio_url=? WHERE id=?", audioUrl, targetId);
+            var sentenceRows=new java.util.ArrayList<Object[]>();
             int order = 0;
-            for (Cue cue : snapshot.sentences()) {
-                String columns = target.equals("shadowing") ? ",archived" : "";
-                String values = target.equals("shadowing") ? ",0" : "";
-                jdbc.update("INSERT " + table(target, "sentences") + "(lesson_id,order_index,start_time,end_time,audio_url,transcript,word_timings,created_at" + columns + ") VALUES(?,?,?,?,?,?,?,SYSDATETIMEOFFSET()" + values + ")",
-                        targetId, order++, cue.start(), cue.end(), audioUrl, cue.transcript(), cue.wordTimings());
-            }
+            for (Cue cue : snapshot.sentences())sentenceRows.add(new Object[]{targetId,order++,cue.start(),cue.end(),audioUrl,cue.transcript(),cue.wordTimings()});
+            String columns=target.equals("shadowing")?",archived":"";
+            String values=target.equals("shadowing")?",0":"";
+            jdbc.batchUpdate("INSERT "+table(target,"sentences")+"(lesson_id,order_index,start_time,end_time,audio_url,transcript,word_timings,created_at"+columns+") VALUES(?,?,?,?,?,?,?,SYSDATETIMEOFFSET()"+values+")",sentenceRows);
             link(target, targetId, version.id());
             // No report, approval, publication, topic, result or attempt is copied.
             return new Result(contentId, version.number(), targetId, target, true);
@@ -206,6 +205,6 @@ public final class SharedPracticeContent {
     private static String other(String module) {
         return switch (module) { case "dictation" -> "shadowing"; case "shadowing" -> "dictation"; default -> throw conflict("Chế độ không hợp lệ"); };
     }
-    private static String table(String module, String suffix) { other(module); return "tnenglish_" + module + ".dbo." + module + "_" + suffix; }
+    private static String table(String module, String suffix) { other(module); return module + "." + module + "_" + suffix; }
     private static ResponseStatusException conflict(String message) { return new ResponseStatusException(HttpStatus.CONFLICT, message); }
 }

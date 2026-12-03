@@ -182,6 +182,10 @@ public class WordlistService {
      * chỉ bổ sung nghĩa/ghi chú/ngữ cảnh còn trống, không ghi đè dữ liệu người học đã sửa.
      */
     public SaveResult save(Learner learner, SaveCommand command) {
+        return save(learner,command,null);
+    }
+
+    private SaveResult save(Learner learner, SaveCommand command,java.util.Map<String,CatalogHint> hints) {
         String userId = requireUser(learner);
         writeGate.assertEnabled();
         String display = WordNormalizer.display(command.word());
@@ -199,6 +203,7 @@ public class WordlistService {
         String sourceRef = clean(command.sourceRef(), 200);
         Instant now = clock.instant();
 
+        // Re-read mutable learner data per row: preserves DB collation, repeated input and concurrent edits.
         Optional<SavedWord> existing = store.findByNormalized(userId, normalized);
         if (existing.isPresent()) {
             SavedWord current = existing.get();
@@ -223,7 +228,7 @@ public class WordlistService {
             throw new AppException(VocabularyErrorCode.WORDLIST_FULL);
         }
 
-        CatalogHint hint = store.lookupCatalog(normalized).orElse(null);
+        CatalogHint hint = hints==null?store.lookupCatalog(normalized).orElse(null):hints.get(normalized);
         SavedWord created = new SavedWord(
                 null,
                 userId,
@@ -369,11 +374,21 @@ public class WordlistService {
      * Bỏ qua dòng lỗi lẻ để không chặn toàn bộ file của người học.
      */
     public BatchImportResult importBatch(Learner learner, List<BatchImportItem> items) {
+        return importBatch(learner,items,word->{});
+    }
+
+    BatchImportResult importBatch(Learner learner,List<BatchImportItem> items,java.util.function.Consumer<SavedWord> accepted) {
         requireUser(learner);
         writeGate.assertEnabled();
         if (items == null || items.isEmpty()) {
             return new BatchImportResult(0, 0, 0, 0, List.of());
         }
+        var normalized=items.stream().filter(java.util.Objects::nonNull).map(BatchImportItem::word).filter(java.util.Objects::nonNull)
+                .map(WordNormalizer::display).filter(w->!w.isEmpty() && w.length()<=WordNormalizer.MAX_LENGTH).map(w->w.toLowerCase(Locale.ROOT)).distinct().toList();
+        java.util.Map<String,CatalogHint> hints=null;
+        try{
+            hints=store.lookupCatalogBatch(normalized);
+        }catch(RuntimeException ignored){hints=null;} // Preserve per-row failure handling if a bulk read is unavailable.
         int created = 0;
         int updated = 0;
         int skipped = 0;
@@ -383,6 +398,7 @@ public class WordlistService {
                 skipped++;
                 continue;
             }
+            SavedWord imported=null;
             try {
                 SaveResult res = save(learner, new SaveCommand(
                         item.word(),
@@ -393,7 +409,8 @@ public class WordlistService {
                         item.contextSentence(),
                         "MANUAL",
                         "EXCEL_IMPORT",
-                        item.imageUrl()));
+                        item.imageUrl()),hints);
+                imported=res.word();
                 if (res.created()) {
                     created++;
                 } else {
@@ -410,6 +427,7 @@ public class WordlistService {
             } catch (Exception e) {
                 skipped++;
             }
+            if(imported!=null)accepted.accept(imported);
         }
         return new BatchImportResult(items.size(), created, updated, skipped, savedList);
     }

@@ -31,6 +31,18 @@ public interface SavedWordStore {
 
     Optional<SavedWord> findByNormalized(String userId, String wordNormalized);
 
+    default java.util.Map<String,SavedWord> findByNormalizedBatch(String userId,List<String> normalized) {
+        var result=new java.util.HashMap<String,SavedWord>();
+        for(String word:new java.util.LinkedHashSet<>(normalized))findByNormalized(userId,word).ifPresent(saved->result.put(word,saved));
+        return result;
+    }
+
+    default java.util.Map<String,CatalogHint> lookupCatalogBatch(List<String> normalized) {
+        var result=new java.util.HashMap<String,CatalogHint>();
+        for(String word:new java.util.LinkedHashSet<>(normalized))lookupCatalog(word).ifPresent(hint->result.put(word,hint));
+        return result;
+    }
+
     SavedWord save(SavedWord word);
 
     boolean delete(String userId, long id);

@@ -15,14 +15,22 @@ public final class ClassificationCatalog {
     private final String kind;
     private final String table;
     private final String publicPredicate;
+    private final String schema;
 
     public ClassificationCatalog(JdbcTemplate jdbc, PlatformTransactionManager manager, String kind, String table, String publicPredicate) {
+        this(jdbc, manager, kind, table, publicPredicate, "dbo");
+    }
+
+    public ClassificationCatalog(JdbcTemplate jdbc, PlatformTransactionManager manager, String kind, String table, String publicPredicate, String schema) {
+        if (!List.of("dbo", "dictation", "shadowing").contains(schema))
+            throw new IllegalArgumentException("Unsupported classification schema");
         if (!List.of("vocabulary_sets", "dictation_lessons", "shadowing_lessons", "speaking_scenarios").contains(table))
             throw new IllegalArgumentException("Unsupported content table");
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(manager);
         this.kind = kind;
-        this.table = table;
+        this.table = schema + "." + table;
+        this.schema = schema;
         this.publicPredicate = publicPredicate;
     }
 
@@ -33,13 +41,13 @@ public final class ClassificationCatalog {
     public record Draft(List<String> goalCodes, Long expectedVersion) {}
 
     public Metadata metadata() {
-        var levels = jdbc.query("SELECT code,sort_order,name_vi,name_en,description_vi,description_en,reference_url FROM cefr_levels ORDER BY sort_order",
+        var levels = jdbc.query("SELECT code,sort_order,name_vi,name_en,description_vi,description_en,reference_url FROM " + schema + ".cefr_levels ORDER BY sort_order",
                 (rs, i) -> new Level(rs.getString(1),rs.getInt(2),rs.getString(3),rs.getString(4),rs.getString(5),rs.getString(6),rs.getString(7)));
-        var goals = jdbc.query("SELECT code,sort_order,name_vi,name_en,description_vi,description_en FROM learning_goals ORDER BY sort_order",
+        var goals = jdbc.query("SELECT code,sort_order,name_vi,name_en,description_vi,description_en FROM " + schema + ".learning_goals ORDER BY sort_order",
                 (rs, i) -> new Goal(rs.getString(1),rs.getInt(2),rs.getString(3),rs.getString(4),rs.getString(5),rs.getString(6)));
         // Only published IDs are public. Full evidence is restricted to the administrator endpoint.
         var ids = jdbc.queryForList("SELECT CONVERT(nvarchar(100),id) FROM " + table + " WHERE " + publicPredicate, String.class);
-        var links = jdbc.query("SELECT g.content_id,g.goal_code FROM content_learning_goals g JOIN " + table
+        var links = jdbc.query("SELECT g.content_id,g.goal_code FROM " + schema + ".content_learning_goals g JOIN " + table
                         + " c ON CONVERT(nvarchar(100),c.id)=g.content_id WHERE g.content_kind=? AND " + publicPredicate,
                 (rs,i) -> new String[]{rs.getString(1),rs.getString(2)}, kind);
         var byId = new java.util.HashMap<String, java.util.ArrayList<String>>();
@@ -52,7 +60,7 @@ public final class ClassificationCatalog {
         requireContent(id, false);
         var codes = goalCodes(id);
         String currentLevel = jdbc.queryForObject("SELECT level FROM " + table + " WHERE CONVERT(nvarchar(100),id)=?", String.class, id);
-        var rows = jdbc.query("SELECT level_basis,evidence,classification_version,reviewed_level FROM content_classifications WHERE content_kind=? AND content_id=?",
+        var rows = jdbc.query("SELECT level_basis,evidence,classification_version,reviewed_level FROM " + schema + ".content_classifications WHERE content_kind=? AND content_id=?",
                 (rs,i) -> {
                     boolean current = java.util.Objects.equals(currentLevel, rs.getString(4));
                     return new Assignment(id, codes, current ? rs.getString(1) : "UNREVIEWED",
@@ -70,23 +78,25 @@ public final class ClassificationCatalog {
             requireContent(id, true);
             Assignment before = assignment(id);
             if (before.version() != draft.expectedVersion()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Classification changed; reload");
-            for (String code : draft.goalCodes()) {
-                Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM learning_goals WHERE code=?", Integer.class, code);
-                if (count == null || count != 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown learning goal");
+            if(!draft.goalCodes().isEmpty()){
+                var known=jdbc.queryForList("SELECT code FROM " + schema + ".learning_goals WHERE code IN ("
+                        +String.join(",",java.util.Collections.nCopies(draft.goalCodes().size(),"?"))+")",String.class,draft.goalCodes().toArray());
+                if(known.size()!=draft.goalCodes().size())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Unknown learning goal");
             }
-            if (jdbc.queryForObject("SELECT COUNT(*) FROM content_classifications WHERE content_kind=? AND content_id=?", Integer.class, kind, id) == 0)
-                jdbc.update("INSERT content_classifications(content_kind,content_id,level_basis,evidence,classification_version) VALUES(?,?,'UNREVIEWED',NULL,0)",kind,id);
-            jdbc.update("DELETE FROM content_learning_goals WHERE content_kind=? AND content_id=?",kind,id);
-            for (String code : draft.goalCodes()) jdbc.update("INSERT content_learning_goals(content_kind,content_id,goal_code) VALUES(?,?,?)",kind,id,code);
-            jdbc.update("UPDATE content_classifications SET classification_version=classification_version+1 WHERE content_kind=? AND content_id=?",kind,id);
-            jdbc.update("INSERT content_classification_audit(content_kind,content_id,actor,goal_codes,classification_version) VALUES(?,?,?,?,?)",
+            if (jdbc.queryForObject("SELECT COUNT(*) FROM " + schema + ".content_classifications WHERE content_kind=? AND content_id=?", Integer.class, kind, id) == 0)
+                jdbc.update("INSERT " + schema + ".content_classifications(content_kind,content_id,level_basis,evidence,classification_version) VALUES(?,?,'UNREVIEWED',NULL,0)",kind,id);
+            jdbc.update("DELETE FROM " + schema + ".content_learning_goals WHERE content_kind=? AND content_id=?",kind,id);
+            jdbc.batchUpdate("INSERT " + schema + ".content_learning_goals(content_kind,content_id,goal_code) VALUES(?,?,?)",
+                    draft.goalCodes().stream().map(code->new Object[]{kind,id,code}).toList());
+            jdbc.update("UPDATE " + schema + ".content_classifications SET classification_version=classification_version+1 WHERE content_kind=? AND content_id=?",kind,id);
+            jdbc.update("INSERT " + schema + ".content_classification_audit(content_kind,content_id,actor,goal_codes,classification_version) VALUES(?,?,?,?,?)",
                     kind,id,actor,String.join(",",draft.goalCodes()),before.version()+1);
             return assignment(id);
         });
     }
 
     private List<String> goalCodes(String id) {
-        return jdbc.queryForList("SELECT goal_code FROM content_learning_goals WHERE content_kind=? AND content_id=? ORDER BY goal_code",String.class,kind,id);
+        return jdbc.queryForList("SELECT goal_code FROM " + schema + ".content_learning_goals WHERE content_kind=? AND content_id=? ORDER BY goal_code",String.class,kind,id);
     }
 
     private void requireContent(String id, boolean lock) {

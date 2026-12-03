@@ -20,8 +20,14 @@ public class VocabularyTopicProjection {
         var state = em.find(VocabularyTopicSyncState.class, 1, LockModeType.PESSIMISTIC_WRITE);
         if (state == null) throw new IllegalStateException("Topic migration required");
         if (snapshot.revision() < state.getRevision()) return;
+        var ids=snapshot.topics().stream().map(TopicSnapshot.Topic::id).toList();
+        var existing=new java.util.HashMap<Long,VocabularyTopicEntity>();
+        for(int from=0;from<ids.size();from+=500){
+            em.createQuery("select t from VocabularyTopicEntity t where t.id in :ids",VocabularyTopicEntity.class)
+                    .setParameter("ids",ids.subList(from,Math.min(from+500,ids.size()))).getResultList().forEach(t->existing.put(t.getId(),t));
+        }
         for (var topic : snapshot.topics()) {
-            var row = em.find(VocabularyTopicEntity.class, topic.id());
+            var row = existing.get(topic.id());
             if (row == null) { row = new VocabularyTopicEntity(); row.apply(topic); em.persist(row); }
             else row.apply(topic);
         }

@@ -5,4 +5,4 @@
 -- Không DROP/reset/restore DB đã có. DB đang dùng phải nâng cấp bằng migration mới.
 -- Khi schema/catalog thay đổi: tạo snapshot SQL mới + cập nhật dispatcher/manifest cùng thay đổi.
 :on error exit
-:r /bootstrap/156_docker_bootstrap_current.sql
+:r /bootstrap/206_docker_bootstrap_current.sql

@@ -24,6 +24,7 @@ import java.util.Map;
 public class JwtHandshakeInterceptor implements HandshakeInterceptor {
 
     public static final String USER_ID_ATTRIBUTE = "userId";
+    public static final String ACCESS_TOKEN_ATTRIBUTE = JwtHandshakeInterceptor.class.getName() + ".accessToken";
 
     private final SharedJwtValidator jwtValidator;
 
@@ -38,6 +39,7 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
             String userId = jwtValidator.getUserId(token);
             if (userId != null) {
                 attributes.put(USER_ID_ATTRIBUTE, userId);
+                attributes.put(ACCESS_TOKEN_ATTRIBUTE, token);
                 return true;
             }
         }

@@ -42,7 +42,7 @@ public class UploadRootEnvironmentPostProcessor implements EnvironmentPostProces
 
     private static Path findBackendRepoRoot(Path startDir) {
         Path current = startDir;
-        for (int depth = 0; depth <= 2 && current != null; depth++) {
+        for (int depth = 0; depth <= 4 && current != null; depth++) {
             if (Files.isRegularFile(current.resolve("pom.xml"))
                     && Files.isDirectory(current.resolve("services"))) {
                 return current;

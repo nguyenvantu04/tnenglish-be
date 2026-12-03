@@ -43,8 +43,14 @@ public class PersonalWordSetService {
     @Transactional(readOnly = true)
     public List<SetView> list(Learner learner) {
         String user = user(learner);
-        return em.createQuery("select s from PersonalWordSetEntity s where s.userId=:user order by s.updatedAt desc, s.id desc", PersonalWordSetEntity.class)
-                .setParameter("user", user).setMaxResults(MAX_SETS).getResultList().stream().map(this::view).toList();
+        var sets=em.createQuery("select s from PersonalWordSetEntity s where s.userId=:user order by s.updatedAt desc, s.id desc", PersonalWordSetEntity.class)
+                .setParameter("user", user).setMaxResults(MAX_SETS).getResultList();
+        if(sets.isEmpty())return List.of();
+        Map<Long,Long> counts=new HashMap<>();
+        List<Object[]> rows=em.createNativeQuery("SELECT set_id,COUNT_BIG(*) FROM dbo.user_word_set_members WHERE user_id=:user AND set_id IN (:ids) GROUP BY set_id")
+                .setParameter("user",user).setParameter("ids",sets.stream().map(s->s.id).toList()).getResultList();
+        for(var row:rows)counts.put(((Number)row[0]).longValue(),((Number)row[1]).longValue());
+        return sets.stream().map(s->new SetView(s.id,s.name,s.description,counts.getOrDefault(s.id,0L),s.shareToken)).toList();
     }
     public SetView create(Learner learner, String name, String description, UUID requestId) {
         String user = user(learner); gate.assertEnabled(); lockUser(user);
@@ -86,15 +92,14 @@ public class PersonalWordSetService {
         Long count = em.createQuery("select count(w) from SavedWordEntity w where w.userId=:user and w.id in :ids", Long.class)
                 .setParameter("user", user).setParameter("ids", unique).getSingleResult();
         if (count != unique.size()) notFound();
-        for (Long wordId : unique) {
-            if (add) em.createNativeQuery("""
-                    INSERT INTO dbo.user_word_set_members(set_id, word_id, user_id)
-                    SELECT :set, :word, :user WHERE NOT EXISTS
-                    (SELECT 1 FROM dbo.user_word_set_members WITH(UPDLOCK,HOLDLOCK) WHERE set_id=:set AND word_id=:word)
-                    """).setParameter("set", id).setParameter("word", wordId).setParameter("user", user).executeUpdate();
-            else em.createNativeQuery("DELETE FROM dbo.user_word_set_members WHERE set_id=:set AND word_id=:word AND user_id=:user")
-                    .setParameter("set", id).setParameter("word", wordId).setParameter("user", user).executeUpdate();
-        }
+        if(add)em.createNativeQuery("""
+                INSERT INTO dbo.user_word_set_members(set_id,word_id,user_id)
+                SELECT :set,w.id,:user FROM dbo.user_saved_words w
+                WHERE w.user_id=:user AND w.id IN (:ids) AND NOT EXISTS
+                (SELECT 1 FROM dbo.user_word_set_members m WITH(UPDLOCK,HOLDLOCK) WHERE m.set_id=:set AND m.word_id=w.id)
+                """).setParameter("set",id).setParameter("user",user).setParameter("ids",unique).executeUpdate();
+        else em.createNativeQuery("DELETE FROM dbo.user_word_set_members WHERE set_id=:set AND user_id=:user AND word_id IN (:ids)")
+                .setParameter("set",id).setParameter("user",user).setParameter("ids",unique).executeUpdate();
         set.updatedAt = clock.instant();
     }
     @Transactional(readOnly = true)
@@ -133,17 +138,13 @@ public class PersonalWordSetService {
     }
     public WordlistService.BatchImportResult importWords(Learner learner, long id, List<WordlistService.BatchImportItem> items) {
         gate.assertEnabled(); owned(user(learner), id, true);
-        int created = 0, updated = 0, skipped = 0;
-        var saved = new ArrayList<SavedWord>();
-        for (var item : items) {
-            var result = words.importBatch(learner, List.of(item));
-            created += result.createdCount(); updated += result.updatedCount(); skipped += result.skippedCount();
-            for (var word : result.savedWords()) {
-                members(learner, id, List.of(word.id()), true);
-                if (saved.size() < 100) saved.add(word);
-            }
-        }
-        return new WordlistService.BatchImportResult(items.size(), created, updated, skipped, saved);
+        var pending=new ArrayList<Long>();
+        var result=words.importBatch(learner,items,word->{
+            pending.add(word.id());
+            if(pending.size()==500){members(learner,id,pending,true);pending.clear();}
+        });
+        if(!pending.isEmpty())members(learner,id,pending,true);
+        return result;
     }
     private List<SavedWord> pool(String user, long id, boolean learningOnly) {
         return em.createNativeQuery("""
@@ -171,20 +172,22 @@ public class PersonalWordSetService {
         if (prior.isPresent()) return new CopyResult(view(prior.get()), 0, 0);
         var source = tokenSet(token, true);
         var sourceWords = pool(source.userId, source.id, false);
-        long missing = sourceWords.stream().filter(w -> store.findByNormalized(user, w.wordNormalized()).isEmpty()).count();
+        var existingWords=store.findByNormalizedBatch(user,sourceWords.stream().map(SavedWord::wordNormalized).toList());
+        long missing = sourceWords.stream().filter(w -> !existingWords.containsKey(w.wordNormalized())).count();
         if (store.count(user, null) + missing > WordlistService.MAX_WORDS_PER_USER)
             throw new AppException(VocabularyErrorCode.WORDLIST_FULL);
         var target = createEntity(user, source.name, source.description, requestId);
         int created = 0; var ids = new ArrayList<Long>();
         for (var word : sourceWords) {
-            var existing = store.findByNormalized(user, word.wordNormalized());
-            if (existing.isPresent()) { ids.add(existing.get().id()); continue; }
+            var existing = existingWords.get(word.wordNormalized());
+            if (existing != null) { ids.add(existing.id()); continue; }
             // Không đi qua merge/catalog hint: bản sao chỉ nhận nội dung public, tiến độ luôn mới.
             var now = clock.instant();
             var copied = store.save(new SavedWord(null, user, word.word(), word.wordNormalized(), word.meaning(),
                     word.pronunciation(), word.partOfSpeech(), null, null, word.contextSentence(), "MANUAL", null,
                     null, false, 0, 0, null, now, now, word.imageUrl()));
             ids.add(copied.id()); created++;
+            existingWords.put(word.wordNormalized(),copied);
         }
         // Mỗi batch nằm trong cùng transaction; mọi từ mới và membership cùng thành công/rollback.
         for (int i = 0; i < ids.size(); i += 500) members(learner, target.id, ids.subList(i, Math.min(ids.size(), i + 500)), true);

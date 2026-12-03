@@ -1,0 +1,15 @@
+.git
+.gitnexus
+.pi
+.local
+**/target
+**/node_modules
+**/uploads
+**/private-media
+models
+.env
+.env.*
+!.env.example
+**/*.bak
+**/*.log
+**/secrets

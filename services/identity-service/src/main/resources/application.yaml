@@ -1,0 +1,79 @@
+server:
+  # Port nội bộ — gateway :8080 route /auth/**, /users/**, /admin/users/**,
+  # /oauth2/** sang đây.
+  port: ${SERVER_PORT:8083}
+spring:
+  application:
+    name: tnenglish-auth-service
+  datasource:
+    # DATABASE RIÊNG của identity: users + refresh_token (đã dời bằng
+    # dbchangelog/011).
+    # yamllint disable-line rule:line-length
+    url: "jdbc:sqlserver://localhost:1433;databaseName=tnenglish_auth;encrypt=false;trustServerCertificate=true"
+    username: ${AUTH_DB_USERNAME:sa}
+    password: ${AUTH_DB_PASSWORD:123456a@}
+  sql:
+    init:
+      # Không tự chạy schema.sql/data.sql khi ứng dụng khởi động.
+      mode: never
+  jpa:
+    # Schema chỉ được quản lý bằng các file SQL trong dbchangelog/.
+    generate-ddl: false
+    hibernate:
+      # Hibernate không được tự tạo, sửa hoặc xóa cấu trúc bảng.
+      ddl-auto: none
+    properties:
+      hibernate:
+        use_nationalized_character_data: true
+    show-sql: false
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: "${GOOGLE_CLIENT_ID:774170638991-nbr\
+              82a8200mfaq6g00700icvo8\
+              95b9cn.apps.googleusercontent.com}"
+            client-secret: "${GOOGLE_CLIENT_SECRET:GOCSPX-NhiLK\
+              0lTg_UQM5AHFdiWW70qGbRf\
+              }"
+            scope:
+              - email
+              - profile
+            # Resolver chọn callback local/public theo Host từ gateway.
+            redirect-uri: http://localhost:8080/login/oauth2/code/google
+
+tnenglish:
+  jwt:
+    # Secret HS512 dùng chung toàn hệ thống — token cấp ở đây được mọi
+    # service verify qua common.
+    secret-key: "${JWT_SECRET_KEY:your-256-bit-secret-key-at-least-64-chara\
+      cters-long-for-hs512-signing}"
+  exception-handler:
+    enabled: true
+
+# Thời hạn thực tế JwtImplement đọc; đơn vị milliseconds.
+jwt:
+  access-expiration-ms: 86400000
+  refresh-expiration-ms: 604800000
+
+app:
+  admin:
+    email: ${ADMIN_EMAIL:admin@tnenglish.com}
+    password: ${ADMIN_PASSWORD:Admin123456@}
+  init-admin:
+    # Không tự seed tài khoản khi chạy service trên DB hiện có.
+    enabled: false
+  oauth:
+    # Cấu hình cũ; local/public nay do OAuthEndpointPolicy chọn.
+    frontend-redirect-url: "${OAUTH_FRONTEND_REDIRECT_URL:http:\
+      //localhost:4200/auth/c\
+      allback}"
+  internal:
+    # Shared secret cho api gọi /internal/** (header X-Internal-Token) —
+    # đổi khi deploy!
+    token: ${INTERNAL_API_TOKEN:dev-internal-token-change-me}
+
+logging:
+  level:
+    com.example.tnenglish.authservice: INFO

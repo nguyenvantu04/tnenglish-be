@@ -1,0 +1,36 @@
+# LiveKit Cloud: chỉ chạy worker local, không tạo server hay mở cổng media.
+# Java Speaking chạy trên host:8086. Cloud không thay worker.
+services:
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tnenglish-speaking-worker:local
+    container_name: tnenglish-speaking-worker-cloud
+    init: true
+    restart: "no"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      SPEAKING_AGENT_ENABLED: "true"
+      LIVEKIT_URL: "wss://tnenglish-m9124ndv.livekit.cloud"
+      LIVEKIT_API_KEY: "APIHXP5zVv7RcfH"
+      LIVEKIT_API_SECRET: "iykbRg5UsdiCUKz1T6h0fgy35d1eVbQ1vFkuYfnKqOVA"
+      SPEAKING_AGENT_TOKEN: >-
+        QgbU4XSCctSxoxWNP8auGBUDhUzWa8kezMSN6IYB7oEo78-PwJMG_c9gJ1CfZlbj
+      SPEAKING_SERVICE_URL: http://host.docker.internal:8086
+      SPEAKING_ALLOW_DOCKER_HOST: "true"
+      SPEAKING_AGENT_NAME: tnenglish-speaking
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "2"

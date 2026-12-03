@@ -11,10 +11,12 @@ import java.util.List;
 import java.util.Optional;
 
 public interface WordSetJpaRepository extends JpaRepository<WordSetEntity, Long> {
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "collection")
     Page<WordSetEntity> findByCollectionId(Long collectionId, Pageable pageable);
 
     @Query("select s from WordSetEntity s join s.collection c where c.id=:id and "
          + "(c.level=:level or ((c.level is null or c.level in ('MULTI','UNKNOWN')) and s.cefrLevel=:level))")
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "collection")
     Page<WordSetEntity> findAtLevel(@Param("id") long id, @Param("level") String level, Pageable pageable);
 
     @Query("""

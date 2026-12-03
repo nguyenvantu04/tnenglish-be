@@ -11,12 +11,18 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.ApplicationListener;
+import org.springframework.web.socket.messaging.SessionDisconnectEvent;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.messaging.simp.stomp.StompCommand;
+import org.springframework.messaging.simp.SimpMessageType;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
@@ -54,8 +60,8 @@ public class TnEnglishWebSocketAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    SharedJwtValidator sharedJwtValidator(TnEnglishJwtProperties jwtProperties) {
-        return new SharedJwtValidator(jwtProperties.getSecretKey());
+    SharedJwtValidator sharedJwtValidator(JwtDecoder decoder) {
+        return new SharedJwtValidator(decoder);
     }
 
     @Bean
@@ -76,11 +82,18 @@ public class TnEnglishWebSocketAutoConfiguration {
      * Configurer thật — đăng ký endpoint + broker + xác thực CONNECT.
      * Package-private static để giữ mọi chi tiết trong thư viện.
      */
-    static class TnEnglishStompConfigurer implements WebSocketMessageBrokerConfigurer {
+    static class TnEnglishStompConfigurer implements WebSocketMessageBrokerConfigurer,
+            ApplicationListener<SessionDisconnectEvent> {
 
         private final TnEnglishWebSocketProperties properties;
         private final JwtHandshakeInterceptor handshakeInterceptor;
         private final SharedJwtValidator jwtValidator;
+        private final Map<String, String> sessionTokens = new ConcurrentHashMap<>();
+
+        @Override
+        public void onApplicationEvent(SessionDisconnectEvent event) {
+            sessionTokens.remove(event.getSessionId());
+        }
 
         TnEnglishStompConfigurer(
                 TnEnglishWebSocketProperties properties,
@@ -122,25 +135,47 @@ public class TnEnglishWebSocketAutoConfiguration {
                 public Message<?> preSend(Message<?> message, MessageChannel channel) {
                     StompHeaderAccessor accessor =
                             MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
-                    if (accessor != null && StompCommand.CONNECT.equals(accessor.getCommand())
-                            && accessor.getUser() == null) {
-                        String authHeader = accessor.getFirstNativeHeader("Authorization");
-                        String token = null;
-                        if (StringUtils.hasText(authHeader) && authHeader.startsWith("Bearer ")) {
-                            token = authHeader.substring(7).trim();
-                        } else {
-                            token = accessor.getFirstNativeHeader("token");
-                        }
-                        if (StringUtils.hasText(token) && jwtValidator.validateAccessToken(token)) {
-                            String userId = jwtValidator.getUserId(token);
-                            if (userId != null) {
-                                accessor.setUser(() -> userId);
-                            }
-                        } else {
-                            log.warn("STOMP CONNECT không có token hợp lệ");
-                        }
+                    if (accessor == null || StompCommand.DISCONNECT.equals(accessor.getCommand())) return message;
+                    Map<String, Object> attributes = accessor.getSessionAttributes();
+                    String token = attributes == null ? null
+                            : (String) attributes.get(JwtHandshakeInterceptor.ACCESS_TOKEN_ATTRIBUTE);
+                    if (StompCommand.CONNECT.equals(accessor.getCommand())) {
+                        String authorization = accessor.getFirstNativeHeader("Authorization");
+                        String supplied = StringUtils.hasText(authorization) && authorization.startsWith("Bearer ")
+                                ? authorization.substring(7).trim() : accessor.getFirstNativeHeader("token");
+                        if (StringUtils.hasText(supplied)) token = supplied;
+                    }
+                    if (!jwtValidator.validateAccessToken(token)) {
+                        throw new AccessDeniedException("WebSocket account authorization expired or changed");
+                    }
+                    String userId = jwtValidator.getUserId(token);
+                    if (userId == null || (accessor.getUser() != null && !userId.equals(accessor.getUser().getName()))) {
+                        throw new AccessDeniedException("WebSocket identity mismatch");
+                    }
+                    if (StompCommand.CONNECT.equals(accessor.getCommand())) {
+                        if (attributes == null) throw new AccessDeniedException("WebSocket session unavailable");
+                        attributes.put(JwtHandshakeInterceptor.ACCESS_TOKEN_ATTRIBUTE, token);
+                        if (accessor.getSessionId() == null) throw new AccessDeniedException("WebSocket session unavailable");
+                        sessionTokens.put(accessor.getSessionId(), token);
+                        accessor.setUser(() -> userId);
                     }
                     return message;
+                }
+            });
+        }
+
+        @Override
+        public void configureClientOutboundChannel(ChannelRegistration registration) {
+            registration.interceptors(new ChannelInterceptor() {
+                @Override
+                public Message<?> preSend(Message<?> message, MessageChannel channel) {
+                    var accessor = org.springframework.messaging.simp.SimpMessageHeaderAccessor.wrap(message);
+                    if (accessor.getMessageType() != SimpMessageType.MESSAGE) return message;
+                    String sessionId = accessor.getSessionId();
+                    String token = sessionId == null ? null : sessionTokens.get(sessionId);
+                    // Broker-generated messages need not carry session attributes; use the CONNECT binding.
+                    // Re-check server pushes too: an existing subscription must not outlive account access.
+                    return jwtValidator.validateAccessToken(token) ? message : null;
                 }
             });
         }

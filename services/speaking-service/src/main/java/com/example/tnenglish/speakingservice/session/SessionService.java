@@ -600,6 +600,12 @@ public class SessionService {
             return answerView(answers.persist(userId, id, claim, evaluation.path("reply").asText(), evaluation.toString()), mode, false);
         } catch (RuntimeException ex) {
             answers.release(claim.id(), claim.token(), claim.userTurnId());
+            if (ex instanceof AppException failure
+                    && failure.getErrorCode() == SpeakingErrorCode.PROVIDER_UNAVAILABLE) {
+                // The USER turn is already committed. Report that fact without inventing an AI reply
+                // or retrying inference. Reuse the terminal claim receipt, just like an idempotent replay.
+                return answerView(answers.claim(userId, id, expectedVersion, key, inputMode, clean, transcriptionId), mode, false);
+            }
             throw ex;
         } finally {
             recordUsage("answer:" + claim.id(), metered, "LLM_TURN", raw == null ? "text-llm" : raw.provider(),
@@ -615,7 +621,9 @@ public class SessionService {
         body.put("assistantText", claim.assistantText());
         if (claim.assistantTurnId() != null) turns.findById(claim.assistantTurnId()).ifPresent(turn -> body.put("evaluation", feedback(turn)));
         body.put("conversationVersion", claim.conversationVersion());
-        body.put("failed", claim.duplicate() && claim.assistantTurnId() == null);
+        body.put("failed", claim.assistantTurnId() == null);
+        body.put("answerSaved", true);
+        body.put("replyStatus", claim.assistantTurnId() == null ? "UNAVAILABLE" : "COMPLETED");
         body.put("inputMode", mode);
         if (duplicate) body.put("duplicate", true);
         return body;

@@ -54,6 +54,10 @@ tnenglish:
   security:
     enabled: true
     permit-all: /error,/actuator/health,/internal/speaking/**
+    account-state:
+      # Dùng lại URL/token Identity để kiểm tra trạng thái tài khoản.
+      base-url: ${app.speaking.auth-base-url}
+      internal-token: ${app.speaking.internal-token}
   exception-handler:
     enabled: true
 app:
@@ -73,10 +77,9 @@ app:
     realtime-enabled: true
     webrtc:
       enabled: true
-      url: "ws://localhost:7880"
-      api-key: "tnlocalzANPf-_j"
-      api-secret: >-
-        w3J7T3dvHZOSTFLM5Nc1jMPc9JOB8tF_JDZZbfHPUSNJzy7_LT6vtOiY9OdYGVgl
+      url: "wss://tnenglish-m9124ndv.livekit.cloud"
+      api-key: "APIHXP5zVv7RcfH"
+      api-secret: "iykbRg5UsdiCUKz1T6h0fgy35d1eVbQ1vFkuYfnKqOVA"
       agent-token: >-
         QgbU4XSCctSxoxWNP8auGBUDhUzWa8kezMSN6IYB7oEo78-PwJMG_c9gJ1CfZlbj
       agent-name: "tnenglish-speaking"
@@ -99,10 +102,10 @@ app:
     text-base-url: ${SPEAKING_TEXT_BASE_URL:http://localhost:8317/v1}
     text-api-key: ${SPEAKING_TEXT_API_KEY:sk-cpa123456}
     text-model: ${SPEAKING_TEXT_MODEL:gpt-6.1-sol}
-    # Chưa có thông tin ElevenLabs trong cấu hình sẵn: để trống, không điền key giả.
+    # ElevenLabs chưa được cấp key/voice: để trống, không dùng key giả.
     eleven-labs-api-key: ${ELEVENLABS_API_KEY:}
     eleven-labs-voice: ${SPEAKING_ELEVENLABS_VOICE:}
-    auth-base-url: "http://localhost:8083"
+    auth-base-url: ${AUTH_SERVICE_URL:http://localhost:8083}
     # Khớp auth local; production phải đặt cùng secret riêng ở hai service.
     internal-token: ${INTERNAL_API_TOKEN:dev-internal-token-change-me}
     topics-base-url: "http://localhost:8081"

@@ -11,8 +11,12 @@ public final class AiAllowance implements AutoCloseable {
     private final java.util.Map<String,java.util.function.IntSupplier> baselines=new java.util.concurrent.ConcurrentHashMap<>();
     private final java.util.concurrent.ScheduledExecutorService executor=java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r->{var thread=new Thread(r,"ai-allowance-baselines");thread.setDaemon(true);return thread;});
     public AiAllowance(AiConnectionRegistry registry) {
+        this(registry, true);
+    }
+    /** Allow service-level maintenance/startup inspection without publishing baseline writes. */
+    public AiAllowance(AiConnectionRegistry registry, boolean publishBaselines) {
         this.registry = registry;
-        executor.scheduleWithFixedDelay(()->{
+        if (publishBaselines) executor.scheduleWithFixedDelay(()->{
             if(registry.ownerClient()==null) return;
             baselines.forEach((feature,value)->{try{registry.ownerClient().allowanceBaseline(feature,value.getAsInt());}catch(RuntimeException ignored){}});
         },5,30,java.util.concurrent.TimeUnit.SECONDS);

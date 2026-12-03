@@ -20,6 +20,7 @@ public interface WordJpaRepository extends JpaRepository<WordEntity, Long> {
               and (:publishedOnly = false or w.wordSet.collection.published = true)
               and (:excludePremium = false or w.wordSet.collection.accessLevel <> 'PREMIUM')
             """)
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"wordSet", "wordSet.collection"})
     Page<WordEntity> search(
             @Param("wordSetId") Long wordSetId,
             @Param("collectionId") Long collectionId,

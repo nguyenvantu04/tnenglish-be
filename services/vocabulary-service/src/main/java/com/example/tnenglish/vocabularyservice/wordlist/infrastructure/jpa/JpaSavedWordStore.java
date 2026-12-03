@@ -59,6 +59,59 @@ public class JpaSavedWordStore implements SavedWordStore {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Map<String,SavedWord> findByNormalizedBatch(String userId,List<String> normalized) {
+        var keys=new ArrayList<>(new LinkedHashSet<>(normalized));
+        Map<String,SavedWord> result=new LinkedHashMap<>();
+        for(int from=0;from<keys.size();from+=500){
+            var chunk=keys.subList(from,Math.min(from+500,keys.size()));
+            // Match using the DB collation, not Java String equality (e.g. accent-insensitive databases).
+            String values=java.util.stream.IntStream.range(0,chunk.size()).mapToObj(i->"(CAST(:word"+i+" AS nvarchar(100)))").collect(java.util.stream.Collectors.joining(","));
+            var query=entityManager.createNativeQuery("SELECT requested.word,w.id FROM (VALUES "+values+") requested(word) JOIN dbo.user_saved_words w ON w.word_normalized=requested.word WHERE w.user_id=:user").setParameter("user",userId);
+            for(int i=0;i<chunk.size();i++)query.setParameter("word"+i,chunk.get(i));
+            List<Object[]> matches=query.getResultList();
+            if(matches.isEmpty())continue;
+            var ids=matches.stream().map(row->((Number)row[1]).longValue()).distinct().toList();
+            Map<Long,SavedWord> loaded=new LinkedHashMap<>();
+            entityManager.createQuery("select w from SavedWordEntity w where w.userId=:user and w.id in :ids",SavedWordEntity.class)
+                    .setParameter("user",userId).setParameter("ids",ids).getResultList().forEach(w->loaded.put(w.toDomain().id(),w.toDomain()));
+            for(var row:matches)result.put((String)row[0],loaded.get(((Number)row[1]).longValue()));
+        }
+        return result;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<String,CatalogHint> lookupCatalogBatch(List<String> normalized) {
+        var requested=new ArrayList<>(new LinkedHashSet<>(normalized));
+        Map<String,CatalogHint> result=new LinkedHashMap<>();
+        for(int from=0;from<requested.size();from+=50){
+            var chunk=requested.subList(from,Math.min(from+50,requested.size()));
+            var pairs=new ArrayList<String[]>();
+            chunk.forEach(word->lemmaCandidates(word).forEach(candidate->pairs.add(new String[]{word,candidate})));
+            String values=java.util.stream.IntStream.range(0,pairs.size())
+                    .mapToObj(i->"(CAST(:request"+i+" AS nvarchar(100)),CAST(:candidate"+i+" AS nvarchar(100)))")
+                    .collect(java.util.stream.Collectors.joining(","));
+            var query=entityManager.createNativeQuery("""
+                    SELECT ranked.requested_word,ranked.id,ranked.meaning,ranked.pronunciation,ranked.part_of_speech,
+                           ranked.audio_url,ranked.image_url,ranked.example_sentence,ranked.pronunciation_us,ranked.pronunciation_uk,ranked.audio_us_url,ranked.audio_uk_url
+                    FROM (SELECT requested.word AS requested_word,w.*,
+                        ROW_NUMBER() OVER(PARTITION BY requested.word COLLATE Latin1_General_100_BIN2 ORDER BY CASE WHEN LOWER(w.word)=requested.word THEN 0 ELSE 1 END,w.id) AS position
+                        FROM (VALUES %s) requested(word,candidate)
+                        JOIN dbo.vocabularies w ON LOWER(w.word)=requested.candidate
+                        JOIN dbo.word_sets ws ON ws.id=w.word_set_id JOIN dbo.vocabulary_sets c ON c.id=ws.vocabulary_set_id
+                        WHERE c.is_published=1 AND c.access_level='FREE') ranked WHERE ranked.position=1
+                    """.formatted(values));
+            for(int i=0;i<pairs.size();i++)query.setParameter("request"+i,pairs.get(i)[0]).setParameter("candidate"+i,pairs.get(i)[1]);
+            List<Object[]> rows=query.getResultList();
+            for(var best:rows)result.put((String)best[0],new CatalogHint(((Number)best[1]).longValue(),(String)best[2],
+                    firstNonBlank((String)best[3],(String)best[8],(String)best[9]),(String)best[4],
+                    firstNonBlank((String)best[5],(String)best[10],(String)best[11]),(String)best[6],(String)best[7]));
+        }
+        return result;
+    }
+
+    @Override
     public SavedWord save(SavedWord word) {
         SavedWordEntity entity;
         if (word.id() == null) {

@@ -2,7 +2,7 @@
 
 Thư mục này dành cho người **pull code và dựng dữ liệu lần đầu**, không phải công cụ nâng cấp hay khôi phục đè database đang sử dụng.
 
-> **Docker hiện hành:** xem [DOCKER.md](DOCKER.md). Điểm vào `docker/sqlserver/init-databases.sql` dùng snapshot mới đủ **8 DB**, gồm Reading/Writing và schema bổ sung. Nội dung bên dưới mô tả **gói legacy 28/11/2026 và `install.py` sáu DB**, không phải trạng thái Docker hiện tại. Không dùng gói cũ để khôi phục bài Dictation/Shadowing đã xóa. Biên nhận `verification.json` chỉ thuộc gói cũ, không chứng nhận bộ Docker mới.
+> **Docker hiện hành:** xem [DOCKER.md](DOCKER.md). Điểm vào `docker/sqlserver/init-databases.sql` dùng snapshot v6 đủ **6 DB theo service** (mới chỉ kiểm tra tĩnh/hash, chưa thực thi SQL), Listening có schema dictation/shadowing và Literacy có schema reading/writing. Nội dung bên dưới mô tả **gói legacy 28/11/2026 và `install.py` sáu DB**, không phải trạng thái Docker hiện tại. Không dùng gói cũ để khôi phục bài Dictation/Shadowing đã xóa. Biên nhận `verification.json` chỉ thuộc gói cũ, không chứng nhận bộ Docker mới.
 
 ## Có gì trong gói?
 
@@ -98,6 +98,8 @@ Trình cài sẽ:
 
 ## 3. Nối app vào 6 database
 
+> **Hướng dẫn lịch sử của gói 28/11/2026, không chạy với host gộp hiện hành.** Các đường dẫn/lệnh bên dưới được giữ để giải thích bản cũ. Source hiện tại đã chuyển Identity/Platform và gộp Listening/Literacy; xem [DEV-SETUP.md](../DEV-SETUP.md) và [service-consolidation-plan.md](../docs/architecture/service-consolidation-plan.md). Host gộp từ chối `SPRING_CONFIG_*`/`SPRING_DATASOURCE_*` dùng chung, chỉ nhận datasource cấp service `LISTENING_*`/`LITERACY_*` và DB canonical trên đúng instance. Không dùng mẹo đổi prefix/clone của bộ cài cũ để chạy host gộp. Shared-practice hiện dùng schema trong Listening, không còn tên cross-DB cũ.
+
 Copy `database-bootstrap/application-bootstrap.example.properties` sang **`.local/bootstrap.properties`**, thay mọi `CHANGE_ME` bằng cấu hình mới của máy bạn. `.local/` đã bị Git bỏ qua. Không commit bản đã điền mật khẩu/key.
 
 File mẫu không tự được Spring đọc. Trong **mỗi terminal service**, khai báo đường dẫn tuyệt đối của file cấu hình, ví dụ:
@@ -149,7 +151,7 @@ Dựng riêng một bộ DB tạm, không trùng tên app đang chạy:
 python -X utf8 database-bootstrap/install.py --server localhost --prefix tnenglish_scratch --uploads-root .local/bootstrap-scratch-uploads
 ```
 
-Lệnh tạo `tnenglish_scratch`, `tnenglish_scratch_auth`, …, `tnenglish_scratch_vocabulary`. Nếu muốn app dùng bộ tạm, phải tự đổi đủ datasource URL; app hiện tại không tự chuyển sang bộ tạm. Dùng cùng `--prefix`/`--uploads-root` khi chạy `--verify-only`.
+Lệnh tạo `tnenglish_scratch`, `tnenglish_scratch_auth`, …, `tnenglish_scratch_vocabulary` để xác minh **bộ cài legacy**. Không nối host gộp hiện hành vào bộ đổi prefix này; host yêu cầu DB canonical và module schema hiện hành. Muốn khởi động source hiện hành, dùng SQL instance tạm riêng có đủ sáu DB canonical v6 theo [DOCKER.md](DOCKER.md). Dùng cùng `--prefix`/`--uploads-root` khi chạy `--verify-only` của gói legacy.
 
 `--skip-media` chỉ dùng khi chủ động cấp media bằng cách khác; bỏ qua thì bài nghe có thể không phát được. Mặc định **không bỏ media**.
 

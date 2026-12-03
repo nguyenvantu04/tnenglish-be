@@ -1,13 +1,13 @@
 package com.example.tnenglish.common.security;
 
-import com.nimbusds.jose.JWSVerifier;
-import com.nimbusds.jose.crypto.MACVerifier;
-import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import java.nio.charset.StandardCharsets;
+import javax.crypto.spec.SecretKeySpec;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.util.StringUtils;
-
-import java.util.Date;
 
 /**
  * Kiểm tra JWT HS512 do api phát hành — dùng cho handshake STOMP.
@@ -17,10 +17,17 @@ import java.util.Date;
 @Slf4j
 public class SharedJwtValidator {
 
-    private final String secretKey;
+    private final JwtDecoder decoder;
 
+    /** Standalone signature validator retained for explicit non-Spring consumers. */
     public SharedJwtValidator(String secretKey) {
-        this.secretKey = secretKey;
+        this(NimbusJwtDecoder.withSecretKey(new SecretKeySpec(secretKey.getBytes(StandardCharsets.UTF_8), "HS512"))
+                .macAlgorithm(MacAlgorithm.HS512).build());
+    }
+
+    /** Runtime uses the managed decoder, including live account-state enforcement. */
+    public SharedJwtValidator(JwtDecoder decoder) {
+        this.decoder = decoder;
     }
 
     /** Token hợp lệ: chữ ký đúng + chưa hết hạn + đúng loại (access). */
@@ -29,15 +36,11 @@ public class SharedJwtValidator {
             return false;
         }
         try {
-            SignedJWT signedJWT = SignedJWT.parse(token);
-            JWSVerifier verifier = new MACVerifier(secretKey.getBytes());
-            boolean signatureValid = signedJWT.verify(verifier);
-            Date expiration = signedJWT.getJWTClaimsSet().getExpirationTime();
-            boolean notExpired = expiration != null && expiration.after(new Date());
-            Object tokenType = signedJWT.getJWTClaimsSet().getClaim("tokenType");
-            return signatureValid && notExpired && "access".equals(tokenType);
+            var jwt = decoder.decode(token);
+            return jwt.getExpiresAt() != null && jwt.getExpiresAt().isAfter(java.time.Instant.now())
+                    && "access".equals(jwt.getClaimAsString("tokenType"));
         } catch (Exception e) {
-            log.warn("Token không hợp lệ: {}", e.getMessage());
+            log.debug("Token không hợp lệ hoặc quyền truy cập đã thay đổi");
             return false;
         }
     }

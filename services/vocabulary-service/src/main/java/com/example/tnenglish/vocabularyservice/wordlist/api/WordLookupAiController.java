@@ -20,8 +20,9 @@ public class WordLookupAiController {
     public WordLookupAiController(WordLookupAiService service) { this.service = service; }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<WordLookupAiService.Suggestion>> explain(@Valid @RequestBody Request body) {
-        var result = service.explain(Learner.fromSecurityContext(), body.word(), body.context(), body.language());
+    public ResponseEntity<ApiResponse<WordLookupAiService.Suggestion>> explain(@Valid @RequestBody Request body,
+            @RequestHeader(value = "Idempotency-Key", required = false) String requestId) {
+        var result = service.explain(Learner.fromSecurityContext(), body.word(), body.context(), body.language(), requestId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success("Gợi ý tra từ AI", result));
     }

@@ -1,0 +1,3 @@
+# Keep byte-exact SQL hashes across Windows/Linux checkouts.
+*.sql text eol=crlf
+manifest.json text eol=lf

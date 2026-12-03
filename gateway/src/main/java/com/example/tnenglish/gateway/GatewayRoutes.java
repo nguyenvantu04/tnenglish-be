@@ -21,7 +21,7 @@ public class GatewayRoutes {
     RouteLocator backendRoutes(
             RouteLocatorBuilder builder,
             @Value("${services.api.url:http://localhost:8081}") String apiUrl,
-            @Value("${services.shadowing.url:http://localhost:8082}") String shadowingUrl,
+            @Value("${services.shadowing.url:http://localhost:8084}") String shadowingUrl,
             @Value("${services.auth.url:http://localhost:8083}") String authUrl,
             @Value("${services.dictation.url:http://localhost:8084}") String dictationUrl,
             @Value("${services.vocabulary.url:http://localhost:8085}") String vocabularyUrl,
@@ -29,7 +29,7 @@ public class GatewayRoutes {
             @Value("${services.reading.url:http://localhost:8087}") String readingUrl,
             @Value("${services.reading.admin-enabled:true}") boolean readingAdminEnabled,
             @Value("${services.reading.learner-enabled:true}") boolean readingLearnerEnabled,
-            @Value("${services.writing.url:http://localhost:8088}") String writingUrl,
+            @Value("${services.writing.url:http://localhost:8087}") String writingUrl,
             @Value("${services.writing.admin-enabled:true}") boolean writingAdminEnabled,
             @Value("${services.writing.learner-enabled:true}") boolean writingLearnerEnabled) {
         return builder.routes()
@@ -49,6 +49,8 @@ public class GatewayRoutes {
                 .route("auth-service", route -> route
                         .path("/auth/**", "/oauth2/**", "/login/oauth2/**",
                                 "/users/**", "/admin/users/**")
+                        // Giữ authority gốc để Auth chọn đúng callback local/public.
+                        .filters(filters -> filters.preserveHostHeader())
                         .uri(authUrl))
                 .route("shadowing-service", route -> route
                         .path("/shadowing/**")

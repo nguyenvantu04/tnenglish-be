@@ -3,8 +3,8 @@
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import re
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -18,9 +18,11 @@ def main():
     except (OSError, UnicodeError, ValueError) as error:
         raise RuntimeError('Cannot read bootstrap manifest') from error
     entries = manifest['databases']
-    expected = {'tnenglish', *(f'tnenglish_{s}' for s in ('auth', 'dictation', 'shadowing', 'vocabulary', 'speaking', 'reading', 'writing'))}
-    if {e['database'] for e in entries} != expected or len(entries) != 8:
-        raise RuntimeError('Snapshot must contain exactly eight databases')
+    legacy = {'tnenglish', *(f'tnenglish_{s}' for s in ('auth', 'dictation', 'shadowing', 'vocabulary', 'speaking', 'reading', 'writing'))}
+    current = {'tnenglish', *(f'tnenglish_{s}' for s in ('auth', 'listening', 'vocabulary', 'speaking', 'literacy'))}
+    actual = {e['database'] for e in entries}
+    if actual not in (current, legacy) or len(entries) != len(actual):
+        raise RuntimeError('Snapshot must contain six service-owned or eight legacy databases exactly')
     tables = rows = columns = 0
     for entry in entries:
         path = (ROOT / entry['sql']).resolve()
@@ -33,11 +35,21 @@ def main():
         if 'WITH CHECK CHECK CONSTRAINT ALL' not in text or 'BEGIN TRANSACTION' not in text or 'COMMIT TRANSACTION' not in text:
             raise RuntimeError('Missing transactional constraint verification')
         # Match only first line of INSERT, not text/SQL examples inside a lesson string.
-        inserts = re.findall(r'^INSERT dbo\.\[([^\]]+)\]', text, re.MULTILINE)
-        counts = {name: inserts.count(name) for name in set(inserts)}
+        inserts = re.findall(r'^INSERT (?:\[([^\]]+)\]|([a-z]+))\.\[([^\]]+)\]', text, re.MULTILINE)
+        counts = {}
+        for bracketed, plain, name in inserts:
+            key = (bracketed or plain, name)
+            counts[key] = counts.get(key, 0) + 1
+        seen = set()
+        schemas = {'tnenglish_listening': {'dictation', 'shadowing'},
+                   'tnenglish_literacy': {'reading', 'writing'}}.get(entry['database'], {'dbo'})
         for table in entry['tables']:
             name = table['name']
-            if counts.get(name, 0) != table['rows']:
+            schema = table.get('schema', 'dbo')
+            if schema not in schemas or (schema, name) in seen:
+                raise RuntimeError('Invalid schema ownership or duplicate table: ' + entry['database'])
+            seen.add((schema, name))
+            if counts.get((schema, name), 0) != table['rows']:
                 raise RuntimeError('Manifest/INSERT count differs: ' + entry['database'] + '.' + name)
             if table['mode'] == 'EMPTY' and table['rows']:
                 raise RuntimeError('Private table has seed rows: ' + name)

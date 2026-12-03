@@ -1,0 +1,91 @@
+# One service configuration. Schema changes are managed only by dbchangelog SQL.
+app:
+  ai-monitoring:
+    enabled: ${APP_AI_MONITORING_ENABLED:true}
+  reading:
+    ai:
+      enabled: ${READING_AI_ENABLED:true}
+      base-url: ${READING_AI_BASE_URL:http://localhost:8317/v1}
+      api-key: ${READING_AI_API_KEY:sk-cpa123456}
+      model: ${READING_AI_MODEL:gpt-6.1-sol}
+      daily-limit: ${READING_AI_DAILY_LIMIT:30}
+      global-hourly-limit: ${READING_AI_GLOBAL_HOURLY_LIMIT:300}
+  writing:
+    writes-enabled: ${WRITING_WRITES_ENABLED:true}
+    grading-enabled: ${WRITING_AI_ENABLED:true}
+    worker-enabled: ${WRITING_WORKER_ENABLED:true}
+    base-url: ${WRITING_AI_BASE_URL:http://localhost:8317/v1}
+    api-key: ${WRITING_AI_API_KEY:sk-cpa123456}
+    model: ${WRITING_AI_MODEL:gpt-6.1-sol}
+    daily-limit: ${WRITING_DAILY_LIMIT:5}
+    attempt-limit: ${WRITING_ATTEMPT_LIMIT:15}
+    global-limit: ${WRITING_GLOBAL_LIMIT:200}
+  background:
+    enabled: ${BACKGROUND_WORK_ENABLED:true}
+  ai-registry:
+    enabled: ${APP_AI_REGISTRY_ENABLED:true}
+    owner-url: ${APP_AI_REGISTRY_OWNER_URL:${AI_REGISTRY_OWNER_URL:http://localhost:8081}}
+    owner-trusted-http-origin: ${APP_AI_REGISTRY_OWNER_TRUSTED_HTTP_ORIGIN:}
+    encryption-key: a7pXgTwx5qQeZWek938vVGbflVYSQP3/tslLTc6iQnI=
+    reading-service-token: ${APP_AI_REGISTRY_READING_SERVICE_TOKEN:SPguH3IRI7MEwfPv2z8T2xCjhIU5Qhei3yBR8+nNjGM=}
+    writing-service-token: ${APP_AI_REGISTRY_WRITING_SERVICE_TOKEN:LHW0yVWw6P/W8eBY5yVued0iGrs04HEf8vNM5KmDRkw=}
+server:
+  port: ${LITERACY_SERVICE_PORT:8087}
+  address: ${LITERACY_SERVICE_ADDRESS:127.0.0.1}
+  shutdown: graceful
+  tomcat:
+    max-http-form-post-size: 512KB
+spring:
+  application:
+    name: literacy-service
+  main:
+    allow-bean-definition-overriding: false
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  datasource:
+    url: >-
+      ${LITERACY_DATASOURCE_URL:jdbc:sqlserver://localhost:1433;databaseName=tnenglish_literacy;encrypt=true;trustServerCertificate=true}
+    username: ${LITERACY_DB_USERNAME:sa}
+    password: ${LITERACY_DB_PASSWORD:123456a@}
+    hikari:
+      pool-name: literacy-pool
+      maximum-pool-size: ${LITERACY_DB_POOL_SIZE:5}
+      minimum-idle: 1
+      connection-timeout: 10000
+  sql:
+    init:
+      mode: never
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate:
+        use_nationalized_character_data: true
+  jackson:
+    time-zone: UTC
+    deserialization:
+      fail-on-unknown-properties: true
+tnenglish:
+  jwt:
+    secret-key: ${JWT_SECRET_KEY:your-256-bit-secret-key-at-least-64-characters-long-for-hs512-signing}
+  security:
+    enabled: false
+    account-state:
+      base-url: ${AUTH_SERVICE_URL:http://localhost:8083}
+      internal-token: ${INTERNAL_API_TOKEN:dev-internal-token-change-me}
+  websocket:
+    enabled: false
+  exception-handler:
+    enabled: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+logging:
+  level:
+    com.example.tnenglish.literacy: INFO

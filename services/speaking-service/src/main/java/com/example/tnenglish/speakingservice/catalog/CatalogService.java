@@ -84,8 +84,13 @@ public class CatalogService {
         requireCatalog();
         String query = q == null ? "" : q.strip().toLowerCase(Locale.ROOT);
         boolean topicEnabled = settings != null && settings.topicSpeakingEnabled();
-        return scenarios.findByStatusOrderByTitleAsc("PUBLISHED").stream()
-                .map(item -> versions.findByScenarioIdAndVersionNo(item.getId(), item.getPublishedVersion()).orElse(null))
+        var published=scenarios.findByStatusOrderByTitleAsc("PUBLISHED");
+        Map<UUID,ScenarioVersionEntity> current=new java.util.HashMap<>();
+        for(int from=0;from<published.size();from+=500){
+            var ids=published.subList(from,Math.min(from+500,published.size())).stream().map(ScenarioEntity::getId).toList();
+            versions.findPublishedByScenarioIds(ids).forEach(v->current.put(v.getScenarioId(),v));
+        }
+        return published.stream().map(item->current.get(item.getId()))
                 .filter(Objects::nonNull)
                 .filter(item -> topicEnabled || !"TOPIC".equalsIgnoreCase(item.getLessonMode()))
                 .filter(item -> level == null || level.isBlank() || item.getLevel().equalsIgnoreCase(level))
@@ -435,8 +440,17 @@ public class CatalogService {
         String order = published ? "v.title,v.scenario_id" : "v.updated_at DESC,v.id";
         var ids = jdbc.queryForList("SELECT CONVERT(varchar(36)," + idColumn + ") FROM " + source + " WHERE " + where
                 + " ORDER BY " + order + " OFFSET ? ROWS FETCH NEXT ? ROWS ONLY", String.class, args.toArray());
-        List<Map<String, Object>> items = ids.stream().map(UUID::fromString).map(id -> published
-                ? learnerView(requirePublished(id)) : adminOne(id)).toList();
+        var pageIds=ids.stream().map(UUID::fromString).toList();
+        Map<UUID,Map<String,Object>> loaded=new java.util.HashMap<>();
+        if(!pageIds.isEmpty()){
+            if(published)versions.findPublishedByScenarioIds(pageIds).forEach(v->loaded.put(v.getScenarioId(),learnerView(v)));
+            else scenarios.findAllById(pageIds).forEach(s->loaded.put(s.getId(),adminView(s)));
+        }
+        List<Map<String, Object>> items = pageIds.stream().map(id->{
+            var item=loaded.get(id);
+            if(item==null)throw new AppException(SpeakingErrorCode.SCENARIO_NOT_FOUND);
+            return item;
+        }).toList();
         return Map.of("page", safePage, "size", safeSize, "total", total == null ? 0L : total, "items", items);
     }
 

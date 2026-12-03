@@ -1,0 +1,170 @@
+# One service configuration. Schema changes are managed only by dbchangelog SQL.
+app:
+  ai-monitoring:
+    enabled: ${APP_AI_MONITORING_ENABLED:true}
+  shared-practice:
+    dictation-root: ./uploads/dictation
+    shadowing-root: ./uploads/shadowing/catalog
+    vault: ./private-media/practice-content
+  topics:
+    enabled: ${TOPICS_ENABLED:true}
+    owner-url: ${TOPICS_OWNER_URL:http://localhost:8081}
+    internal-token: ${TOPICS_INTERNAL_TOKEN:OBRqlQtsWo9cLDS84HhPlTAbtjTPvkolOZrBwJsePmozCqYLp3OrbeuzK7bU4NIM}
+    sync-delay-ms: ${TOPICS_SYNC_DELAY_MS:30000}
+  upload:
+    dir: ${DICTATION_UPLOAD_ROOT:${APP_UPLOAD_ROOT:./uploads}}
+  dictation:
+    upload-dir: ${DICTATION_UPLOAD_ROOT:${APP_UPLOAD_ROOT:./uploads}}/dictation
+    yt-dlp-path: ${YT_DLP_PATH:yt-dlp}
+    yt-dlp:
+      js-runtimes: ${YT_DLP_JS_RUNTIMES:deno}
+      remote-components: ${YT_DLP_REMOTE_COMPONENTS:ejs:github}
+      cookies-file: ${YT_DLP_COOKIES_FILE:}
+      cookies-from-browser: ${YT_DLP_COOKIES_FROM_BROWSER:}
+      proxy: ${YT_DLP_PROXY:}
+      pot-provider-url: ${YT_DLP_POT_PROVIDER_URL:}
+      player-clients: ${YT_DLP_PLAYER_CLIENTS:}
+      force-ipv4: ${YT_DLP_FORCE_IPV4:true}
+      sleep-requests: ${YT_DLP_SLEEP_REQUESTS:1}
+    ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
+    groq-api-url: ${GROQ_TRANSCRIPTION_URL:https://api.groq.com/openai/v1/audio/transcriptions}
+    groq-api-key: ${GROQ_API_KEY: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}
+    groq-model: ${GROQ_WHISPER_MODEL:whisper-large-v3-turbo}
+    forced-alignment:
+      enabled: ${DICTATION_FORCED_ALIGNMENT_ENABLED:true}
+      model-path: ${DICTATION_FORCED_ALIGNMENT_MODEL:./models/wav2vec2-base-960h-quantized.onnx}
+      auto-download: ${DICTATION_FORCED_ALIGNMENT_AUTO_DOWNLOAD:true}
+  personal-media:
+    root: ${PERSONAL_MEDIA_ROOT:./private-media/personal}
+    max-file-bytes: ${PERSONAL_MEDIA_MAX_FILE_BYTES:209715200}
+    max-duration-seconds: ${PERSONAL_MEDIA_MAX_DURATION_SECONDS:1200}
+    monthly-ai-seconds: ${PERSONAL_MEDIA_MONTHLY_AI_SECONDS:7200}
+    storage-bytes: ${PERSONAL_MEDIA_STORAGE_BYTES:1073741824}
+    ffprobe: ${FFPROBE_PATH:ffprobe}
+  auth-service:
+    base-url: ${AUTH_SERVICE_URL:http://localhost:8083}
+    internal-token: ${INTERNAL_API_TOKEN:dev-internal-token-change-me}
+  shadowing:
+    cleanup-enabled: true
+    upload-dir: ${SHADOWING_UPLOAD_ROOT:${APP_UPLOAD_ROOT:./uploads}}/shadowing
+    catalog-media-dir: ${SHADOWING_UPLOAD_ROOT:${APP_UPLOAD_ROOT:./uploads}}/shadowing/catalog
+    allowed-audio-types: audio/webm,audio/mp4,audio/x-m4a,audio/m4a,audio/wav,audio/x-wav, audio/mpeg,audio/ogg
+    max-duration-seconds: 120
+    daily-attempt-cap: 100
+    retention-days: 30
+    keep-per-sentence: 10
+    ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
+    azure-region: koreacentral
+    # Key do chủ dự án cấp, chạy trực tiếp không cần env hay file local.
+    # Không công khai source/JAR chứa key. Region phải khớp tài nguyên Azure.
+    azure-speech-key: "9TdRLCK1OEylGj9MwZvTI2GunR3UNO11QganXlP3BfHpEMML\
+      sz2QJQQJ99CKACNns7RXJ3w3AAAYACOGLCNL"
+    groq-api-key: ${GROQ_API_KEY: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}
+    groq-model: ${GROQ_WHISPER_MODEL:whisper-large-v3-turbo}
+    media:
+      yt-dlp-path: ${YT_DLP_PATH:yt-dlp}
+      js-runtimes: ${YT_DLP_JS_RUNTIMES:deno}
+      remote-components: ${YT_DLP_REMOTE_COMPONENTS:ejs:github}
+      cookies-file: ${YT_DLP_COOKIES_FILE:}
+      cookies-from-browser: ${YT_DLP_COOKIES_FROM_BROWSER:}
+      proxy: ${YT_DLP_PROXY:}
+      pot-provider-url: ${YT_DLP_POT_PROVIDER_URL:}
+      player-clients: ${YT_DLP_PLAYER_CLIENTS:}
+      force-ipv4: ${YT_DLP_FORCE_IPV4:true}
+      sleep-requests: ${YT_DLP_SLEEP_REQUESTS:1}
+      stt-api-url: ${GROQ_TRANSCRIPTION_URL:https://api.groq.com/openai/v1/audio/transcriptions}
+      forced-alignment-enabled: ${DICTATION_FORCED_ALIGNMENT_ENABLED:true}
+      forced-alignment-model: ${DICTATION_FORCED_ALIGNMENT_MODEL:./models/wav2vec2-base-960h-quantized.onnx}
+      forced-alignment-auto-download: ${DICTATION_FORCED_ALIGNMENT_AUTO_DOWNLOAD:true}
+  background:
+    enabled: ${BACKGROUND_WORK_ENABLED:true}
+  ai-registry:
+    enabled: ${APP_AI_REGISTRY_ENABLED:true}
+    owner-url: ${APP_AI_REGISTRY_OWNER_URL:${AI_REGISTRY_OWNER_URL:http://localhost:8081}}
+    owner-trusted-http-origin: ${APP_AI_REGISTRY_OWNER_TRUSTED_HTTP_ORIGIN:}
+    encryption-key: a7pXgTwx5qQeZWek938vVGbflVYSQP3/tslLTc6iQnI=
+    dictation-service-token: ${APP_AI_REGISTRY_DICTATION_SERVICE_TOKEN:dR35ukv4O3T+W6imvcegbT4ERIMqHViBuE5DGZU8aQo=}
+    shadowing-service-token: ${APP_AI_REGISTRY_SHADOWING_SERVICE_TOKEN:2HXzb3jKpNj031EV64rlNypUULVATUk2vSLQeplNfxc=}
+server:
+  port: ${LISTENING_SERVICE_PORT:8084}
+  address: ${LISTENING_SERVICE_ADDRESS:127.0.0.1}
+  shutdown: graceful
+  tomcat:
+    max-http-form-post-size: 512KB
+spring:
+  application:
+    name: listening-service
+  main:
+    allow-bean-definition-overriding: false
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  datasource:
+    url: >-
+      ${LISTENING_DATASOURCE_URL:jdbc:sqlserver://localhost:1433;databaseName=tnenglish_listening;encrypt=true;trustServerCertificate=true}
+    username: ${LISTENING_DB_USERNAME:sa}
+    password: ${LISTENING_DB_PASSWORD:123456a@}
+    hikari:
+      pool-name: listening-pool
+      maximum-pool-size: ${LISTENING_DB_POOL_SIZE:5}
+      minimum-idle: 1
+      connection-timeout: 10000
+  sql:
+    init:
+      mode: never
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate:
+        use_nationalized_character_data: true
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      connect-timeout: 150ms
+      timeout: 150ms
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        acknowledge-mode: auto
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 2000
+          multiplier: 2
+          max-interval: 10000
+        default-requeue-rejected: false
+  servlet:
+    multipart:
+      max-file-size: 200MB
+      max-request-size: 202MB
+tnenglish:
+  jwt:
+    secret-key: ${JWT_SECRET_KEY:your-256-bit-secret-key-at-least-64-characters-long-for-hs512-signing}
+  security:
+    enabled: false
+    account-state:
+      base-url: ${AUTH_SERVICE_URL:http://localhost:8083}
+      internal-token: ${INTERNAL_API_TOKEN:dev-internal-token-change-me}
+  websocket:
+    enabled: false
+  exception-handler:
+    enabled: true
+  catalog-cache:
+    enabled: ${CATALOG_CACHE_ENABLED:true}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+logging:
+  level:
+    com.example.tnenglish.listening: INFO

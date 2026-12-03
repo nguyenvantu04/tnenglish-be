@@ -2,6 +2,19 @@
 
 Java `services/speaking-service/` owns catalog/versioning, learner ownership, entitlement, sessions, quotas, event receipts and reports. This Node worker owns LiveKit audio + Gemini Live only; it has no DB credentials and does not replace Java business logic.
 
+## LiveKit Cloud — cấu hình chuyển đổi
+
+Xem [CLOUD.md](CLOUD.md) và [DEV-SETUP.md](../../DEV-SETUP.md) cho luồng
+pull-and-run hiện hành: Cloud được điền trực tiếp trong YAML Java/Compose,
+không cần env file/configtree hoặc secret local. Dùng `speaking-cloud.cmd`
+khi Java chạy IDE; Compose gốc dùng cùng worker Cloud khi Java chạy Docker.
+AI Registry vẫn ưu tiên binding hiện có. Không tự restart hoặc đổi binding.
+
+**Các phần self-hosted bên dưới là tài liệu legacy**, không phải cấu hình
+mặc định hiện hành. `speaking-docker.cmd` vẫn cần secret local; không dùng
+launcher đó để chạy Cloud. Source/JAR và worker environment chứa credential
+thật theo xác nhận owner: không công khai repo hoặc chia sẻ output cấu hình.
+
 ## Chạy local bằng Docker — không cần cài Node.js trên máy
 
 LiveKit và worker nằm cùng một Docker Compose; **Java Speaking vẫn chạy từ IDE**.
@@ -56,7 +69,7 @@ những địa chỉ HTTP non-local khác vẫn bị chặn. Không mở firewal
 Theo yêu cầu owner, bản demo hiện điền trực tiếp URL/key/secret/agent token,
 model Gemini và cờ realtime/WebRTC/tạo phiên vào
 `services/speaking-service/src/main/resources/application.yaml`. Token chủ đề
-khớp được điền trong `services/api/src/main/resources/application.yaml`.
+khớp được điền trong `services/platform-service/src/main/resources/application.yaml`.
 Java không còn import `.local/*.properties` hay configtree. Hai file properties
 cũ và các `.example` chỉ còn là tham khảo, sửa chúng không đổi cấu hình Java.
 
@@ -154,4 +167,4 @@ Before accepting live behavior, the owner should observe a real session: short a
 
 ## Acceptance boundary
 
-Local handshake verified on self-hosted Docker LiveKit (`1.9.12`) + `gemini-2.5-flash-native-audio-preview-12-2025`: room grant, browser WebRTC connect, named job dispatch, worker context claim/fence, Gemini Live opening reply + `ASSISTANT_TRANSCRIPT_FINAL` persistence in SQL Server, and finish/close room teardown. Live two-way learner microphone speech could not be spoken from Orca's headless browser (`microphone` permission denied); real human mic turn-taking, interruption, NAT/TURN, multi-tab concurrency and report broker E2E remain to be verified. See `../../docs/architecture/speaking-base-webrtc-checkpoint.md`.
+Local handshake verified on self-hosted Docker LiveKit (`1.9.12`) + `gemini-2.5-flash-native-audio-preview-12-2025`: room grant, browser WebRTC connect, named job dispatch, worker context claim/fence, Gemini Live opening reply + `ASSISTANT_TRANSCRIPT_FINAL` persistence in SQL Server, and finish/close room teardown. Live two-way learner microphone speech could not be spoken from Orca's headless browser (`microphone` permission denied); real human mic turn-taking, interruption, NAT/TURN, multi-tab concurrency and report broker E2E remain to be verified. That checkpoint document was removed during the post-consolidation documentation cleanup. See [current architecture](../../docs/architecture/CURRENT_ARCHITECTURE.md) and [isolated startup evidence and limits](../../docs/architecture/all-services-isolated-startup-20261202.md). The newer idle-worker startup observation does not validate the historical provider or microphone flow.

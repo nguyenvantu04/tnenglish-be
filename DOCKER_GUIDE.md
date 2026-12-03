@@ -4,11 +4,11 @@ Cấu hình dành cho **máy local**, không phải triển khai production đã
 
 ## 1. Những gì đã đồng bộ
 
-- 9 image Java (Gateway + 8 service), 1 Speaking worker và 1 Angular/Nginx.
+- 7 image Java (Gateway + 6 service), 1 Speaking worker và 1 Angular/Nginx.
 - Java chạy non-root UID/GID `10001`; media dùng Ubuntu/glibc thay Alpine vì ONNX Runtime và Azure Speech có thư viện native. Media có ffmpeg/ffprobe, Python/yt-dlp, Node 22 và thư viện runtime. Worker dùng Debian/glibc + Node 24.
-- Dockerfile Java là **runtime-only**: copy JAR đã package ở `target/`. Build image không tự compile Java. `.dockerignore` chỉ gửi Dockerfile và JAR; frontend loại node_modules, Git, secrets và output cũ.
+- Dockerfile Java build production source trong Maven stage, bỏ qua biên dịch/chạy test bằng `-Dmaven.test.skip=true`, rồi copy JAR sang runtime non-root. Không lấy JAR Windows đang chạy. `.dockerignore` loại target, Git, private evidence, secrets và media/model khỏi build context.
 - Frontend build `production,docker`, gọi cùng origin `/api`. Nginx bỏ prefix `/api` khi chuyển đến Gateway, hỗ trợ WebSocket/media và không chiếm route Angular `/admin/*`, `/auth/*`, `/premium/*`. Dev `ng serve` vẫn dùng cấu hình cũ.
-- API gọi service bằng DNS container. Sáu consumer lấy registry/telemetry qua `http://api:8081`, xác thực token độc lập theo module; không đọc registry DB chéo service.
+- API gọi service bằng DNS container. Sáu consumer lấy registry/telemetry qua `http://platform-service:8081`, xác thực token độc lập theo module; không đọc registry DB chéo service.
 - HTTP registry trong bridge chỉ được chấp nhận khi origin triển khai khớp `APP_AI_REGISTRY_OWNER_TRUSTED_HTTP_ORIGIN`. Không tắt kiểm tra TLS toàn cục, không follow redirect. Đây là ngoại lệ local; ngoài máy local dùng HTTPS và phân đoạn mạng.
 - Không còn volume master-key rỗng bắt buộc. API dùng khóa inline hiện có trong application YAML; **không sinh hoặc đổi khóa**. Token module cũng lấy từ YAML đã đóng gói. Consumer không cần khóa giải mã để gọi owner.
 - `AI_REGISTRY_ENABLED` và `AI_MONITORING_ENABLED` truyền tới API và sáu consumer, mặc định `false`. Không tự sửa binding/provider đang lưu. Monitoring hiện chỉ ghi các tác vụ text được instrument, không chứng minh chất lượng provider/media.
@@ -18,13 +18,13 @@ Cấu hình dành cho **máy local**, không phải triển khai production đã
 
 ## 2. Điều kiện trước khi chạy
 
-1. Docker Desktop Linux containers; JDK 21 để package Java.
+1. Docker Desktop Linux containers, đủ tài nguyên cho builder và runtime. JDK 21 chỉ cần nếu chạy Java local ngoài Docker.
 2. `.env` có DB/JWT/internal/OAuth/provider config phù hợp. Không dùng credentials mẫu cho production.
 3. `.local/secrets/` có `livekit.yaml`, `livekit-api-key`, `livekit-api-secret`, `speaking-agent-token`; phải khớp credentials/agentName Java. Compose không tự tạo/đổi chúng.
 4. `uploads/`, `private-media/`, `models/` có sẵn; Linux cần quyền ghi UID/GID `10001` cho hai thư mục media, model mount read-only. Chown trong image không thay được quyền bind mount host. Không chown dữ liệu hiện có một cách mù quáng.
 5. Cung cấp model forced alignment đúng tên/đường dẫn trong Compose. Nếu không có, không coi pipeline media sẵn sàng.
 6. Proxy text trên host (nếu dùng) phải chạy và nhận request từ Docker tại `host.docker.internal:8317`. Allowlist provider HTTP qua `AI_TRUSTED_HTTP_ORIGINS`, không tự viết lại endpoint trong connection đã lưu. Connection `localhost` thuộc host sẽ không tự hoạt động trong container; tạo/kiểm tra version đúng địa chỉ Docker trong Admin rồi chủ động gán.
-7. **DB phải có schema nghiệp vụ.** `sqlserver-init` chỉ tạo 8 database, không chạy changelog. Hoàn thành backup, migration và verification trước khi start ứng dụng. Migration Writing mới: `dbchangelog/135_pin_writing_ai_connection.sql`; registry typed cần 120/121/122. Không chạy lại migration lỗi 118. Nội dung SQL/rollback nằm trong từng `.sql`, không nằm trong tài liệu này.
+7. **DB phải có schema nghiệp vụ đúng version.** `sqlserver-init` đi qua dispatcher206 và bootstrap v6 sáu DB, đủ schema/catalog sạch cho DB mới/rỗng. Listening dùng schema dictation/shadowing trong `tnenglish_listening`, Literacy dùng reading/writing trong `tnenglish_literacy`. DB hiện hữu cần consolidation182/195 rồi migration199 usage/payment được duyệt (backup/quiesce/rollout đồng bộ), không dùng bootstrap để nâng cấp. Xem [bootstrap](database-bootstrap/DOCKER.md). Nội dung SQL/rollback nằm trong từng `.sql`, không nằm trong Markdown.
 8. Compose dùng volume SQL riêng `tnenglish_mssql_data`: **không phải SQL Server Windows đang chạy**. Migration đã áp dụng trên SQL local không tự xuất hiện trong volume Docker. Cần khôi phục/chuẩn bị DB Docker có phê duyệt; không `down -v`.
 9. Dừng/đổi cổng tiến trình host đang chiếm 1433/6379/5672/8080–8088/4200 trước khi up. Không thay container hiện có hoặc chuyển DB âm thầm.
 
@@ -50,15 +50,16 @@ docker compose up -d
 
 Sau đó chạy Java/Angular bằng IDE. Lưu ý xung đột với SQL/Redis/RabbitMQ host đang dùng; Compose không tự tái sử dụng DB host.
 
-### Package backend trước khi build image
+### Build production source trong Docker
 
-Chạy ở `be-tnenglish`, dùng JDK 21:
-
-```bash
-./mvnw package -Dmaven.test.skip=true
-```
-
-Windows dùng `mvnw.cmd`. Lệnh cố ý không compile/chạy test theo phân công của chủ dự án. Không cần `clean` gây mất output IDE; JAR phải được package lại sau mọi thay đổi Java/application YAML/common/ai-core/media-core.
+Dockerfile tự package trong builder với test compilation/execution bị bỏ qua.
+Không cần package lại JAR Windows hoặc đụng `target/` đang được IDE/process dùng.
+Listening/Literacy đều build trực tiếp từ `services/<service>/pom.xml`, lấy
+JAR trong `services/<service>/target/`. Mỗi service có một cây `src/main` với
+package theo tầng và entrypoint `SpringApplication.run`. Không còn project con
+`application/`, `modules/` hoặc thư viện custom `service-runtime` (kể cả trong
+`common`). Kiểm tra DB và readiness nằm trong `config/` của service.
+Build thành công không phải test PASS hoặc nghiệm thu nghiệp vụ.
 
 ### Backend hoặc full stack
 
@@ -75,7 +76,7 @@ Các service chờ `sqlserver-init` hoàn thành; consumer chờ API được st
 
 ### Bật registry sau khi owner sẵn sàng
 
-Đặt `AI_REGISTRY_ENABLED=true` cho triển khai đã chuẩn bị schema/token/khóa; opt-in giám sát bằng `AI_MONITORING_ENABLED=true`. Thay environment của container cần recreate có kiểm soát một lần. Sau đó **đổi gán tác vụ Admin áp dụng cho công việc mới, không cần restart mỗi lần**. Writing job và Speaking session mới pin connection ID; không chuyển provider giữa chừng. Cấu hình legacy chưa có immutable ID vẫn có giới hạn mô tả tại `docs/ai-registry-live-selection.md`.
+Đặt `AI_REGISTRY_ENABLED=true` cho triển khai đã chuẩn bị schema/token/khóa; opt-in giám sát bằng `AI_MONITORING_ENABLED=true`. Thay environment của container cần recreate có kiểm soát một lần. Sau đó **đổi gán tác vụ Admin áp dụng cho công việc mới, không cần restart mỗi lần**. Writing job và Speaking session mới pin connection ID; không chuyển provider giữa chừng. Cấu hình legacy chưa có immutable ID không tái dựng được giá trị lịch sử nếu bị sửa riêng. Giữ cấu hình module trong lúc có công việc đang chạy; không tự fallback provider hoặc replay công việc có phí khi owner không sẵn sàng. Tài liệu registry cũ đã được bỏ trong đợt dọn sau consolidation; xem [kiến trúc hiện hành](docs/architecture/CURRENT_ARCHITECTURE.md) và [giới hạn nghiệm thu](docs/architecture/service-consolidation-acceptance.md).
 
 Không thay khóa mã hóa để chữa lỗi save. Không tự sửa binding để deploy. Consumer không cần quyền SELECT/ghi bảng registry ở DB core; API là owner, login riêng từng service vẫn được khuyến nghị thay tài khoản sa chung của local.
 
@@ -100,4 +101,6 @@ Không đồng thời dùng LiveKit/worker full stack. `LIVEKIT_PUBLIC_URL` mặ
 
 ## 6. Giới hạn xác minh lần cập nhật này
 
-Đã đọc toàn bộ Dockerfile/Compose, đối chiếu đường cấu hình trong source và chạy Compose `config --quiet` cho default/app/full. Chưa build/chạy lại Docker image, chưa xem UI Nginx container hoặc thực hiện media/provider end-to-end. Vì vậy đây là cấu hình local đã sửa các lỗi tìm thấy, **không phải chứng nhận production-ready hoặc mọi tính năng chạy thành công**.
+Lượt source theo tầng03/12 đã clean-package production thành công, rồi startup đúng JAR cuối lúc11:49Z trong hai container tạm (dùng image có sẵn làm Java runtime, JAR mount read-only). Mỗi service một Tomcat/pool, health200 và graceful stop; container tạm đã dừng. Không rebuild/cutover stack hoặc xác minh UI/provider/queue/STOMP. Test di chuyển giữ byte, chưa thích nghi import/package hoặc biên dịch/chạy.
+
+Bằng chứng build/startup02/12 thuộc stack tám DB v4 và không chứng minh source sáu DB03/12. Trạng thái lượt mới ghi tại [nghiệm thu](docs/architecture/service-consolidation-acceptance.md). Chưa nghiệm thu UI Nginx, media/provider end-to-end, migration dữ liệu đang dùng hoặc production. Không kế thừa health/build/hash thành mọi tính năng chạy thành công. Test do owner viết/chạy, không tự thực thi.

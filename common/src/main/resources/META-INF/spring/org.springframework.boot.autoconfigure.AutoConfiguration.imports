@@ -1,3 +1,4 @@
+com.example.tnenglish.common.autoconfigure.AccountAccessAutoConfiguration
 com.example.tnenglish.common.autoconfigure.TnEnglishSecurityAutoConfiguration
 com.example.tnenglish.common.autoconfigure.TnEnglishWebSocketAutoConfiguration
 com.example.tnenglish.common.autoconfigure.TnEnglishWebCommonAutoConfiguration

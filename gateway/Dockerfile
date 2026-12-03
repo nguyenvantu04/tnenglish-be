@@ -1,9 +1,19 @@
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /workspace
+COPY pom.xml ./
+COPY ai-core ./ai-core
+COPY common ./common
+COPY media-core ./media-core
+COPY gateway ./gateway
+COPY services ./services
+RUN mvn -B -pl gateway -am -Dmaven.test.skip=true package
+
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
 RUN addgroup -g 10001 -S tnenglish && adduser -u 10001 -S tnenglish -G tnenglish
 
-COPY --chown=10001:10001 target/tnenglish-gateway-*.jar app.jar
+COPY --from=build --chown=10001:10001 /workspace/gateway/target/tnenglish-gateway-*.jar app.jar
 
 USER 10001:10001
 EXPOSE 8080
