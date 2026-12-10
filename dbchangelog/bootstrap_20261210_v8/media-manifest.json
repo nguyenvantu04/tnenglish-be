@@ -1,0 +1,462 @@
+{
+  "package_id": "tnenglish-clean-20261210_v8",
+  "delivery": "separate authorized media provisioning; SQL/bootstrap does not contain media",
+  "permission": {
+    "basis": "Owner explicitly confirmed separate permission after being informed of source Do not Reup notice; not inferred from public/free availability.",
+    "confirmed_date": "2026-12-10",
+    "scope": "TNEnglish requested audio/transcript/thumbnail lessons; do not infer broader redistribution rights.",
+    "proof_document": "not supplied; owner assertion only"
+  },
+  "assets": [
+    {
+      "module": "dictation",
+      "lesson_id": 53,
+      "video_id": "63jF7oHSAhU",
+      "kind": "audio_url",
+      "url": "dictation/53/shared-30dabf92-1b8a-4f6f-86fe-eb0f16b44305.mp3",
+      "deploy_path": "uploads/dictation/53/shared-30dabf92-1b8a-4f6f-86fe-eb0f16b44305.mp3",
+      "bytes": 886222,
+      "sha256": "e32f123738e96088761dd638610fefa09f5856a161894bbcfbd93d0ad36f8351",
+      "source": "https://www.youtube.com/watch?v=63jF7oHSAhU"
+    },
+    {
+      "module": "dictation",
+      "lesson_id": 53,
+      "video_id": "63jF7oHSAhU",
+      "kind": "thumbnail_url",
+      "url": "dictation/53/thumbnail-3c7f3538a024.jpg",
+      "deploy_path": "uploads/dictation/53/thumbnail-3c7f3538a024.jpg",
+      "bytes": 68253,
+      "sha256": "7c1a88a99ffc58fe7b1a559178711a3bde3e82580ec2b58ce0e42225d7853979",
+      "source": "https://www.youtube.com/watch?v=63jF7oHSAhU"
+    },
+    {
+      "module": "shadowing",
+      "lesson_id": 52,
+      "video_id": "63jF7oHSAhU",
+      "kind": "audio_url",
+      "url": "/shadowing/catalog-media/lesson-52/full.mp3",
+      "deploy_path": "uploads/shadowing/catalog/lesson-52/full.mp3",
+      "bytes": 886222,
+      "sha256": "e32f123738e96088761dd638610fefa09f5856a161894bbcfbd93d0ad36f8351",
+      "source": "https://www.youtube.com/watch?v=63jF7oHSAhU"
+    },
+    {
+      "module": "shadowing",
+      "lesson_id": 52,
+      "video_id": "63jF7oHSAhU",
+      "kind": "thumbnail_url",
+      "url": "/shadowing/catalog-media/lesson-52/thumbnail.jpg",
+      "deploy_path": "uploads/shadowing/catalog/lesson-52/thumbnail.jpg",
+      "bytes": 68253,
+      "sha256": "7c1a88a99ffc58fe7b1a559178711a3bde3e82580ec2b58ce0e42225d7853979",
+      "source": "https://www.youtube.com/watch?v=63jF7oHSAhU"
+    },
+    {
+      "module": "dictation",
+      "lesson_id": 54,
+      "video_id": "pae_jccWYnA",
+      "kind": "audio_url",
+      "url": "dictation/54/shared-7e8b3efc-8f6e-4bab-bf91-038a4788d569.mp3",
+      "deploy_path": "uploads/dictation/54/shared-7e8b3efc-8f6e-4bab-bf91-038a4788d569.mp3",
+      "bytes": 972113,
+      "sha256": "3164a5c8ccc77b36c1df790e67f2b59741cefaba2c1f22cf273342b6d701e542",
+      "source": "https://www.youtube.com/watch?v=pae_jccWYnA"
+    },
+    {
+      "module": "dictation",
+      "lesson_id": 54,
+      "video_id": "pae_jccWYnA",
+      "kind": "thumbnail_url",
+      "url": "dictation/54/thumbnail-b8fb259e35d6.jpg",
+      "deploy_path": "uploads/dictation/54/thumbnail-b8fb259e35d6.jpg",
+      "bytes": 68376,
+      "sha256": "3551cb9e56766d841f8cddb9569317247efada0d9681c4b4c1f220a394f6ac6d",
+      "source": "https://www.youtube.com/watch?v=pae_jccWYnA"
+    },
+    {
+      "module": "shadowing",
+      "lesson_id": 53,
+      "video_id": "pae_jccWYnA",
+      "kind": "audio_url",
+      "url": "/shadowing/catalog-media/lesson-53/full.mp3",
+      "deploy_path": "uploads/shadowing/catalog/lesson-53/full.mp3",
+      "bytes": 972113,
+      "sha256": "3164a5c8ccc77b36c1df790e67f2b59741cefaba2c1f22cf273342b6d701e542",
+      "source": "https://www.youtube.com/watch?v=pae_jccWYnA"
+    },
+    {
+      "module": "shadowing",
+      "lesson_id": 53,
+      "video_id": "pae_jccWYnA",
+      "kind": "thumbnail_url",
+      "url": "/shadowing/catalog-media/lesson-53/thumbnail.jpg",
+      "deploy_path": "uploads/shadowing/catalog/lesson-53/thumbnail.jpg",
+      "bytes": 68376,
+      "sha256": "3551cb9e56766d841f8cddb9569317247efada0d9681c4b4c1f220a394f6ac6d",
+      "source": "https://www.youtube.com/watch?v=pae_jccWYnA"
+    },
+    {
+      "module": "dictation",
+      "lesson_id": 55,
+      "video_id": "FJEMYPdPXKM",
+      "kind": "audio_url",
+      "url": "dictation/55/shared-11f92d5c-9c0f-4db1-9cca-9d8e2b75921e.mp3",
+      "deploy_path": "uploads/dictation/55/shared-11f92d5c-9c0f-4db1-9cca-9d8e2b75921e.mp3",
+      "bytes": 1043270,
+      "sha256": "1e2e2d2bf5b19faecdb650a49b66f8c07f434834b94b290205d0acb35f5b0c77",
+      "source": "https://www.youtube.com/watch?v=FJEMYPdPXKM"
+    },
+    {
+      "module": "dictation",
+      "lesson_id": 55,
+      "video_id": "FJEMYPdPXKM",
+      "kind": "thumbnail_url",
+      "url": "dictation/55/thumbnail-feeac40ec1a2.jpg",
+      "deploy_path": "uploads/dictation/55/thumbnail-feeac40ec1a2.jpg",
+      "bytes": 68259,
+      "sha256": "0ed173c97ba8089dc532ed8b4fddcbd556e9450a6bc6cfa4f8abd0597fa6f0ab",
+      "source": "https://www.youtube.com/watch?v=FJEMYPdPXKM"
+    },
+    {
+      "module": "shadowing",
+      "lesson_id": 54,
+      "video_id": "FJEMYPdPXKM",
+      "kind": "audio_url",
+      "url": "/shadowing/catalog-media/lesson-54/full.mp3",
+      "deploy_path": "uploads/shadowing/catalog/lesson-54/full.mp3",
+      "bytes": 1043270,
+      "sha256": "1e2e2d2bf5b19faecdb650a49b66f8c07f434834b94b290205d0acb35f5b0c77",
+      "source": "https://www.youtube.com/watch?v=FJEMYPdPXKM"
+    },
+    {
+      "module": "shadowing",
+      "lesson_id": 54,
+      "video_id": "FJEMYPdPXKM",
+      "kind": "thumbnail_url",
+      "url": "/shadowing/catalog-media/lesson-54/thumbnail.jpg",
+      "deploy_path": "uploads/shadowing/catalog/lesson-54/thumbnail.jpg",
+      "bytes": 68259,
+      "sha256": "0ed173c97ba8089dc532ed8b4fddcbd556e9450a6bc6cfa4f8abd0597fa6f0ab",
+      "source": "https://www.youtube.com/watch?v=FJEMYPdPXKM"
+    },
+    {
+      "module": "dictation",
+      "lesson_id": 56,
+      "video_id": "JK-3QW9NJfc",
+      "kind": "audio_url",
+      "url": "dictation/56/shared-96d5cda4-d190-468b-9a2c-060fe1c21ef6.mp3",
+      "deploy_path": "uploads/dictation/56/shared-96d5cda4-d190-468b-9a2c-060fe1c21ef6.mp3",
+      "bytes": 1040135,
+      "sha256": "df6fc5b75ced88c68b3ff35bdfd9cc6a273234d271e56a47bdc2600b3764dc36",
+      "source": "https://www.youtube.com/watch?v=JK-3QW9NJfc"
+    },
+    {
+      "module": "dictation",
+      "lesson_id": 56,
+      "video_id": "JK-3QW9NJfc",
+      "kind": "thumbnail_url",
+      "url": "dictation/56/thumbnail-eaf7c029af82.jpg",
+      "deploy_path": "uploads/dictation/56/thumbnail-eaf7c029af82.jpg",
+      "bytes": 68305,
+      "sha256": "9b4d9e0b2a7ade56ac13ae86ff91c09e42ed052777b8a15b8adce7a4884f2086",
+      "source": "https://www.youtube.com/watch?v=JK-3QW9NJfc"
+    },
+    {
+      "module": "shadowing",
+      "lesson_id": 55,
+      "video_id": "JK-3QW9NJfc",
+      "kind": "audio_url",
+      "url": "/shadowing/catalog-media/lesson-55/full.mp3",
+      "deploy_path": "uploads/shadowing/catalog/lesson-55/full.mp3",
+      "bytes": 1040135,
+      "sha256": "df6fc5b75ced88c68b3ff35bdfd9cc6a273234d271e56a47bdc2600b3764dc36",
+      "source": "https://www.youtube.com/watch?v=JK-3QW9NJfc"
+    },
+    {
+      "module": "shadowing",
+      "lesson_id": 55,
+      "video_id": "JK-3QW9NJfc",
+      "kind": "thumbnail_url",
+      "url": "/shadowing/catalog-media/lesson-55/thumbnail.jpg",
+      "deploy_path": "uploads/shadowing/catalog/lesson-55/thumbnail.jpg",
+      "bytes": 68305,
+      "sha256": "9b4d9e0b2a7ade56ac13ae86ff91c09e42ed052777b8a15b8adce7a4884f2086",
+      "source": "https://www.youtube.com/watch?v=JK-3QW9NJfc"
+    },
+    {
+      "module": "dictation",
+      "lesson_id": 57,
+      "video_id": "kmLcLxJ6SNE",
+      "kind": "audio_url",
+      "url": "dictation/57/shared-54e4c79f-e04c-41ba-86c7-822c8eef4225.mp3",
+      "deploy_path": "uploads/dictation/57/shared-54e4c79f-e04c-41ba-86c7-822c8eef4225.mp3",
+      "bytes": 952051,
+      "sha256": "18d485a97ae01b758fa4d4536ea414864a18861e360e0d6d9f8ba11f0b143356",
+      "source": "https://www.youtube.com/watch?v=kmLcLxJ6SNE"
+    },
+    {
+      "module": "dictation",
+      "lesson_id": 57,
+      "video_id": "kmLcLxJ6SNE",
+      "kind": "thumbnail_url",
+      "url": "dictation/57/thumbnail-f68a701f21eb.jpg",
+      "deploy_path": "uploads/dictation/57/thumbnail-f68a701f21eb.jpg",
+      "bytes": 68183,
+      "sha256": "cb21aec0c48de7dc80a24c3fefc05e8588671f67f925514a2b45d3c0088eaead",
+      "source": "https://www.youtube.com/watch?v=kmLcLxJ6SNE"
+    },
+    {
+      "module": "shadowing",
+      "lesson_id": 56,
+      "video_id": "kmLcLxJ6SNE",
+      "kind": "audio_url",
+      "url": "/shadowing/catalog-media/lesson-56/full.mp3",
+      "deploy_path": "uploads/shadowing/catalog/lesson-56/full.mp3",
+      "bytes": 952051,
+      "sha256": "18d485a97ae01b758fa4d4536ea414864a18861e360e0d6d9f8ba11f0b143356",
+      "source": "https://www.youtube.com/watch?v=kmLcLxJ6SNE"
+    },
+    {
+      "module": "shadowing",
+      "lesson_id": 56,
+      "video_id": "kmLcLxJ6SNE",
+      "kind": "thumbnail_url",
+      "url": "/shadowing/catalog-media/lesson-56/thumbnail.jpg",
+      "deploy_path": "uploads/shadowing/catalog/lesson-56/thumbnail.jpg",
+      "bytes": 68183,
+      "sha256": "cb21aec0c48de7dc80a24c3fefc05e8588671f67f925514a2b45d3c0088eaead",
+      "source": "https://www.youtube.com/watch?v=kmLcLxJ6SNE"
+    },
+    {
+      "module": "dictation",
+      "lesson_id": 58,
+      "video_id": "o144w5b11nA",
+      "kind": "audio_url",
+      "url": "dictation/58/shared-2bd8ff45-c8bf-4849-bff2-3d718ae4c771.mp3",
+      "deploy_path": "uploads/dictation/58/shared-2bd8ff45-c8bf-4849-bff2-3d718ae4c771.mp3",
+      "bytes": 920077,
+      "sha256": "1a7ff288f68342a83a21f0414012e1008a4728321f3291736ee48eff68b2efd3",
+      "source": "https://www.youtube.com/watch?v=o144w5b11nA"
+    },
+    {
+      "module": "dictation",
+      "lesson_id": 58,
+      "video_id": "o144w5b11nA",
+      "kind": "thumbnail_url",
+      "url": "dictation/58/thumbnail-2c7d371b0c9a.jpg",
+      "deploy_path": "uploads/dictation/58/thumbnail-2c7d371b0c9a.jpg",
+      "bytes": 67932,
+      "sha256": "7ac8abea4fcef232a3ce2ed0f7b40fd4b3c9ecfbbace68d9883a4b1387843b88",
+      "source": "https://www.youtube.com/watch?v=o144w5b11nA"
+    },
+    {
+      "module": "shadowing",
+      "lesson_id": 57,
+      "video_id": "o144w5b11nA",
+      "kind": "audio_url",
+      "url": "/shadowing/catalog-media/lesson-57/full.mp3",
+      "deploy_path": "uploads/shadowing/catalog/lesson-57/full.mp3",
+      "bytes": 920077,
+      "sha256": "1a7ff288f68342a83a21f0414012e1008a4728321f3291736ee48eff68b2efd3",
+      "source": "https://www.youtube.com/watch?v=o144w5b11nA"
+    },
+    {
+      "module": "shadowing",
+      "lesson_id": 57,
+      "video_id": "o144w5b11nA",
+      "kind": "thumbnail_url",
+      "url": "/shadowing/catalog-media/lesson-57/thumbnail.jpg",
+      "deploy_path": "uploads/shadowing/catalog/lesson-57/thumbnail.jpg",
+      "bytes": 67932,
+      "sha256": "7ac8abea4fcef232a3ce2ed0f7b40fd4b3c9ecfbbace68d9883a4b1387843b88",
+      "source": "https://www.youtube.com/watch?v=o144w5b11nA"
+    },
+    {
+      "module": "dictation",
+      "lesson_id": 59,
+      "video_id": "rQClkcugl9M",
+      "kind": "audio_url",
+      "url": "dictation/59/shared-8b6d5b7d-eb52-4466-b6d5-adc7a58715cd.mp3",
+      "deploy_path": "uploads/dictation/59/shared-8b6d5b7d-eb52-4466-b6d5-adc7a58715cd.mp3",
+      "bytes": 1005967,
+      "sha256": "e3a116323c1355db88efa4a7cfb5b02c50696a2409d9c49d4fec0562b8c21fef",
+      "source": "https://www.youtube.com/watch?v=rQClkcugl9M"
+    },
+    {
+      "module": "dictation",
+      "lesson_id": 59,
+      "video_id": "rQClkcugl9M",
+      "kind": "thumbnail_url",
+      "url": "dictation/59/thumbnail-3a1490309ba4.jpg",
+      "deploy_path": "uploads/dictation/59/thumbnail-3a1490309ba4.jpg",
+      "bytes": 68382,
+      "sha256": "35b863a4e965fa62de6de84d1733b5f98011b5942900d276db52cfcea36ab3ca",
+      "source": "https://www.youtube.com/watch?v=rQClkcugl9M"
+    },
+    {
+      "module": "shadowing",
+      "lesson_id": 58,
+      "video_id": "rQClkcugl9M",
+      "kind": "audio_url",
+      "url": "/shadowing/catalog-media/lesson-58/full.mp3",
+      "deploy_path": "uploads/shadowing/catalog/lesson-58/full.mp3",
+      "bytes": 1005967,
+      "sha256": "e3a116323c1355db88efa4a7cfb5b02c50696a2409d9c49d4fec0562b8c21fef",
+      "source": "https://www.youtube.com/watch?v=rQClkcugl9M"
+    },
+    {
+      "module": "shadowing",
+      "lesson_id": 58,
+      "video_id": "rQClkcugl9M",
+      "kind": "thumbnail_url",
+      "url": "/shadowing/catalog-media/lesson-58/thumbnail.jpg",
+      "deploy_path": "uploads/shadowing/catalog/lesson-58/thumbnail.jpg",
+      "bytes": 68382,
+      "sha256": "35b863a4e965fa62de6de84d1733b5f98011b5942900d276db52cfcea36ab3ca",
+      "source": "https://www.youtube.com/watch?v=rQClkcugl9M"
+    },
+    {
+      "module": "dictation",
+      "lesson_id": 60,
+      "video_id": "Q-fOAxUPZ1k",
+      "kind": "audio_url",
+      "url": "dictation/60/shared-f9907e4a-6fbe-4d7b-ab0b-e242a97037dc.mp3",
+      "deploy_path": "uploads/dictation/60/shared-f9907e4a-6fbe-4d7b-ab0b-e242a97037dc.mp3",
+      "bytes": 1014117,
+      "sha256": "996ff5794117f642e1c4721927ce9cb2e9f528664f34ab1bbb90ea1cb1072d8d",
+      "source": "https://www.youtube.com/watch?v=Q-fOAxUPZ1k"
+    },
+    {
+      "module": "dictation",
+      "lesson_id": 60,
+      "video_id": "Q-fOAxUPZ1k",
+      "kind": "thumbnail_url",
+      "url": "dictation/60/thumbnail-64ca9be8ae6b.jpg",
+      "deploy_path": "uploads/dictation/60/thumbnail-64ca9be8ae6b.jpg",
+      "bytes": 68252,
+      "sha256": "7f03ec562348e6ef1951ef3d171b9d9f9ff295a6a5424463fbed36f9a0a42b1f",
+      "source": "https://www.youtube.com/watch?v=Q-fOAxUPZ1k"
+    },
+    {
+      "module": "shadowing",
+      "lesson_id": 59,
+      "video_id": "Q-fOAxUPZ1k",
+      "kind": "audio_url",
+      "url": "/shadowing/catalog-media/lesson-59/full.mp3",
+      "deploy_path": "uploads/shadowing/catalog/lesson-59/full.mp3",
+      "bytes": 1014117,
+      "sha256": "996ff5794117f642e1c4721927ce9cb2e9f528664f34ab1bbb90ea1cb1072d8d",
+      "source": "https://www.youtube.com/watch?v=Q-fOAxUPZ1k"
+    },
+    {
+      "module": "shadowing",
+      "lesson_id": 59,
+      "video_id": "Q-fOAxUPZ1k",
+      "kind": "thumbnail_url",
+      "url": "/shadowing/catalog-media/lesson-59/thumbnail.jpg",
+      "deploy_path": "uploads/shadowing/catalog/lesson-59/thumbnail.jpg",
+      "bytes": 68252,
+      "sha256": "7f03ec562348e6ef1951ef3d171b9d9f9ff295a6a5424463fbed36f9a0a42b1f",
+      "source": "https://www.youtube.com/watch?v=Q-fOAxUPZ1k"
+    },
+    {
+      "module": "dictation",
+      "lesson_id": 61,
+      "video_id": "EuiOS_NvFwE",
+      "kind": "audio_url",
+      "url": "dictation/61/shared-c977f614-e08f-4435-bc37-65aa26500892.mp3",
+      "deploy_path": "uploads/dictation/61/shared-c977f614-e08f-4435-bc37-65aa26500892.mp3",
+      "bytes": 953304,
+      "sha256": "e11ecb02ac5aa2e203a6839123500ea137f69ae86611352a5769330e65a110e8",
+      "source": "https://www.youtube.com/watch?v=EuiOS_NvFwE"
+    },
+    {
+      "module": "dictation",
+      "lesson_id": 61,
+      "video_id": "EuiOS_NvFwE",
+      "kind": "thumbnail_url",
+      "url": "dictation/61/thumbnail-8bcacd781826.jpg",
+      "deploy_path": "uploads/dictation/61/thumbnail-8bcacd781826.jpg",
+      "bytes": 68604,
+      "sha256": "3959e9c1b2632c7b89ff6853b6289f372e85707c047a21e0f102a950fe8cfc81",
+      "source": "https://www.youtube.com/watch?v=EuiOS_NvFwE"
+    },
+    {
+      "module": "shadowing",
+      "lesson_id": 60,
+      "video_id": "EuiOS_NvFwE",
+      "kind": "audio_url",
+      "url": "/shadowing/catalog-media/lesson-60/full.mp3",
+      "deploy_path": "uploads/shadowing/catalog/lesson-60/full.mp3",
+      "bytes": 953304,
+      "sha256": "e11ecb02ac5aa2e203a6839123500ea137f69ae86611352a5769330e65a110e8",
+      "source": "https://www.youtube.com/watch?v=EuiOS_NvFwE"
+    },
+    {
+      "module": "shadowing",
+      "lesson_id": 60,
+      "video_id": "EuiOS_NvFwE",
+      "kind": "thumbnail_url",
+      "url": "/shadowing/catalog-media/lesson-60/thumbnail.jpg",
+      "deploy_path": "uploads/shadowing/catalog/lesson-60/thumbnail.jpg",
+      "bytes": 68604,
+      "sha256": "3959e9c1b2632c7b89ff6853b6289f372e85707c047a21e0f102a950fe8cfc81",
+      "source": "https://www.youtube.com/watch?v=EuiOS_NvFwE"
+    },
+    {
+      "kind": "immutable-shared-audio",
+      "deploy_path": "private-media/practice-content/76b56882-0b79-4939-b34e-001372d1eb06/full.mp3",
+      "bytes": 1005967,
+      "sha256": "e3a116323c1355db88efa4a7cfb5b02c50696a2409d9c49d4fec0562b8c21fef"
+    },
+    {
+      "kind": "immutable-shared-audio",
+      "deploy_path": "private-media/practice-content/8939b69c-42a1-4e69-ad6b-3e029ff2789a/full.mp3",
+      "bytes": 1040135,
+      "sha256": "df6fc5b75ced88c68b3ff35bdfd9cc6a273234d271e56a47bdc2600b3764dc36"
+    },
+    {
+      "kind": "immutable-shared-audio",
+      "deploy_path": "private-media/practice-content/c36c27c5-5dae-44c0-acec-3f094bfa1a8f/full.mp3",
+      "bytes": 1014117,
+      "sha256": "996ff5794117f642e1c4721927ce9cb2e9f528664f34ab1bbb90ea1cb1072d8d"
+    },
+    {
+      "kind": "immutable-shared-audio",
+      "deploy_path": "private-media/practice-content/c5825093-3a9e-4b0d-831e-505bbff3e085/full.mp3",
+      "bytes": 953304,
+      "sha256": "e11ecb02ac5aa2e203a6839123500ea137f69ae86611352a5769330e65a110e8"
+    },
+    {
+      "kind": "immutable-shared-audio",
+      "deploy_path": "private-media/practice-content/b17e0957-4985-4f60-b14d-7e1847a9bdf3/full.mp3",
+      "bytes": 886222,
+      "sha256": "e32f123738e96088761dd638610fefa09f5856a161894bbcfbd93d0ad36f8351"
+    },
+    {
+      "kind": "immutable-shared-audio",
+      "deploy_path": "private-media/practice-content/7174ea6d-42e7-4f91-8d43-889f73f222ae/full.mp3",
+      "bytes": 920077,
+      "sha256": "1a7ff288f68342a83a21f0414012e1008a4728321f3291736ee48eff68b2efd3"
+    },
+    {
+      "kind": "immutable-shared-audio",
+      "deploy_path": "private-media/practice-content/0e696c72-5d90-421b-a5a4-ab190137236f/full.mp3",
+      "bytes": 1043270,
+      "sha256": "1e2e2d2bf5b19faecdb650a49b66f8c07f434834b94b290205d0acb35f5b0c77"
+    },
+    {
+      "kind": "immutable-shared-audio",
+      "deploy_path": "private-media/practice-content/894782c4-c829-43d2-95e5-b7c9b13a2063/full.mp3",
+      "bytes": 952051,
+      "sha256": "18d485a97ae01b758fa4d4536ea414864a18861e360e0d6d9f8ba11f0b143356"
+    },
+    {
+      "kind": "immutable-shared-audio",
+      "deploy_path": "private-media/practice-content/ce42b6c3-9d60-44ae-974d-fa7cbdee6372/full.mp3",
+      "bytes": 972113,
+      "sha256": "3164a5c8ccc77b36c1df790e67f2b59741cefaba2c1f22cf273342b6d701e542"
+    }
+  ]
+}

@@ -155,7 +155,7 @@ public class ShadowingCatalogService {
         jdbc.batchUpdate("INSERT shadowing.shadowing_sentences(lesson_id,order_index,start_time,end_time,audio_url,transcript,word_timings,archived,created_at) VALUES(?,?,?,?,?,?,?,0,SYSUTCDATETIME())",inserts);
         // Keep approval for no-op/metadata saves, revoke when certified content or media changes.
         if (originalContent != null && (!mediaUnchanged || !originalContent.equals(audioQuality.contentFingerprint(id)))) {
-            new com.example.tnenglish.common.audio.AudioReviewStore(jdbc).invalidate(id);
+            new com.example.tnenglish.common.audio.AudioReviewStore(jdbc, "shadowing").invalidate(id);
         }
         audit(id, actor, "SAVE", metadata.contentVersion());
         return get(id, true);

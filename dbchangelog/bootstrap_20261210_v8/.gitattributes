@@ -1,0 +1,3 @@
+# Preserve byte-exact SQL hashes across Windows/Linux checkouts, as in v7.
+*.sql text eol=crlf
+*.json text eol=lf

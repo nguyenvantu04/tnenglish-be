@@ -38,6 +38,7 @@ public class ListeningCatalogCache {
             // Capabilities now share controller/service packages. Attribute cache ownership by concrete type,
             // never by a broad package prefix that would invalidate or read the other catalog.
             if (java.util.Set.of(
+                    com.example.tnenglish.listening.controller.DictationCategoriesController.class,
                     com.example.tnenglish.listening.controller.DictationClassificationController.class,
                     com.example.tnenglish.listening.controller.DictationPublicTopicsController.class,
                     com.example.tnenglish.listening.controller.DictationTopicsController.class,
@@ -45,6 +46,7 @@ public class ListeningCatalogCache {
                     com.example.tnenglish.listening.service.impl.DictationImplement.class,
                     com.example.tnenglish.listening.service.impl.DictationProcessingImplement.class).contains(type)) return dictation;
             if (java.util.Set.of(
+                    com.example.tnenglish.listening.controller.ShadowingCategoriesController.class,
                     com.example.tnenglish.listening.controller.ShadowingClassificationController.class,
                     com.example.tnenglish.listening.service.ShadowingCatalogService.class).contains(type)) return shadowing;
             throw new IllegalStateException("Unknown Listening catalog cache owner");

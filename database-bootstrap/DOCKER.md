@@ -1,10 +1,12 @@
 # Bootstrap Docker hiện hành: sáu database
 
 Docker đi qua `docker/sqlserver/init-databases.sql` tới
-`dbchangelog/206_docker_bootstrap_current.sql`, rồi snapshot
-`dbchangelog/bootstrap_20261203_v6/` và verifier207. Gói
-`tnenglish-clean-20261203_v6` có **143 bảng nghiệp vụ, 1.218 cột, 8.889 dòng seed**.
-V6 giữ nguyên 8.888 seed allowlist của v5; thêm một marker coverage sạch, không thêm dữ liệu người dùng.
+`dbchangelog/237_docker_bootstrap_current.sql`, rồi snapshot
+`dbchangelog/bootstrap_20261210_v8/` và verifier238. Gói
+`tnenglish-clean-20261210_v8` có **143 bảng nghiệp vụ, 1.218 cột, 9.233 dòng seed**.
+V8 giữ schema, policy Premium và catalog sạch của v7; bổ sung chín cặp bài
+Daily Dictation A1 (video 2–10), 144 câu mỗi module, hai danh mục và liên kết nội dung.
+Không đưa bài số 1 đã có ở DB local vào gói hoặc thay đổi bài đó.
 Đây là bộ cài sạch, không phải backup dữ liệu người dùng hoặc công cụ cutover.
 
 | Service | DB canonical | Schema nghiệp vụ |
@@ -18,7 +20,8 @@ V6 giữ nguyên 8.888 seed allowlist của v5; thêm một marker coverage sạ
 
 ## Nội dung và quyền riêng tư
 
-V6 kế thừa snapshot v5 bất biến, bổ sung schema ledger lookup/scoring, mốc coverage,
+V8 kế thừa v7 bất biến (policy Premium); v7 kế thừa v6. V6 kế thừa v5,
+bổ sung schema ledger lookup/scoring, mốc coverage,
 biên nhận grant và hai cột snapshot đơn hàng theo migration199. Ledger/receipt khởi tạo rỗng.
 V5 trước đó lấy schema/catalog từ v4, chuyển bốn DB kỹ năng thành bốn schema của hai DB service. Không gộp các bảng trùng tên, không đổi ID nội
 dung hoặc hồi sinh bài Dictation/Shadowing đã xóa. Bảng tài khoản, lịch sử,
@@ -28,17 +31,29 @@ Policy/mutex nền được giữ dạng đã làm sạch. Cấp admin, secrets 
 
 Catalog giữ Vocabulary8bộ/443unit/8.223mục từ, Speaking8kịch bản/8phiên bản,
 Reading12bài/14phiên bản, Writing12bài/15phiên bản/4dạng bài. Dictation/Shadowing
-không có bài catalog, chỉ còn schema và danh mục nền. Media không đi kèm SQL.
-Chỉ cấp file/URL có quyền tái sử dụng, không sao chép toàn bộ uploads chứa
-file cá nhân. Manifest/hash không chứng nhận media hay quyền phân phối.
+nay có chín bài mới mỗi module, không mang bài số 1 của DB local. Media không đi kèm SQL.
+`media-manifest.json` liệt kê 45 tài sản và SHA256: 18 audio module, 18 ảnh bìa,
+chín audio kho nội dung chung. Cấp riêng đúng đường dẫn; không sao chép toàn bộ
+uploads chứa file cá nhân. Owner xác nhận có phép riêng sau khi được thông báo
+nguồn cấm reupload; chưa cung cấp văn bản để xác minh độc lập. Không suy từ công khai/miễn phí ra giấy phép.
+Manifest/hash không chứng nhận chất lượng media hoặc quyền phân phối.
+Hồ sơ duyệt trên DB local ghi rõ agent đối chiếu ASR/audio PCM, không phải người nghe duyệt.
+Bootstrap giữ trạng thái catalog thực tế nhưng không seed tài khoản hay lịch sử duyệt;
+16 bản vẫn có cảnh báo căn âm, nên lần biên tập/xuất bản lại cần kiểm định và duyệt mới.
+Câu cuối video 5, 9 và biểu thức MP3 có giới hạn mốc từng từ; không gọi là căn từ hoàn chỉnh.
+Chín phiên bản shared-content là bản bất biến ở thời điểm chia sẻ ban đầu, không phải bản
+sao đồng bộ sau mỗi lần biên tập. Hai cặp video 5/9 đã sửa mốc cuối trong catalog độc lập;
+payload shared cũ được giữ đúng lịch sử, không sửa fingerprint hoặc giả là phiên bản mới.
+Không dùng lại payload cũ để ghi đè mốc đã sửa; thao tác dùng chung nội dung mới cần kiểm
+fingerprint hiện tại và quy trình duyệt lại trước khi xuất bản.
 
 ## Guard cài mới và xác minh
 
 Dispatcher kiểm tra sáu target trước khi tạo DB. Nó từ chối instance còn bốn
 DB kỹ năng legacy để tránh vô tình bootstrap bên cạnh dữ liệu cũ thay vì
-migration. Mỗi target chỉ được vắng mặt, rỗng, hoặc có marker READY đúng v6.
-READY v5 hoặc DB đang dùng phải nâng cấp bằng migration199, không đổi marker để vượt guard.
-Không đổi marker của DB đang dùng để vượt guard. Từng DB có transaction schema/
+migration. Mỗi target chỉ được vắng mặt, rỗng, hoặc có marker READY đúng v8.
+READY gói cũ hoặc DB đang dùng phải nâng cấp bằng migration tăng dần phù hợp;
+không đổi marker của DB đang dùng để vượt guard. Từng DB có transaction schema/
 seed/constraint verification riêng, **không có transaction chung cả sáu DB**.
 Nếu lỗi, giữ log/instance, không DROP/reset. Chạy lại đúng gói bỏ qua READY,
 không reset nội dung đã dùng. Marker READY không chứng minh dữ liệu hiện tại
@@ -47,16 +62,19 @@ còn giống snapshot sau khi ứng dụng đã ghi.
 Kiểm tra tĩnh, không kết nối DB:
 
 ```powershell
-python database-bootstrap/check-package.py dbchangelog/bootstrap_20261203_v6/manifest.json
+python database-bootstrap/check-package.py dbchangelog/bootstrap_20261210_v8/manifest.json
 ```
 
-Verifier `dbchangelog/207_bootstrap_v6_verify_readonly.sql` chỉ dành cho fresh
+Verifier `dbchangelog/238_bootstrap_v8_verify_readonly.sql` chỉ dành cho fresh
 install **trước khi bật writers**. Nó kiểm tra marker, bảng/cột, số seed từng
 bảng và metadata constraint/index. Không dùng seed-count verifier sau khi đã
 sử dụng ứng dụng rồi kết luận dữ liệu phát sinh là lỗi hoặc tự xóa chúng.
 
-**V6 mới chỉ được kiểm tra tĩnh inventory/hash; chưa thực thi SQL/bootstrap hoặc chạy app trên DB v6.**
-Các bằng chứng dưới đây thuộc gói cũ, không chứng nhận v6.
+**V8 chỉ được kiểm tra tĩnh inventory/hash; chưa thực thi bootstrap trên SQL Server mới.**
+DB local hiện hữu đã nhập và xuất bản chín cặp bài qua Admin API, không chạy bootstrap v8 lên DB này.
+Catalog có phạm vi được lưu tại migration230; SQL228/229 là backup và danh mục của lượt nhập.
+Nội dung, guard, SELECT xác minh và rollback chỉ nằm trong các file `.sql` tương ứng.
+Các bằng chứng dưới đây thuộc gói cũ, không chứng nhận v8.
 Bằng chứng thực thi v3/v4 là lịch sử của các instance tám DB, không tự chuyển thành bằng chứng v5/v6. V4 đã được cài/xác minh riêng02/12 trên SQL mới, xem
 [bàn giao có ngày](../docs/architecture/all-services-isolated-startup-20261202.md).
 V5 đã thực thi trên SQL2022 mới `tnenglish-db6-20261203-sql`: precheck0userDB,
@@ -71,7 +89,7 @@ trong lượt03/12. Không cho chạy test, gọi AI trả phí hoặc sửa DB/
 
 ## DB đang dùng: migration và cutover riêng
 
-Không dùng bootstrap v6 để nâng cấp DB cũ. Với sáu DB đã consolidation, migration199
+Không dùng bootstrap v8 để nâng cấp DB cũ. Với sáu DB đã consolidation, migration199
 bổ sung usage/payment schema; yêu cầu backup, quiesce, đối soát đơn PENDING cũ và rollout
 Identity/Platform/Vocabulary/Listening đồng bộ. Word Lookup cần chờ mốc coverage ngày UTC kế tiếp;
 Migration199 yêu cầu `ExpectedServer`, `BackupVerified=YES`, `WritersStopped=YES`,

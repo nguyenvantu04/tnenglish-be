@@ -1,0 +1,6078 @@
+{
+  "package_id": "tnenglish-clean-20261210_v8",
+  "derived_from": "tnenglish-clean-20261205_v7",
+  "revision_reason": "Append only new owner-authorized Daily Dictation A1 videos 2–10 in Dictation/Shadowing. Existing video1 deliberately excluded; previous clean catalog and Premium policy preserved. No private data or human approvals seeded.",
+  "snapshot_utc": "2026-12-10T17:32:45.872051+00:00",
+  "databases": [
+    {
+      "database": "tnenglish",
+      "sql": "dbchangelog/bootstrap_20261210_v8/231_bootstrap_tnenglish.sql",
+      "collation": "SQL_Latin1_General_CP1_CI_AS",
+      "tables": [
+        {
+          "columns": [
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "feature",
+              "type": "varchar"
+            },
+            {
+              "name": "period_key",
+              "type": "date"
+            },
+            {
+              "name": "bonus",
+              "type": "int"
+            },
+            {
+              "name": "blocked",
+              "type": "bit"
+            },
+            {
+              "name": "revision",
+              "type": "bigint"
+            }
+          ],
+          "name": "ai_allowance_adjustments",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "request_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "actor",
+              "type": "nvarchar"
+            },
+            {
+              "name": "action",
+              "type": "varchar"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "feature",
+              "type": "varchar"
+            },
+            {
+              "name": "plan",
+              "type": "varchar"
+            },
+            {
+              "name": "period_key",
+              "type": "date"
+            },
+            {
+              "name": "before_value",
+              "type": "nvarchar"
+            },
+            {
+              "name": "after_value",
+              "type": "nvarchar"
+            },
+            {
+              "name": "reason",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "ai_allowance_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "feature",
+              "type": "varchar"
+            },
+            {
+              "name": "daily_limit",
+              "type": "int"
+            },
+            {
+              "name": "observed_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "ai_allowance_baselines",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "feature",
+              "type": "varchar"
+            },
+            {
+              "name": "plan",
+              "type": "varchar"
+            },
+            {
+              "name": "daily_limit",
+              "type": "int"
+            },
+            {
+              "name": "revision",
+              "type": "bigint"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "ai_allowance_policies",
+          "rows": 10,
+          "mode": "SANITIZED",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "instance_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "task",
+              "type": "varchar"
+            },
+            {
+              "name": "connection_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "outcome",
+              "type": "varchar"
+            },
+            {
+              "name": "latency_ms",
+              "type": "bigint"
+            },
+            {
+              "name": "occurred_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "ai_call_events",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "capability",
+              "type": "varchar"
+            },
+            {
+              "name": "base_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "model",
+              "type": "nvarchar"
+            },
+            {
+              "name": "encrypted_key",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_by",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "region",
+              "type": "nvarchar"
+            },
+            {
+              "name": "voice",
+              "type": "nvarchar"
+            },
+            {
+              "name": "encrypted_secret",
+              "type": "nvarchar"
+            },
+            {
+              "name": "agent_name",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "ai_connection_versions",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "action",
+              "type": "varchar"
+            },
+            {
+              "name": "task",
+              "type": "varchar"
+            },
+            {
+              "name": "connection_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "actor",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "ai_registry_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "int"
+            }
+          ],
+          "name": "ai_registry_mutex",
+          "rows": 1,
+          "mode": "SANITIZED",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "instance_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "task",
+              "type": "varchar"
+            },
+            {
+              "name": "registry_enabled",
+              "type": "bit"
+            },
+            {
+              "name": "source",
+              "type": "varchar"
+            },
+            {
+              "name": "connection_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "started_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "last_seen_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "dropped_events",
+              "type": "bigint"
+            }
+          ],
+          "name": "ai_runtime_heartbeats",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "task",
+              "type": "varchar"
+            },
+            {
+              "name": "connection_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "revision",
+              "type": "bigint"
+            },
+            {
+              "name": "updated_by",
+              "type": "nvarchar"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "ai_task_bindings",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "task",
+              "type": "varchar"
+            },
+            {
+              "name": "connection_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "revision",
+              "type": "bigint"
+            },
+            {
+              "name": "default_voice",
+              "type": "nvarchar"
+            },
+            {
+              "name": "voices_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "updated_by",
+              "type": "nvarchar"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "ai_voice_policies",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "task",
+              "type": "varchar"
+            },
+            {
+              "name": "actor",
+              "type": "nvarchar"
+            },
+            {
+              "name": "previous_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "next_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "occurred_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "ai_voice_policy_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "connection_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "voice_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "mime",
+              "type": "varchar"
+            },
+            {
+              "name": "audio",
+              "type": "varbinary"
+            },
+            {
+              "name": "verified_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "ai_voice_samples",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "description",
+              "type": "nvarchar"
+            },
+            {
+              "name": "display_order",
+              "type": "int"
+            },
+            {
+              "name": "name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "slug",
+              "type": "nvarchar"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "categories",
+          "rows": 4,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "skill",
+              "type": "varchar"
+            },
+            {
+              "name": "content_ref",
+              "type": "nvarchar"
+            },
+            {
+              "name": "activity_date",
+              "type": "date"
+            },
+            {
+              "name": "active_seconds",
+              "type": "int"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "learning_active_sessions",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "receipt_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "processed_seconds",
+              "type": "int"
+            },
+            {
+              "name": "last_report_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "learning_activity_cursors",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "activity_date",
+              "type": "date"
+            },
+            {
+              "name": "accounted_through",
+              "type": "datetime2"
+            }
+          ],
+          "name": "learning_activity_windows",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "amount_vnd",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "expires_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "order_code",
+              "type": "bigint"
+            },
+            {
+              "name": "order_info",
+              "type": "nvarchar"
+            },
+            {
+              "name": "package_type",
+              "type": "nvarchar"
+            },
+            {
+              "name": "paid_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "provider",
+              "type": "nvarchar"
+            },
+            {
+              "name": "provider_code",
+              "type": "nvarchar"
+            },
+            {
+              "name": "provider_description",
+              "type": "nvarchar"
+            },
+            {
+              "name": "provider_payment_link_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "provider_reference",
+              "type": "nvarchar"
+            },
+            {
+              "name": "provider_status",
+              "type": "nvarchar"
+            },
+            {
+              "name": "status",
+              "type": "nvarchar"
+            },
+            {
+              "name": "txn_ref",
+              "type": "nvarchar"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "catalog_version",
+              "type": "varchar"
+            },
+            {
+              "name": "entitlement_snapshot",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "premium_payments",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "topic_id",
+              "type": "bigint"
+            },
+            {
+              "name": "actor",
+              "type": "nvarchar"
+            },
+            {
+              "name": "action",
+              "type": "nvarchar"
+            },
+            {
+              "name": "topic_version",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "topic_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "int"
+            },
+            {
+              "name": "revision",
+              "type": "bigint"
+            }
+          ],
+          "name": "topic_revision",
+          "rows": 1,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "name_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "slug",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description",
+              "type": "nvarchar"
+            },
+            {
+              "name": "is_active",
+              "type": "bit"
+            },
+            {
+              "name": "topic_version",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "topics",
+          "rows": 5,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "activity_date",
+              "type": "date"
+            },
+            {
+              "name": "checked_in",
+              "type": "bit"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "goal_reached",
+              "type": "bit"
+            },
+            {
+              "name": "new_words_learned",
+              "type": "int"
+            },
+            {
+              "name": "study_minutes",
+              "type": "int"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "words_reviewed",
+              "type": "int"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "user_daily_activities",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        }
+      ],
+      "sha256": "8bb5477d192e5a507e21966ea2473327ecf97f11ffcd21ababe6c6914eed63b0"
+    },
+    {
+      "database": "tnenglish_auth",
+      "sql": "dbchangelog/bootstrap_20261210_v8/232_bootstrap_tnenglish_auth.sql",
+      "collation": "SQL_Latin1_General_CP1_CI_AS",
+      "tables": [
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "token_refresh",
+              "type": "nvarchar"
+            },
+            {
+              "name": "revoked",
+              "type": "bit"
+            },
+            {
+              "name": "expires_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "revoked_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "refresh_token",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "email",
+              "type": "nvarchar"
+            },
+            {
+              "name": "password_hash",
+              "type": "nvarchar"
+            },
+            {
+              "name": "user_name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "avatar_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "level",
+              "type": "smallint"
+            },
+            {
+              "name": "daily_goal_minutes",
+              "type": "int"
+            },
+            {
+              "name": "role",
+              "type": "nvarchar"
+            },
+            {
+              "name": "access_level",
+              "type": "nvarchar"
+            },
+            {
+              "name": "premium_started_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "premium_expires_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "last_login_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "deactivated_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "oauth_provider",
+              "type": "nvarchar"
+            },
+            {
+              "name": "oauth_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "email_verified",
+              "type": "bit"
+            },
+            {
+              "name": "display_name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "welcome_completed",
+              "type": "bit"
+            },
+            {
+              "name": "security_version",
+              "type": "bigint"
+            }
+          ],
+          "name": "users",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "name": "premium_grant_receipts",
+          "schema": "dbo",
+          "columns": [
+            {
+              "name": "grant_key",
+              "type": "varchar"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "package_type",
+              "type": "varchar"
+            },
+            {
+              "name": "granted_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "expires_at",
+              "type": "datetime2"
+            }
+          ],
+          "rows": 0,
+          "mode": "EMPTY"
+        }
+      ],
+      "sha256": "04ced13decaeb3e0b79096de51cfe29610ef081bbb63bceff3ee2177d133c50d"
+    },
+    {
+      "database": "tnenglish_listening",
+      "sql": "dbchangelog/bootstrap_20261210_v8/233_bootstrap_tnenglish_listening.sql",
+      "collation": "SQL_Latin1_General_CP1_CI_AS",
+      "tables": [
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "lesson_id",
+              "type": "bigint"
+            },
+            {
+              "name": "report_token",
+              "type": "varchar"
+            },
+            {
+              "name": "reviewer",
+              "type": "nvarchar"
+            },
+            {
+              "name": "note",
+              "type": "nvarchar"
+            },
+            {
+              "name": "reviewed_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "revoked_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "report_json",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "audio_quality_reviews",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dictation"
+        },
+        {
+          "columns": [
+            {
+              "name": "code",
+              "type": "nvarchar"
+            },
+            {
+              "name": "sort_order",
+              "type": "int"
+            },
+            {
+              "name": "name_vi",
+              "type": "nvarchar"
+            },
+            {
+              "name": "name_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description_vi",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "reference_url",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "cefr_levels",
+          "rows": 6,
+          "mode": "CATALOG",
+          "schema": "dictation"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "content_kind",
+              "type": "nvarchar"
+            },
+            {
+              "name": "content_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "actor",
+              "type": "nvarchar"
+            },
+            {
+              "name": "goal_codes",
+              "type": "nvarchar"
+            },
+            {
+              "name": "classification_version",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "content_classification_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dictation"
+        },
+        {
+          "columns": [
+            {
+              "name": "content_kind",
+              "type": "nvarchar"
+            },
+            {
+              "name": "content_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "level_basis",
+              "type": "nvarchar"
+            },
+            {
+              "name": "evidence",
+              "type": "nvarchar"
+            },
+            {
+              "name": "reviewed_level",
+              "type": "nvarchar"
+            },
+            {
+              "name": "classification_version",
+              "type": "bigint"
+            }
+          ],
+          "name": "content_classifications",
+          "rows": 0,
+          "mode": "CATALOG",
+          "schema": "dictation"
+        },
+        {
+          "columns": [
+            {
+              "name": "content_kind",
+              "type": "nvarchar"
+            },
+            {
+              "name": "content_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "goal_code",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "content_learning_goals",
+          "rows": 0,
+          "mode": "CATALOG",
+          "schema": "dictation"
+        },
+        {
+          "columns": [
+            {
+              "name": "lesson_id",
+              "type": "bigint"
+            },
+            {
+              "name": "topic_id",
+              "type": "bigint"
+            },
+            {
+              "name": "version",
+              "type": "bigint"
+            }
+          ],
+          "name": "dictation_lesson_topics",
+          "rows": 9,
+          "mode": "CATALOG",
+          "schema": "dictation"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "title",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description",
+              "type": "nvarchar"
+            },
+            {
+              "name": "youtube_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "audio_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "thumbnail_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "level",
+              "type": "nvarchar"
+            },
+            {
+              "name": "status",
+              "type": "nvarchar"
+            },
+            {
+              "name": "category_id",
+              "type": "bigint"
+            },
+            {
+              "name": "created_by",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "audio_quality_report",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "dictation_lessons",
+          "rows": 9,
+          "mode": "CATALOG",
+          "schema": "dictation"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "sentence_id",
+              "type": "bigint"
+            },
+            {
+              "name": "user_answer",
+              "type": "nvarchar"
+            },
+            {
+              "name": "accuracy",
+              "type": "float"
+            },
+            {
+              "name": "assisted",
+              "type": "bit"
+            },
+            {
+              "name": "completed_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "dictation_results",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dictation"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "int"
+            },
+            {
+              "name": "stt_base_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "stt_model",
+              "type": "nvarchar"
+            },
+            {
+              "name": "stt_api_key",
+              "type": "nvarchar"
+            },
+            {
+              "name": "forced_alignment_enabled",
+              "type": "bit"
+            },
+            {
+              "name": "ytdlp_cookies_file",
+              "type": "nvarchar"
+            },
+            {
+              "name": "ytdlp_cookies_from_browser",
+              "type": "nvarchar"
+            },
+            {
+              "name": "ytdlp_proxy",
+              "type": "nvarchar"
+            },
+            {
+              "name": "ytdlp_pot_provider_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "ytdlp_player_clients",
+              "type": "nvarchar"
+            },
+            {
+              "name": "ytdlp_force_ipv4",
+              "type": "bit"
+            },
+            {
+              "name": "ytdlp_sleep_requests",
+              "type": "float"
+            },
+            {
+              "name": "updated_by",
+              "type": "nvarchar"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "row_version",
+              "type": "int"
+            }
+          ],
+          "name": "dictation_runtime_settings",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dictation"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "lesson_id",
+              "type": "bigint"
+            },
+            {
+              "name": "order_index",
+              "type": "int"
+            },
+            {
+              "name": "start_time",
+              "type": "float"
+            },
+            {
+              "name": "end_time",
+              "type": "float"
+            },
+            {
+              "name": "audio_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "transcript",
+              "type": "nvarchar"
+            },
+            {
+              "name": "word_timings",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "dictation_sentences",
+          "rows": 144,
+          "mode": "CATALOG",
+          "schema": "dictation"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "actor_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "action",
+              "type": "nvarchar"
+            },
+            {
+              "name": "detail",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "dictation_settings_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dictation"
+        },
+        {
+          "columns": [
+            {
+              "name": "code",
+              "type": "nvarchar"
+            },
+            {
+              "name": "sort_order",
+              "type": "int"
+            },
+            {
+              "name": "name_vi",
+              "type": "nvarchar"
+            },
+            {
+              "name": "name_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description_vi",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description_en",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "learning_goals",
+          "rows": 5,
+          "mode": "CATALOG",
+          "schema": "dictation"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "topic_id",
+              "type": "bigint"
+            },
+            {
+              "name": "actor",
+              "type": "nvarchar"
+            },
+            {
+              "name": "action",
+              "type": "nvarchar"
+            },
+            {
+              "name": "topic_version",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "module_topic_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dictation"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "name_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "slug",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description",
+              "type": "nvarchar"
+            },
+            {
+              "name": "is_active",
+              "type": "bit"
+            },
+            {
+              "name": "topic_version",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "module_topics",
+          "rows": 4,
+          "mode": "CATALOG",
+          "schema": "dictation"
+        },
+        {
+          "columns": [
+            {
+              "name": "module",
+              "type": "varchar"
+            },
+            {
+              "name": "lesson_id",
+              "type": "bigint"
+            },
+            {
+              "name": "version_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "linked_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "practice_content_links",
+          "rows": 18,
+          "mode": "CATALOG",
+          "schema": "dictation"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "int"
+            }
+          ],
+          "name": "practice_content_mutex",
+          "rows": 1,
+          "mode": "SANITIZED",
+          "schema": "dictation"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "content_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "version_number",
+              "type": "bigint"
+            },
+            {
+              "name": "fingerprint",
+              "type": "varchar"
+            },
+            {
+              "name": "audio_sha256",
+              "type": "varchar"
+            },
+            {
+              "name": "payload",
+              "type": "nvarchar"
+            },
+            {
+              "name": "origin_module",
+              "type": "varchar"
+            },
+            {
+              "name": "origin_lesson_id",
+              "type": "bigint"
+            },
+            {
+              "name": "created_by",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "practice_content_versions",
+          "rows": 9,
+          "mode": "CATALOG",
+          "schema": "dictation"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "int"
+            },
+            {
+              "name": "revision",
+              "type": "bigint"
+            },
+            {
+              "name": "last_success",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "topic_sync_state",
+          "rows": 1,
+          "mode": "CATALOG",
+          "schema": "dictation"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "name_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "slug",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description",
+              "type": "nvarchar"
+            },
+            {
+              "name": "is_active",
+              "type": "bit"
+            },
+            {
+              "name": "topic_version",
+              "type": "bigint"
+            }
+          ],
+          "name": "topics",
+          "rows": 1,
+          "mode": "CATALOG",
+          "schema": "dictation"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "lesson_id",
+              "type": "bigint"
+            },
+            {
+              "name": "report_token",
+              "type": "varchar"
+            },
+            {
+              "name": "reviewer",
+              "type": "nvarchar"
+            },
+            {
+              "name": "note",
+              "type": "nvarchar"
+            },
+            {
+              "name": "reviewed_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "revoked_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "report_json",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "audio_quality_reviews",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "code",
+              "type": "nvarchar"
+            },
+            {
+              "name": "sort_order",
+              "type": "int"
+            },
+            {
+              "name": "name_vi",
+              "type": "nvarchar"
+            },
+            {
+              "name": "name_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description_vi",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "reference_url",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "cefr_levels",
+          "rows": 6,
+          "mode": "CATALOG",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "content_kind",
+              "type": "nvarchar"
+            },
+            {
+              "name": "content_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "actor",
+              "type": "nvarchar"
+            },
+            {
+              "name": "goal_codes",
+              "type": "nvarchar"
+            },
+            {
+              "name": "classification_version",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "content_classification_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "content_kind",
+              "type": "nvarchar"
+            },
+            {
+              "name": "content_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "level_basis",
+              "type": "nvarchar"
+            },
+            {
+              "name": "evidence",
+              "type": "nvarchar"
+            },
+            {
+              "name": "reviewed_level",
+              "type": "nvarchar"
+            },
+            {
+              "name": "classification_version",
+              "type": "bigint"
+            }
+          ],
+          "name": "content_classifications",
+          "rows": 0,
+          "mode": "CATALOG",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "content_kind",
+              "type": "nvarchar"
+            },
+            {
+              "name": "content_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "goal_code",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "content_learning_goals",
+          "rows": 0,
+          "mode": "CATALOG",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "code",
+              "type": "nvarchar"
+            },
+            {
+              "name": "sort_order",
+              "type": "int"
+            },
+            {
+              "name": "name_vi",
+              "type": "nvarchar"
+            },
+            {
+              "name": "name_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description_vi",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description_en",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "learning_goals",
+          "rows": 5,
+          "mode": "CATALOG",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "topic_id",
+              "type": "bigint"
+            },
+            {
+              "name": "actor",
+              "type": "nvarchar"
+            },
+            {
+              "name": "action",
+              "type": "nvarchar"
+            },
+            {
+              "name": "topic_version",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "module_topic_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "name_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "slug",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description",
+              "type": "nvarchar"
+            },
+            {
+              "name": "is_active",
+              "type": "bit"
+            },
+            {
+              "name": "topic_version",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "module_topics",
+          "rows": 3,
+          "mode": "CATALOG",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "title",
+              "type": "nvarchar"
+            },
+            {
+              "name": "source_kind",
+              "type": "varchar"
+            },
+            {
+              "name": "youtube_id",
+              "type": "varchar"
+            },
+            {
+              "name": "state",
+              "type": "varchar"
+            },
+            {
+              "name": "source_name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "source_type",
+              "type": "varchar"
+            },
+            {
+              "name": "source_bytes",
+              "type": "bigint"
+            },
+            {
+              "name": "storage_bytes",
+              "type": "bigint"
+            },
+            {
+              "name": "duration_seconds",
+              "type": "float"
+            },
+            {
+              "name": "version",
+              "type": "int"
+            },
+            {
+              "name": "revision",
+              "type": "bigint"
+            },
+            {
+              "name": "error_code",
+              "type": "varchar"
+            },
+            {
+              "name": "lease_token",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "lease_until",
+              "type": "datetime2"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "cover_name",
+              "type": "varchar"
+            },
+            {
+              "name": "cover_auto_attempted",
+              "type": "bit"
+            }
+          ],
+          "name": "personal_media",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "media_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "version",
+              "type": "int"
+            },
+            {
+              "name": "sentence_index",
+              "type": "int"
+            },
+            {
+              "name": "mode",
+              "type": "varchar"
+            },
+            {
+              "name": "state",
+              "type": "varchar"
+            },
+            {
+              "name": "answer",
+              "type": "nvarchar"
+            },
+            {
+              "name": "scorer",
+              "type": "varchar"
+            },
+            {
+              "name": "audio_name",
+              "type": "varchar"
+            },
+            {
+              "name": "result_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "personal_media_attempts",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "operation_key",
+              "type": "varchar"
+            },
+            {
+              "name": "action",
+              "type": "varchar"
+            },
+            {
+              "name": "body_hash",
+              "type": "char"
+            },
+            {
+              "name": "receipt_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "media_id",
+              "type": "uniqueidentifier"
+            }
+          ],
+          "name": "personal_media_operations",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "media_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "version",
+              "type": "int"
+            },
+            {
+              "name": "mode",
+              "type": "varchar"
+            },
+            {
+              "name": "sentence_index",
+              "type": "int"
+            },
+            {
+              "name": "completed_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "personal_media_progress",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "token_hash",
+              "type": "char"
+            },
+            {
+              "name": "media_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "asset",
+              "type": "varchar"
+            },
+            {
+              "name": "expires_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "personal_media_tickets",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "media_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "month_utc",
+              "type": "char"
+            },
+            {
+              "name": "seconds",
+              "type": "int"
+            },
+            {
+              "name": "state",
+              "type": "varchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "personal_media_usage",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "media_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "version",
+              "type": "int"
+            },
+            {
+              "name": "sentences_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "origin",
+              "type": "varchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "personal_media_versions",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "accuracy_score",
+              "type": "float"
+            },
+            {
+              "name": "audio_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "completeness_score",
+              "type": "float"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "duration_ms",
+              "type": "int"
+            },
+            {
+              "name": "error_message",
+              "type": "nvarchar"
+            },
+            {
+              "name": "fluency_score",
+              "type": "float"
+            },
+            {
+              "name": "lesson_id",
+              "type": "bigint"
+            },
+            {
+              "name": "mime_type",
+              "type": "nvarchar"
+            },
+            {
+              "name": "prosody_score",
+              "type": "float"
+            },
+            {
+              "name": "scored_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "scorer",
+              "type": "nvarchar"
+            },
+            {
+              "name": "sentence_id",
+              "type": "bigint"
+            },
+            {
+              "name": "status",
+              "type": "nvarchar"
+            },
+            {
+              "name": "transcribed_text",
+              "type": "nvarchar"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "word_details",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "shadowing_attempts",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "lesson_id",
+              "type": "bigint"
+            },
+            {
+              "name": "actor",
+              "type": "nvarchar"
+            },
+            {
+              "name": "action",
+              "type": "nvarchar"
+            },
+            {
+              "name": "content_version",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "shadowing_catalog_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "title",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description",
+              "type": "nvarchar"
+            },
+            {
+              "name": "youtube_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "audio_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "thumbnail_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "level",
+              "type": "nvarchar"
+            },
+            {
+              "name": "status",
+              "type": "nvarchar"
+            },
+            {
+              "name": "topic_id",
+              "type": "bigint"
+            },
+            {
+              "name": "content_version",
+              "type": "bigint"
+            },
+            {
+              "name": "source_dictation_id",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "error_message",
+              "type": "nvarchar"
+            },
+            {
+              "name": "audio_quality_report",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "shadowing_lessons",
+          "rows": 9,
+          "mode": "CATALOG",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "int"
+            },
+            {
+              "name": "azure_region",
+              "type": "nvarchar"
+            },
+            {
+              "name": "azure_speech_key",
+              "type": "nvarchar"
+            },
+            {
+              "name": "stt_base_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "stt_model",
+              "type": "nvarchar"
+            },
+            {
+              "name": "stt_api_key",
+              "type": "nvarchar"
+            },
+            {
+              "name": "forced_alignment_enabled",
+              "type": "bit"
+            },
+            {
+              "name": "ytdlp_cookies_file",
+              "type": "nvarchar"
+            },
+            {
+              "name": "ytdlp_cookies_from_browser",
+              "type": "nvarchar"
+            },
+            {
+              "name": "ytdlp_proxy",
+              "type": "nvarchar"
+            },
+            {
+              "name": "ytdlp_pot_provider_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "ytdlp_force_ipv4",
+              "type": "bit"
+            },
+            {
+              "name": "updated_by",
+              "type": "nvarchar"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "row_version",
+              "type": "int"
+            }
+          ],
+          "name": "shadowing_runtime_settings",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "lesson_id",
+              "type": "bigint"
+            },
+            {
+              "name": "order_index",
+              "type": "int"
+            },
+            {
+              "name": "start_time",
+              "type": "float"
+            },
+            {
+              "name": "end_time",
+              "type": "float"
+            },
+            {
+              "name": "audio_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "transcript",
+              "type": "nvarchar"
+            },
+            {
+              "name": "word_timings",
+              "type": "nvarchar"
+            },
+            {
+              "name": "archived",
+              "type": "bit"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "shadowing_sentences",
+          "rows": 144,
+          "mode": "CATALOG",
+          "schema": "shadowing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "actor_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "action",
+              "type": "nvarchar"
+            },
+            {
+              "name": "detail",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "shadowing_settings_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "shadowing"
+        },
+        {
+          "name": "scoring_usage",
+          "schema": "shadowing",
+          "columns": [
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "source",
+              "type": "varchar"
+            },
+            {
+              "name": "operation_id",
+              "type": "varchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            }
+          ],
+          "rows": 0,
+          "mode": "EMPTY"
+        }
+      ],
+      "sha256": "d7d2dcfa00b121dffaef24b4cac2f693c2e640aa058bb3f20b6604d32c0eed1f"
+    },
+    {
+      "database": "tnenglish_vocabulary",
+      "sql": "dbchangelog/bootstrap_20261210_v8/234_bootstrap_tnenglish_vocabulary.sql",
+      "collation": "SQL_Latin1_General_CP1_CI_AS",
+      "tables": [
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "slug",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description",
+              "type": "nvarchar"
+            },
+            {
+              "name": "display_order",
+              "type": "int"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "categories",
+          "rows": 8,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "code",
+              "type": "nvarchar"
+            },
+            {
+              "name": "sort_order",
+              "type": "int"
+            },
+            {
+              "name": "name_vi",
+              "type": "nvarchar"
+            },
+            {
+              "name": "name_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description_vi",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "reference_url",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "cefr_levels",
+          "rows": 6,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "content_kind",
+              "type": "nvarchar"
+            },
+            {
+              "name": "content_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "actor",
+              "type": "nvarchar"
+            },
+            {
+              "name": "goal_codes",
+              "type": "nvarchar"
+            },
+            {
+              "name": "classification_version",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "content_classification_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "content_kind",
+              "type": "nvarchar"
+            },
+            {
+              "name": "content_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "level_basis",
+              "type": "nvarchar"
+            },
+            {
+              "name": "evidence",
+              "type": "nvarchar"
+            },
+            {
+              "name": "reviewed_level",
+              "type": "nvarchar"
+            },
+            {
+              "name": "classification_version",
+              "type": "bigint"
+            }
+          ],
+          "name": "content_classifications",
+          "rows": 8,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "content_kind",
+              "type": "nvarchar"
+            },
+            {
+              "name": "content_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "goal_code",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "content_learning_goals",
+          "rows": 9,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "code",
+              "type": "nvarchar"
+            },
+            {
+              "name": "sort_order",
+              "type": "int"
+            },
+            {
+              "name": "name_vi",
+              "type": "nvarchar"
+            },
+            {
+              "name": "name_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description_vi",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description_en",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "learning_goals",
+          "rows": 5,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "topic_id",
+              "type": "bigint"
+            },
+            {
+              "name": "actor",
+              "type": "nvarchar"
+            },
+            {
+              "name": "action",
+              "type": "nvarchar"
+            },
+            {
+              "name": "topic_version",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "module_topic_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "name_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "slug",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description",
+              "type": "nvarchar"
+            },
+            {
+              "name": "is_active",
+              "type": "bit"
+            },
+            {
+              "name": "topic_version",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "module_topics",
+          "rows": 2,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "int"
+            },
+            {
+              "name": "revision",
+              "type": "bigint"
+            },
+            {
+              "name": "last_success",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "topic_sync_state",
+          "rows": 1,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "name_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "slug",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description",
+              "type": "nvarchar"
+            },
+            {
+              "name": "is_active",
+              "type": "bit"
+            },
+            {
+              "name": "topic_version",
+              "type": "bigint"
+            }
+          ],
+          "name": "topics",
+          "rows": 1,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "word",
+              "type": "nvarchar"
+            },
+            {
+              "name": "word_normalized",
+              "type": "nvarchar"
+            },
+            {
+              "name": "meaning",
+              "type": "nvarchar"
+            },
+            {
+              "name": "pronunciation",
+              "type": "nvarchar"
+            },
+            {
+              "name": "part_of_speech",
+              "type": "nvarchar"
+            },
+            {
+              "name": "audio_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "note",
+              "type": "nvarchar"
+            },
+            {
+              "name": "context_sentence",
+              "type": "nvarchar"
+            },
+            {
+              "name": "source",
+              "type": "nvarchar"
+            },
+            {
+              "name": "source_ref",
+              "type": "nvarchar"
+            },
+            {
+              "name": "vocabulary_id",
+              "type": "bigint"
+            },
+            {
+              "name": "mastered",
+              "type": "bit"
+            },
+            {
+              "name": "review_count",
+              "type": "int"
+            },
+            {
+              "name": "correct_streak",
+              "type": "int"
+            },
+            {
+              "name": "last_reviewed_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "image_url",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "user_saved_words",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "vocabulary_id",
+              "type": "bigint"
+            },
+            {
+              "name": "status",
+              "type": "nvarchar"
+            },
+            {
+              "name": "ease_factor",
+              "type": "float"
+            },
+            {
+              "name": "interval_days",
+              "type": "int"
+            },
+            {
+              "name": "repetitions",
+              "type": "int"
+            },
+            {
+              "name": "last_reviewed_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "next_review_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "total_correct",
+              "type": "int"
+            },
+            {
+              "name": "total_incorrect",
+              "type": "int"
+            },
+            {
+              "name": "scheduler_version",
+              "type": "nvarchar"
+            },
+            {
+              "name": "revision",
+              "type": "int"
+            },
+            {
+              "name": "successful_days",
+              "type": "int"
+            },
+            {
+              "name": "last_scheduled_on",
+              "type": "date"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "user_vocabulary_progress",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "set_id",
+              "type": "bigint"
+            },
+            {
+              "name": "word_id",
+              "type": "bigint"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "user_word_set_members",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "request_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description",
+              "type": "nvarchar"
+            },
+            {
+              "name": "share_token",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "user_word_sets",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "word",
+              "type": "nvarchar"
+            },
+            {
+              "name": "meaning",
+              "type": "nvarchar"
+            },
+            {
+              "name": "pronunciation",
+              "type": "nvarchar"
+            },
+            {
+              "name": "example_sentence",
+              "type": "nvarchar"
+            },
+            {
+              "name": "audio_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "image_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "part_of_speech",
+              "type": "nvarchar"
+            },
+            {
+              "name": "level",
+              "type": "nvarchar"
+            },
+            {
+              "name": "word_set_id",
+              "type": "bigint"
+            },
+            {
+              "name": "pronunciation_us",
+              "type": "nvarchar"
+            },
+            {
+              "name": "pronunciation_uk",
+              "type": "nvarchar"
+            },
+            {
+              "name": "audio_us_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "audio_uk_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "example_translation",
+              "type": "nvarchar"
+            },
+            {
+              "name": "example_audio_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "definition_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "accepted_answers",
+              "type": "nvarchar"
+            },
+            {
+              "name": "cloze_spans",
+              "type": "nvarchar"
+            },
+            {
+              "name": "content_version",
+              "type": "int"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "vocabularies",
+          "rows": 8223,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "vocabulary_category_id",
+              "type": "bigint"
+            },
+            {
+              "name": "source_database",
+              "type": "nvarchar"
+            },
+            {
+              "name": "source_category_id",
+              "type": "bigint"
+            },
+            {
+              "name": "note",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "vocabulary_category_source_map",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "collection_id",
+              "type": "bigint"
+            },
+            {
+              "name": "topic_id",
+              "type": "bigint"
+            }
+          ],
+          "name": "vocabulary_collection_topics",
+          "rows": 1,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "varchar"
+            },
+            {
+              "name": "owner_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "word_set_id",
+              "type": "bigint"
+            },
+            {
+              "name": "request_key",
+              "type": "varchar"
+            },
+            {
+              "name": "request_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "status",
+              "type": "varchar"
+            },
+            {
+              "name": "failure_code",
+              "type": "varchar"
+            },
+            {
+              "name": "exercise_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "state_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "revision",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "expires_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "vocabulary_context_reading",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "int"
+            }
+          ],
+          "name": "vocabulary_context_reading_guard",
+          "rows": 1,
+          "mode": "SANITIZED",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "int"
+            },
+            {
+              "name": "enabled",
+              "type": "bit"
+            },
+            {
+              "name": "base_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "model",
+              "type": "nvarchar"
+            },
+            {
+              "name": "api_key",
+              "type": "nvarchar"
+            },
+            {
+              "name": "source",
+              "type": "nvarchar"
+            },
+            {
+              "name": "credential_source",
+              "type": "varchar"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "vocabulary_context_reading_settings",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "asset_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "storage_key",
+              "type": "nvarchar"
+            },
+            {
+              "name": "content_type",
+              "type": "nvarchar"
+            },
+            {
+              "name": "byte_size",
+              "type": "bigint"
+            },
+            {
+              "name": "checksum_sha256",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "vocabulary_media_assets",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "event_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "event_type",
+              "type": "nvarchar"
+            },
+            {
+              "name": "schema_version",
+              "type": "int"
+            },
+            {
+              "name": "aggregate_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "payload",
+              "type": "nvarchar"
+            },
+            {
+              "name": "occurred_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "published_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "attempts",
+              "type": "int"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "vocabulary_outbox",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "client_event_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "session_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "payload_hash",
+              "type": "nvarchar"
+            },
+            {
+              "name": "kind",
+              "type": "nvarchar"
+            },
+            {
+              "name": "receipt",
+              "type": "nvarchar"
+            },
+            {
+              "name": "accepted_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "vocabulary_practice_events",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "source",
+              "type": "nvarchar"
+            },
+            {
+              "name": "source_id",
+              "type": "bigint"
+            },
+            {
+              "name": "intent",
+              "type": "nvarchar"
+            },
+            {
+              "name": "mode",
+              "type": "nvarchar"
+            },
+            {
+              "name": "status",
+              "type": "nvarchar"
+            },
+            {
+              "name": "revision",
+              "type": "int"
+            },
+            {
+              "name": "seed",
+              "type": "bigint"
+            },
+            {
+              "name": "scheduler_version",
+              "type": "nvarchar"
+            },
+            {
+              "name": "expires_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "summary_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "reinforcement_count",
+              "type": "int"
+            }
+          ],
+          "name": "vocabulary_practice_sessions",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "event_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "vocabulary_id",
+              "type": "bigint"
+            },
+            {
+              "name": "session_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "quality",
+              "type": "int"
+            },
+            {
+              "name": "scheduler_version",
+              "type": "nvarchar"
+            },
+            {
+              "name": "previous_status",
+              "type": "nvarchar"
+            },
+            {
+              "name": "next_status",
+              "type": "nvarchar"
+            },
+            {
+              "name": "previous_ease",
+              "type": "float"
+            },
+            {
+              "name": "next_ease",
+              "type": "float"
+            },
+            {
+              "name": "previous_interval",
+              "type": "int"
+            },
+            {
+              "name": "next_interval",
+              "type": "int"
+            },
+            {
+              "name": "accepted_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "vocabulary_review_logs",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "occurrence_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "session_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "vocabulary_id",
+              "type": "bigint"
+            },
+            {
+              "name": "queue_position",
+              "type": "int"
+            },
+            {
+              "name": "state",
+              "type": "nvarchar"
+            },
+            {
+              "name": "exposure_count",
+              "type": "int"
+            },
+            {
+              "name": "expected_progress_revision",
+              "type": "int"
+            },
+            {
+              "name": "prompt_word",
+              "type": "nvarchar"
+            },
+            {
+              "name": "prompt_meaning",
+              "type": "nvarchar"
+            },
+            {
+              "name": "prompt_ipa",
+              "type": "nvarchar"
+            },
+            {
+              "name": "prompt_example",
+              "type": "nvarchar"
+            },
+            {
+              "name": "prompt_image",
+              "type": "nvarchar"
+            },
+            {
+              "name": "prompt_audio",
+              "type": "nvarchar"
+            },
+            {
+              "name": "premium",
+              "type": "bit"
+            },
+            {
+              "name": "published",
+              "type": "bit"
+            },
+            {
+              "name": "pinned_ease_factor",
+              "type": "float"
+            },
+            {
+              "name": "pinned_interval_days",
+              "type": "int"
+            },
+            {
+              "name": "pinned_repetitions",
+              "type": "int"
+            },
+            {
+              "name": "pinned_status",
+              "type": "nvarchar"
+            },
+            {
+              "name": "pinned_next_review_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "preview_as_of",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "item_mode",
+              "type": "nvarchar"
+            },
+            {
+              "name": "cloze_prompt",
+              "type": "nvarchar"
+            },
+            {
+              "name": "check_outcome",
+              "type": "nvarchar"
+            },
+            {
+              "name": "user_answer",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "vocabulary_session_items",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "vocabulary_set_id",
+              "type": "bigint"
+            },
+            {
+              "name": "category_id",
+              "type": "bigint"
+            }
+          ],
+          "name": "vocabulary_set_categories",
+          "rows": 8,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "slug",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description",
+              "type": "nvarchar"
+            },
+            {
+              "name": "thumbnail_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "level",
+              "type": "nvarchar"
+            },
+            {
+              "name": "access_level",
+              "type": "nvarchar"
+            },
+            {
+              "name": "display_order",
+              "type": "int"
+            },
+            {
+              "name": "is_published",
+              "type": "bit"
+            },
+            {
+              "name": "grouping_mode",
+              "type": "nvarchar"
+            },
+            {
+              "name": "content_version",
+              "type": "int"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "vocabulary_sets",
+          "rows": 8,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description",
+              "type": "nvarchar"
+            },
+            {
+              "name": "vocabulary_set_id",
+              "type": "bigint"
+            },
+            {
+              "name": "display_order",
+              "type": "int"
+            },
+            {
+              "name": "group_key",
+              "type": "nvarchar"
+            },
+            {
+              "name": "group_label",
+              "type": "nvarchar"
+            },
+            {
+              "name": "group_sort_order",
+              "type": "int"
+            },
+            {
+              "name": "cefr_level",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "word_sets",
+          "rows": 443,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "name": "word_lookup_usage",
+          "schema": "dbo",
+          "columns": [
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "request_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "body_hash",
+              "type": "varchar"
+            },
+            {
+              "name": "period_key",
+              "type": "date"
+            },
+            {
+              "name": "state",
+              "type": "varchar"
+            },
+            {
+              "name": "result_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            }
+          ],
+          "rows": 0,
+          "mode": "EMPTY"
+        },
+        {
+          "name": "word_lookup_tracking",
+          "schema": "dbo",
+          "columns": [
+            {
+              "name": "id",
+              "type": "int"
+            },
+            {
+              "name": "complete_from",
+              "type": "date"
+            },
+            {
+              "name": "installed_at",
+              "type": "datetime2"
+            }
+          ],
+          "rows": 1,
+          "mode": "SEED"
+        }
+      ],
+      "sha256": "d534db33911c3926642869f724dbd96e1ee78309f6e1ea52d47010d6548e6cce"
+    },
+    {
+      "database": "tnenglish_speaking",
+      "sql": "dbchangelog/bootstrap_20261210_v8/235_bootstrap_tnenglish_speaking.sql",
+      "collation": "SQL_Latin1_General_CP1_CI_AS",
+      "tables": [
+        {
+          "columns": [
+            {
+              "name": "code",
+              "type": "nvarchar"
+            },
+            {
+              "name": "sort_order",
+              "type": "int"
+            },
+            {
+              "name": "name_vi",
+              "type": "nvarchar"
+            },
+            {
+              "name": "name_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description_vi",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "reference_url",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "cefr_levels",
+          "rows": 6,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "content_kind",
+              "type": "nvarchar"
+            },
+            {
+              "name": "content_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "actor",
+              "type": "nvarchar"
+            },
+            {
+              "name": "goal_codes",
+              "type": "nvarchar"
+            },
+            {
+              "name": "classification_version",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "content_classification_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "content_kind",
+              "type": "nvarchar"
+            },
+            {
+              "name": "content_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "level_basis",
+              "type": "nvarchar"
+            },
+            {
+              "name": "evidence",
+              "type": "nvarchar"
+            },
+            {
+              "name": "reviewed_level",
+              "type": "nvarchar"
+            },
+            {
+              "name": "classification_version",
+              "type": "bigint"
+            }
+          ],
+          "name": "content_classifications",
+          "rows": 8,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "content_kind",
+              "type": "nvarchar"
+            },
+            {
+              "name": "content_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "goal_code",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "content_learning_goals",
+          "rows": 11,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "code",
+              "type": "nvarchar"
+            },
+            {
+              "name": "sort_order",
+              "type": "int"
+            },
+            {
+              "name": "name_vi",
+              "type": "nvarchar"
+            },
+            {
+              "name": "name_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description_vi",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description_en",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "learning_goals",
+          "rows": 5,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "topic_id",
+              "type": "bigint"
+            },
+            {
+              "name": "actor",
+              "type": "nvarchar"
+            },
+            {
+              "name": "action",
+              "type": "nvarchar"
+            },
+            {
+              "name": "topic_version",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "module_topic_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "name_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "slug",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description",
+              "type": "nvarchar"
+            },
+            {
+              "name": "is_active",
+              "type": "bit"
+            },
+            {
+              "name": "topic_version",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetimeoffset"
+            }
+          ],
+          "name": "module_topics",
+          "rows": 5,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "session_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "reserved_until",
+              "type": "datetime2"
+            }
+          ],
+          "name": "speaking_active_slots",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "actor_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "action",
+              "type": "nvarchar"
+            },
+            {
+              "name": "target_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "detail",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "speaking_admin_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "session_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "request_key",
+              "type": "nvarchar"
+            },
+            {
+              "name": "body_hash",
+              "type": "nvarchar"
+            },
+            {
+              "name": "status",
+              "type": "nvarchar"
+            },
+            {
+              "name": "claim_token",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "lease_until",
+              "type": "datetime2"
+            },
+            {
+              "name": "user_turn_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "assistant_turn_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "response_version",
+              "type": "int"
+            }
+          ],
+          "name": "speaking_answer_claims",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "session_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "status",
+              "type": "nvarchar"
+            },
+            {
+              "name": "provider",
+              "type": "nvarchar"
+            },
+            {
+              "name": "model_name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "expires_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "resume_handle",
+              "type": "nvarchar"
+            },
+            {
+              "name": "last_activity_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "worker_id",
+              "type": "uniqueidentifier"
+            }
+          ],
+          "name": "speaking_connections",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "connection_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "client_event_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "sequence_no",
+              "type": "int"
+            },
+            {
+              "name": "event_type",
+              "type": "nvarchar"
+            },
+            {
+              "name": "content_hash",
+              "type": "nvarchar"
+            },
+            {
+              "name": "accepted_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "speaking_event_receipts",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "session_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "transcript_revision",
+              "type": "int"
+            },
+            {
+              "name": "status",
+              "type": "nvarchar"
+            },
+            {
+              "name": "attempts",
+              "type": "int"
+            },
+            {
+              "name": "next_attempt_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "last_error",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "claim_token",
+              "type": "uniqueidentifier"
+            }
+          ],
+          "name": "speaking_outbox",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "session_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "calls",
+              "type": "int"
+            }
+          ],
+          "name": "speaking_provider_ledger",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "session_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "transcript_revision",
+              "type": "int"
+            },
+            {
+              "name": "rubric_version",
+              "type": "nvarchar"
+            },
+            {
+              "name": "status",
+              "type": "nvarchar"
+            },
+            {
+              "name": "completeness",
+              "type": "nvarchar"
+            },
+            {
+              "name": "evidence_sufficient",
+              "type": "bit"
+            },
+            {
+              "name": "summary_text",
+              "type": "nvarchar"
+            },
+            {
+              "name": "body_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "practice_score",
+              "type": "int"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "speaking_reports",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "session_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "period_key",
+              "type": "nvarchar"
+            },
+            {
+              "name": "reserved_seconds",
+              "type": "int"
+            },
+            {
+              "name": "settled_seconds",
+              "type": "int"
+            },
+            {
+              "name": "state",
+              "type": "nvarchar"
+            },
+            {
+              "name": "policy_version",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "speaking_reservations",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "int"
+            },
+            {
+              "name": "catalog_enabled",
+              "type": "bit"
+            },
+            {
+              "name": "new_sessions_enabled",
+              "type": "bit"
+            },
+            {
+              "name": "realtime_enabled",
+              "type": "bit"
+            },
+            {
+              "name": "webrtc_enabled",
+              "type": "bit"
+            },
+            {
+              "name": "turn_based_enabled",
+              "type": "bit"
+            },
+            {
+              "name": "reports_enabled",
+              "type": "bit"
+            },
+            {
+              "name": "topic_speaking_enabled",
+              "type": "bit"
+            },
+            {
+              "name": "free_talk_enabled",
+              "type": "bit"
+            },
+            {
+              "name": "numeric_rubric_enabled",
+              "type": "bit"
+            },
+            {
+              "name": "live_objective_eval_enabled",
+              "type": "bit"
+            },
+            {
+              "name": "daily_quota_seconds",
+              "type": "int"
+            },
+            {
+              "name": "retention_days",
+              "type": "int"
+            },
+            {
+              "name": "default_voice",
+              "type": "nvarchar"
+            },
+            {
+              "name": "updated_by",
+              "type": "nvarchar"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "row_version",
+              "type": "int"
+            },
+            {
+              "name": "text_base_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "text_model",
+              "type": "nvarchar"
+            },
+            {
+              "name": "text_api_key",
+              "type": "nvarchar"
+            },
+            {
+              "name": "realtime_base_url",
+              "type": "nvarchar"
+            },
+            {
+              "name": "realtime_model",
+              "type": "nvarchar"
+            },
+            {
+              "name": "realtime_api_key",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "speaking_runtime_settings",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "scenario_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "version_no",
+              "type": "int"
+            },
+            {
+              "name": "level",
+              "type": "nvarchar"
+            },
+            {
+              "name": "title",
+              "type": "nvarchar"
+            },
+            {
+              "name": "summary",
+              "type": "nvarchar"
+            },
+            {
+              "name": "learner_role",
+              "type": "nvarchar"
+            },
+            {
+              "name": "partner_role",
+              "type": "nvarchar"
+            },
+            {
+              "name": "background",
+              "type": "nvarchar"
+            },
+            {
+              "name": "opening",
+              "type": "nvarchar"
+            },
+            {
+              "name": "goals_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "topic_ids_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "prompt_version",
+              "type": "nvarchar"
+            },
+            {
+              "name": "published_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "content_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "lesson_mode",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "speaking_scenario_versions",
+          "rows": 8,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "slug",
+              "type": "nvarchar"
+            },
+            {
+              "name": "status",
+              "type": "nvarchar"
+            },
+            {
+              "name": "level",
+              "type": "nvarchar"
+            },
+            {
+              "name": "title",
+              "type": "nvarchar"
+            },
+            {
+              "name": "summary",
+              "type": "nvarchar"
+            },
+            {
+              "name": "learner_role",
+              "type": "nvarchar"
+            },
+            {
+              "name": "partner_role",
+              "type": "nvarchar"
+            },
+            {
+              "name": "background",
+              "type": "nvarchar"
+            },
+            {
+              "name": "opening",
+              "type": "nvarchar"
+            },
+            {
+              "name": "goals_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "topic_ids_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "published_version",
+              "type": "int"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "content_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "draft_revision",
+              "type": "int"
+            },
+            {
+              "name": "published_revision",
+              "type": "int"
+            },
+            {
+              "name": "lesson_mode",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "speaking_scenarios",
+          "rows": 8,
+          "mode": "CATALOG",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "scenario_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "scenario_version",
+              "type": "int"
+            },
+            {
+              "name": "snapshot_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "level",
+              "type": "nvarchar"
+            },
+            {
+              "name": "support_mode",
+              "type": "nvarchar"
+            },
+            {
+              "name": "planned_seconds",
+              "type": "int"
+            },
+            {
+              "name": "mode",
+              "type": "nvarchar"
+            },
+            {
+              "name": "status",
+              "type": "nvarchar"
+            },
+            {
+              "name": "conversation_version",
+              "type": "int"
+            },
+            {
+              "name": "transcript_revision",
+              "type": "int"
+            },
+            {
+              "name": "deadline_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "started_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "finished_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "end_reason",
+              "type": "nvarchar"
+            },
+            {
+              "name": "completeness",
+              "type": "nvarchar"
+            },
+            {
+              "name": "consent_version",
+              "type": "nvarchar"
+            },
+            {
+              "name": "age_confirmed",
+              "type": "bit"
+            },
+            {
+              "name": "idempotency_key",
+              "type": "nvarchar"
+            },
+            {
+              "name": "row_version",
+              "type": "int"
+            },
+            {
+              "name": "deleted_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "provider_calls",
+              "type": "int"
+            },
+            {
+              "name": "hint_count",
+              "type": "int"
+            },
+            {
+              "name": "last_hint_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "purpose",
+              "type": "nvarchar"
+            },
+            {
+              "name": "lesson_mode",
+              "type": "nvarchar"
+            },
+            {
+              "name": "current_question_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "voice_name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "purged_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "speaking_sessions",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "session_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "request_key",
+              "type": "nvarchar"
+            },
+            {
+              "name": "body_hash",
+              "type": "nvarchar"
+            },
+            {
+              "name": "status",
+              "type": "nvarchar"
+            },
+            {
+              "name": "claim_token",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "lease_until",
+              "type": "datetime2"
+            },
+            {
+              "name": "transcript",
+              "type": "nvarchar"
+            },
+            {
+              "name": "consumed_key",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "speaking_transcriptions",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "session_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "turn_order",
+              "type": "int"
+            },
+            {
+              "name": "role",
+              "type": "nvarchar"
+            },
+            {
+              "name": "input_mode",
+              "type": "nvarchar"
+            },
+            {
+              "name": "raw_text",
+              "type": "nvarchar"
+            },
+            {
+              "name": "corrected_text",
+              "type": "nvarchar"
+            },
+            {
+              "name": "interrupted",
+              "type": "bit"
+            },
+            {
+              "name": "truncated",
+              "type": "bit"
+            },
+            {
+              "name": "correlation_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "request_key",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "feedback_json",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "speaking_turns",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "operation_key",
+              "type": "nvarchar"
+            },
+            {
+              "name": "session_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "scenario_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "scenario_version",
+              "type": "int"
+            },
+            {
+              "name": "purpose",
+              "type": "nvarchar"
+            },
+            {
+              "name": "session_mode",
+              "type": "nvarchar"
+            },
+            {
+              "name": "lesson_mode",
+              "type": "nvarchar"
+            },
+            {
+              "name": "stage",
+              "type": "nvarchar"
+            },
+            {
+              "name": "provider",
+              "type": "nvarchar"
+            },
+            {
+              "name": "model_name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "unit_type",
+              "type": "nvarchar"
+            },
+            {
+              "name": "input_units",
+              "type": "bigint"
+            },
+            {
+              "name": "output_units",
+              "type": "bigint"
+            },
+            {
+              "name": "duration_ms",
+              "type": "int"
+            },
+            {
+              "name": "estimated_cost_usd",
+              "type": "decimal"
+            },
+            {
+              "name": "status",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "speaking_usage_logs",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "dbo"
+        }
+      ],
+      "sha256": "22efa930c694332b8aa2591006bf7c5ae609604aa837226df1a88fd937e88be3"
+    },
+    {
+      "database": "tnenglish_literacy",
+      "sql": "dbchangelog/bootstrap_20261210_v8/236_bootstrap_tnenglish_literacy.sql",
+      "collation": "SQL_Latin1_General_CP1_CI_AS",
+      "tables": [
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "topic_id",
+              "type": "bigint"
+            },
+            {
+              "name": "actor",
+              "type": "nvarchar"
+            },
+            {
+              "name": "action",
+              "type": "varchar"
+            },
+            {
+              "name": "topic_version",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "module_topic_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "reading"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "name_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "slug",
+              "type": "varchar"
+            },
+            {
+              "name": "description",
+              "type": "nvarchar"
+            },
+            {
+              "name": "is_active",
+              "type": "bit"
+            },
+            {
+              "name": "topic_version",
+              "type": "bigint"
+            }
+          ],
+          "name": "module_topics",
+          "rows": 5,
+          "mode": "CATALOG",
+          "schema": "reading"
+        },
+        {
+          "columns": [
+            {
+              "name": "attempt_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "slot_id",
+              "type": "varchar"
+            },
+            {
+              "name": "language",
+              "type": "varchar"
+            },
+            {
+              "name": "prompt_version",
+              "type": "int"
+            },
+            {
+              "name": "state",
+              "type": "varchar"
+            },
+            {
+              "name": "lease_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "lease_until",
+              "type": "datetime2"
+            },
+            {
+              "name": "payload_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "expires_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "feedback",
+              "type": "varchar"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "reading_ai_explanations",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "reading"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "reading_ai_usage",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "reading"
+        },
+        {
+          "columns": [
+            {
+              "name": "attempt_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "slot_id",
+              "type": "varchar"
+            },
+            {
+              "name": "answer_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "review_flag",
+              "type": "bit"
+            },
+            {
+              "name": "answer_state",
+              "type": "varchar"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "reading_attempt_answers",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "reading"
+        },
+        {
+          "columns": [
+            {
+              "name": "attempt_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "slot_id",
+              "type": "varchar"
+            },
+            {
+              "name": "result_json",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "reading_attempt_results",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "reading"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "lesson_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "version_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "status",
+              "type": "varchar"
+            },
+            {
+              "name": "attempt_revision",
+              "type": "bigint"
+            },
+            {
+              "name": "started_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "submitted_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "correct_count",
+              "type": "int"
+            },
+            {
+              "name": "total",
+              "type": "int"
+            },
+            {
+              "name": "percentage",
+              "type": "int"
+            },
+            {
+              "name": "scoring_policy_version",
+              "type": "int"
+            },
+            {
+              "name": "seen_feedback_before_start",
+              "type": "bit"
+            },
+            {
+              "name": "closed_reason",
+              "type": "nvarchar"
+            },
+            {
+              "name": "last_operation_id",
+              "type": "varchar"
+            }
+          ],
+          "name": "reading_attempts",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "reading"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "actor",
+              "type": "nvarchar"
+            },
+            {
+              "name": "action",
+              "type": "varchar"
+            },
+            {
+              "name": "lesson_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "version_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "revision",
+              "type": "bigint"
+            },
+            {
+              "name": "reason",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "reading_content_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "reading"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "lesson_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "version_number",
+              "type": "int"
+            },
+            {
+              "name": "state",
+              "type": "varchar"
+            },
+            {
+              "name": "title",
+              "type": "nvarchar"
+            },
+            {
+              "name": "level",
+              "type": "varchar"
+            },
+            {
+              "name": "category_id",
+              "type": "bigint"
+            },
+            {
+              "name": "metadata_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "public_content_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "private_key_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "word_count",
+              "type": "int"
+            },
+            {
+              "name": "slot_count",
+              "type": "int"
+            },
+            {
+              "name": "schema_version",
+              "type": "int"
+            },
+            {
+              "name": "normalizer_version",
+              "type": "varchar"
+            },
+            {
+              "name": "row_revision",
+              "type": "bigint"
+            },
+            {
+              "name": "published_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "reading_lesson_versions",
+          "rows": 14,
+          "mode": "CATALOG",
+          "schema": "reading"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "lifecycle",
+              "type": "varchar"
+            },
+            {
+              "name": "published_version_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "access_blocked",
+              "type": "bit"
+            },
+            {
+              "name": "row_revision",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "actor",
+              "type": "nvarchar"
+            }
+          ],
+          "name": "reading_lessons",
+          "rows": 12,
+          "mode": "CATALOG",
+          "schema": "reading"
+        },
+        {
+          "columns": [
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "action",
+              "type": "varchar"
+            },
+            {
+              "name": "resource_id",
+              "type": "varchar"
+            },
+            {
+              "name": "operation_key",
+              "type": "varchar"
+            },
+            {
+              "name": "request_hash",
+              "type": "char"
+            },
+            {
+              "name": "receipt_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "reading_operations",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "reading"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "topic_id",
+              "type": "bigint"
+            },
+            {
+              "name": "actor",
+              "type": "nvarchar"
+            },
+            {
+              "name": "action",
+              "type": "varchar"
+            },
+            {
+              "name": "topic_version",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "module_topic_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "writing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "name",
+              "type": "nvarchar"
+            },
+            {
+              "name": "name_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "slug",
+              "type": "varchar"
+            },
+            {
+              "name": "description",
+              "type": "nvarchar"
+            },
+            {
+              "name": "is_active",
+              "type": "bit"
+            },
+            {
+              "name": "topic_version",
+              "type": "bigint"
+            }
+          ],
+          "name": "module_topics",
+          "rows": 0,
+          "mode": "CATALOG",
+          "schema": "writing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "actor",
+              "type": "nvarchar"
+            },
+            {
+              "name": "lesson_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "action",
+              "type": "varchar"
+            },
+            {
+              "name": "revision",
+              "type": "bigint"
+            },
+            {
+              "name": "reason",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "writing_content_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "writing"
+        },
+        {
+          "columns": [
+            {
+              "name": "evaluation_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "outcome",
+              "type": "varchar"
+            },
+            {
+              "name": "task_score",
+              "type": "int"
+            },
+            {
+              "name": "organisation_score",
+              "type": "int"
+            },
+            {
+              "name": "vocabulary_score",
+              "type": "int"
+            },
+            {
+              "name": "grammar_score",
+              "type": "int"
+            },
+            {
+              "name": "practice_score",
+              "type": "int"
+            },
+            {
+              "name": "report_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "writing_evaluation_results",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "writing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "submission_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "sequence",
+              "type": "int"
+            },
+            {
+              "name": "state",
+              "type": "varchar"
+            },
+            {
+              "name": "is_retry",
+              "type": "bit"
+            },
+            {
+              "name": "quota_date",
+              "type": "date"
+            },
+            {
+              "name": "config_hash",
+              "type": "char"
+            },
+            {
+              "name": "model",
+              "type": "nvarchar"
+            },
+            {
+              "name": "prompt_version",
+              "type": "varchar"
+            },
+            {
+              "name": "claim_token",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "lease_until",
+              "type": "datetime2"
+            },
+            {
+              "name": "dispatched_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "completed_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "error_code",
+              "type": "varchar"
+            },
+            {
+              "name": "reservation_state",
+              "type": "varchar"
+            },
+            {
+              "name": "usage_state",
+              "type": "varchar"
+            },
+            {
+              "name": "input_tokens",
+              "type": "bigint"
+            },
+            {
+              "name": "output_tokens",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "ai_connection_id",
+              "type": "uniqueidentifier"
+            }
+          ],
+          "name": "writing_evaluations",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "writing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "lesson_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "version_number",
+              "type": "int"
+            },
+            {
+              "name": "state",
+              "type": "varchar"
+            },
+            {
+              "name": "title",
+              "type": "nvarchar"
+            },
+            {
+              "name": "level",
+              "type": "varchar"
+            },
+            {
+              "name": "task_type",
+              "type": "varchar"
+            },
+            {
+              "name": "category_id",
+              "type": "bigint"
+            },
+            {
+              "name": "document_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "row_revision",
+              "type": "bigint"
+            },
+            {
+              "name": "published_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "writing_lesson_versions",
+          "rows": 15,
+          "mode": "CATALOG",
+          "schema": "writing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "lifecycle",
+              "type": "varchar"
+            },
+            {
+              "name": "published_version_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "access_blocked",
+              "type": "bit"
+            },
+            {
+              "name": "row_revision",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "writing_lessons",
+          "rows": 12,
+          "mode": "CATALOG",
+          "schema": "writing"
+        },
+        {
+          "columns": [
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "action",
+              "type": "varchar"
+            },
+            {
+              "name": "resource_id",
+              "type": "varchar"
+            },
+            {
+              "name": "operation_key",
+              "type": "varchar"
+            },
+            {
+              "name": "request_hash",
+              "type": "char"
+            },
+            {
+              "name": "receipt_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "writing_operations",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "writing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "work_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "sequence",
+              "type": "int"
+            },
+            {
+              "name": "submitted_text",
+              "type": "nvarchar"
+            },
+            {
+              "name": "text_hash",
+              "type": "char"
+            },
+            {
+              "name": "word_count",
+              "type": "int"
+            },
+            {
+              "name": "segments_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "policy_version",
+              "type": "varchar"
+            },
+            {
+              "name": "submitted_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "writing_submissions",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "writing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint"
+            },
+            {
+              "name": "type_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "actor",
+              "type": "nvarchar"
+            },
+            {
+              "name": "action",
+              "type": "varchar"
+            },
+            {
+              "name": "revision",
+              "type": "bigint"
+            },
+            {
+              "name": "document_json",
+              "type": "nvarchar"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "writing_task_type_audit",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "writing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "code",
+              "type": "varchar"
+            },
+            {
+              "name": "name_vi",
+              "type": "nvarchar"
+            },
+            {
+              "name": "name_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description_vi",
+              "type": "nvarchar"
+            },
+            {
+              "name": "description_en",
+              "type": "nvarchar"
+            },
+            {
+              "name": "sort_order",
+              "type": "int"
+            },
+            {
+              "name": "active",
+              "type": "bit"
+            },
+            {
+              "name": "row_revision",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "writing_task_types",
+          "rows": 4,
+          "mode": "CATALOG",
+          "schema": "writing"
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "user_id",
+              "type": "nvarchar"
+            },
+            {
+              "name": "lesson_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "version_id",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "lifecycle",
+              "type": "varchar"
+            },
+            {
+              "name": "mode",
+              "type": "varchar"
+            },
+            {
+              "name": "active_edit_ref",
+              "type": "uniqueidentifier"
+            },
+            {
+              "name": "draft_text",
+              "type": "nvarchar"
+            },
+            {
+              "name": "draft_hash",
+              "type": "char"
+            },
+            {
+              "name": "row_revision",
+              "type": "bigint"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime2"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime2"
+            }
+          ],
+          "name": "writing_works",
+          "rows": 0,
+          "mode": "EMPTY",
+          "schema": "writing"
+        }
+      ],
+      "sha256": "9f47e609dc6ec33d64526057092d10999638660f67887ac9e0c79072d9466935"
+    }
+  ],
+  "policy": "All application schema; allowlisted catalog rows only; private/history/provider rows empty; sanitized mutex/policy seeds",
+  "review": {
+    "status": "EXECUTED_DISPOSABLE_SQL2022_VERIFIED",
+    "source": "Immutable v6 catalog/schema copied; only five sanitized Premium policy seeds and package markers changed. Fresh six-database v7 bootstrap, verifier222 and repeated initialization passed on isolated SQL Server 2022; no serving database bootstrapped."
+  },
+  "media_manifest": "dbchangelog/bootstrap_20261210_v8/media-manifest.json"
+}
