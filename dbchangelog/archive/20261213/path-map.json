@@ -1,0 +1,1751 @@
+{
+  "policy": "Archive only; do not execute historical installers or dispatchers using their old hardcoded paths. Files moved without rewriting; Git content compared allowing checkout CRLF/LF differences.",
+  "files": [
+    {
+      "original": "database-bootstrap/.gitattributes",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/.gitattributes",
+      "sha256": "4caa41ddd7ef1dac768217ece4516e5d5ed6b6b5173a83cf0314beeb8a630df2",
+      "git_blob_sha256": "4caa41ddd7ef1dac768217ece4516e5d5ed6b6b5173a83cf0314beeb8a630df2"
+    },
+    {
+      "original": "database-bootstrap/.gitignore",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/.gitignore",
+      "sha256": "d839541482bdacd398a7d4f1ffcdee33247940638f51bc1ef6aa2810723d5083",
+      "git_blob_sha256": "d839541482bdacd398a7d4f1ffcdee33247940638f51bc1ef6aa2810723d5083"
+    },
+    {
+      "original": "database-bootstrap/DOCKER.md",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/DOCKER.md",
+      "sha256": "2a371d61b21ae0145348cf66242e748f5e5a18cddebd89aab4dca8c28dfd5a30",
+      "git_blob_sha256": "2a371d61b21ae0145348cf66242e748f5e5a18cddebd89aab4dca8c28dfd5a30"
+    },
+    {
+      "original": "database-bootstrap/README.md",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/README.md",
+      "sha256": "0048d184c0e452070bdcc1283472555f08af2034a6ec8f55ae75e2cb6d4a59d0",
+      "git_blob_sha256": "0048d184c0e452070bdcc1283472555f08af2034a6ec8f55ae75e2cb6d4a59d0"
+    },
+    {
+      "original": "database-bootstrap/application-bootstrap.example.properties",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/application-bootstrap.example.properties",
+      "sha256": "5bfb3653e06ac22471cfc6e8fe09c9f5cfa2cbdf2c3150523b9fe0ed1f418cde",
+      "git_blob_sha256": "5bfb3653e06ac22471cfc6e8fe09c9f5cfa2cbdf2c3150523b9fe0ed1f418cde"
+    },
+    {
+      "original": "database-bootstrap/check-package.py",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/check-package.py",
+      "sha256": "d446d154affc4c9f6a2911cd4ec00076079fb10dd2169f96c140d0d41b5ab68f",
+      "git_blob_sha256": "d446d154affc4c9f6a2911cd4ec00076079fb10dd2169f96c140d0d41b5ab68f"
+    },
+    {
+      "original": "database-bootstrap/export-current.ps1",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/export-current.ps1",
+      "sha256": "eefe42e28bfbc6b96bf2e63b164a0965732b79bbe657ce860356270a48c268fa",
+      "git_blob_sha256": "2b8a566e45c862f8fe6b1d20ccb84702030187d61d3aa24a47bd147b6af093d3"
+    },
+    {
+      "original": "database-bootstrap/install.cmd",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/install.cmd",
+      "sha256": "6bb52fb59311317f6fe467a5c6747a81644abd964df0f9205c64446fd6ecb0f2",
+      "git_blob_sha256": "55fc2623925b0a2070226c4abd6f3e01339caabf21bda6bb071c1cea0d2b4f04"
+    },
+    {
+      "original": "database-bootstrap/install.py",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/install.py",
+      "sha256": "3d3d5548de260635b772e241058215ba766342aaff2c64d697060cf246fac526",
+      "git_blob_sha256": "3d3d5548de260635b772e241058215ba766342aaff2c64d697060cf246fac526"
+    },
+    {
+      "original": "database-bootstrap/manifest.json",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/manifest.json",
+      "sha256": "470a4a10a05117f6ef5a54b63becbea6758d6b26160dd031f343d04883929524",
+      "git_blob_sha256": "b706e47381805e40760cbadfd22bfc3c0e23a1191a1bf5a113273242a12bcd0e"
+    },
+    {
+      "original": "database-bootstrap/media/dictation/41/full.mp3",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/media/dictation/41/full.mp3",
+      "sha256": "95488613ed3a210918670771b449d0b62bb6833097a5ebb5eb81967bf5403ff7",
+      "git_blob_sha256": "95488613ed3a210918670771b449d0b62bb6833097a5ebb5eb81967bf5403ff7"
+    },
+    {
+      "original": "database-bootstrap/media/dictation/41/thumbnail.jpg",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/media/dictation/41/thumbnail.jpg",
+      "sha256": "fc213f461752a78d895a5ee923ea53e1839abb4d28efa8cf1caa189dfb8e0533",
+      "git_blob_sha256": "fc213f461752a78d895a5ee923ea53e1839abb4d28efa8cf1caa189dfb8e0533"
+    },
+    {
+      "original": "database-bootstrap/media/dictation/43/full.mp3",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/media/dictation/43/full.mp3",
+      "sha256": "95488613ed3a210918670771b449d0b62bb6833097a5ebb5eb81967bf5403ff7",
+      "git_blob_sha256": "95488613ed3a210918670771b449d0b62bb6833097a5ebb5eb81967bf5403ff7"
+    },
+    {
+      "original": "database-bootstrap/media/dictation/43/thumbnail.jpg",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/media/dictation/43/thumbnail.jpg",
+      "sha256": "fc213f461752a78d895a5ee923ea53e1839abb4d28efa8cf1caa189dfb8e0533",
+      "git_blob_sha256": "fc213f461752a78d895a5ee923ea53e1839abb4d28efa8cf1caa189dfb8e0533"
+    },
+    {
+      "original": "database-bootstrap/media/dictation/44/full.mp3",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/media/dictation/44/full.mp3",
+      "sha256": "4598f0c57b166387dd92c6599154b701df3cf9285bad142b97548179e01848e9",
+      "git_blob_sha256": "4598f0c57b166387dd92c6599154b701df3cf9285bad142b97548179e01848e9"
+    },
+    {
+      "original": "database-bootstrap/media/dictation/44/thumbnail.jpg",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/media/dictation/44/thumbnail.jpg",
+      "sha256": "3551cb9e56766d841f8cddb9569317247efada0d9681c4b4c1f220a394f6ac6d",
+      "git_blob_sha256": "3551cb9e56766d841f8cddb9569317247efada0d9681c4b4c1f220a394f6ac6d"
+    },
+    {
+      "original": "database-bootstrap/media/dictation/46/full.mp3",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/media/dictation/46/full.mp3",
+      "sha256": "c0aa93a6140a3692f85c5b3027c5cf1c890f01c1dcbd1a976adf124bc869ec6f",
+      "git_blob_sha256": "c0aa93a6140a3692f85c5b3027c5cf1c890f01c1dcbd1a976adf124bc869ec6f"
+    },
+    {
+      "original": "database-bootstrap/media/dictation/46/thumbnail.jpg",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/media/dictation/46/thumbnail.jpg",
+      "sha256": "5117fc30532db239a78421f8de14acb3a4bc017cfb637dae8e9e6ac749f9698e",
+      "git_blob_sha256": "5117fc30532db239a78421f8de14acb3a4bc017cfb637dae8e9e6ac749f9698e"
+    },
+    {
+      "original": "database-bootstrap/media/shadowing/catalog/41/full.mp3",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/media/shadowing/catalog/41/full.mp3",
+      "sha256": "95488613ed3a210918670771b449d0b62bb6833097a5ebb5eb81967bf5403ff7",
+      "git_blob_sha256": "95488613ed3a210918670771b449d0b62bb6833097a5ebb5eb81967bf5403ff7"
+    },
+    {
+      "original": "database-bootstrap/media/shadowing/catalog/41/thumbnail.jpg",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/media/shadowing/catalog/41/thumbnail.jpg",
+      "sha256": "fc213f461752a78d895a5ee923ea53e1839abb4d28efa8cf1caa189dfb8e0533",
+      "git_blob_sha256": "fc213f461752a78d895a5ee923ea53e1839abb4d28efa8cf1caa189dfb8e0533"
+    },
+    {
+      "original": "database-bootstrap/media/shadowing/catalog/43/full.mp3",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/media/shadowing/catalog/43/full.mp3",
+      "sha256": "95488613ed3a210918670771b449d0b62bb6833097a5ebb5eb81967bf5403ff7",
+      "git_blob_sha256": "95488613ed3a210918670771b449d0b62bb6833097a5ebb5eb81967bf5403ff7"
+    },
+    {
+      "original": "database-bootstrap/media/shadowing/catalog/43/thumbnail.jpg",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/media/shadowing/catalog/43/thumbnail.jpg",
+      "sha256": "fc213f461752a78d895a5ee923ea53e1839abb4d28efa8cf1caa189dfb8e0533",
+      "git_blob_sha256": "fc213f461752a78d895a5ee923ea53e1839abb4d28efa8cf1caa189dfb8e0533"
+    },
+    {
+      "original": "database-bootstrap/media/shadowing/catalog/44/full.mp3",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/media/shadowing/catalog/44/full.mp3",
+      "sha256": "4598f0c57b166387dd92c6599154b701df3cf9285bad142b97548179e01848e9",
+      "git_blob_sha256": "4598f0c57b166387dd92c6599154b701df3cf9285bad142b97548179e01848e9"
+    },
+    {
+      "original": "database-bootstrap/media/shadowing/catalog/44/thumbnail.jpg",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/media/shadowing/catalog/44/thumbnail.jpg",
+      "sha256": "3551cb9e56766d841f8cddb9569317247efada0d9681c4b4c1f220a394f6ac6d",
+      "git_blob_sha256": "3551cb9e56766d841f8cddb9569317247efada0d9681c4b4c1f220a394f6ac6d"
+    },
+    {
+      "original": "database-bootstrap/media/speaking/voice-previews/Aoede.wav",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/media/speaking/voice-previews/Aoede.wav",
+      "sha256": "400a7efdc9170eb7df5a275acc2908f709e333c03921a1da83c142bb76e1013a",
+      "git_blob_sha256": "400a7efdc9170eb7df5a275acc2908f709e333c03921a1da83c142bb76e1013a"
+    },
+    {
+      "original": "database-bootstrap/media/speaking/voice-previews/Charon.wav",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/media/speaking/voice-previews/Charon.wav",
+      "sha256": "10c332940b273712eebfde541aec58ddc402c328319a3715083dccf5ad7fe98b",
+      "git_blob_sha256": "10c332940b273712eebfde541aec58ddc402c328319a3715083dccf5ad7fe98b"
+    },
+    {
+      "original": "database-bootstrap/media/speaking/voice-previews/Fenrir.wav",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/media/speaking/voice-previews/Fenrir.wav",
+      "sha256": "822f33fc986290b41b4951c74d96ee9d86de0799381a71782c5e1b740dc1ec07",
+      "git_blob_sha256": "822f33fc986290b41b4951c74d96ee9d86de0799381a71782c5e1b740dc1ec07"
+    },
+    {
+      "original": "database-bootstrap/media/speaking/voice-previews/Kore.wav",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/media/speaking/voice-previews/Kore.wav",
+      "sha256": "9d420582ac8af8b993ef069036b76dbfa05d020230529207f27cb8db7dc2fe19",
+      "git_blob_sha256": "9d420582ac8af8b993ef069036b76dbfa05d020230529207f27cb8db7dc2fe19"
+    },
+    {
+      "original": "database-bootstrap/media/speaking/voice-previews/Puck.wav",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/media/speaking/voice-previews/Puck.wav",
+      "sha256": "bf197e1d70911666d77e5d5463dcfc9aa7903468a535a64ea0d981caedbce732",
+      "git_blob_sha256": "bf197e1d70911666d77e5d5463dcfc9aa7903468a535a64ea0d981caedbce732"
+    },
+    {
+      "original": "database-bootstrap/verification.json",
+      "archived": "dbchangelog/archive/20261213/database-bootstrap/verification.json",
+      "sha256": "e864324a6f8154b20cea821d5229f94e3abe7287280767d40a3e68c904d99a16",
+      "git_blob_sha256": "e864324a6f8154b20cea821d5229f94e3abe7287280767d40a3e68c904d99a16"
+    },
+    {
+      "original": "dbchangelog/001_fix_dictation_lessons_titles.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/001_fix_dictation_lessons_titles.sql",
+      "sha256": "bce000f2ea70f3c46867453b98ae353130cddff3adce9ab1ed328d3a4fb753aa",
+      "git_blob_sha256": "bce000f2ea70f3c46867453b98ae353130cddff3adce9ab1ed328d3a4fb753aa"
+    },
+    {
+      "original": "dbchangelog/002_add_payos_premium_payment_columns.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/002_add_payos_premium_payment_columns.sql",
+      "sha256": "3024ef76edfaed56a64ac93cb022db9fddafddc622d05dfe058e4e74ee299006",
+      "git_blob_sha256": "3024ef76edfaed56a64ac93cb022db9fddafddc622d05dfe058e4e74ee299006"
+    },
+    {
+      "original": "dbchangelog/003_hard_delete_drop_revoked_at_and_add_fk_indexes.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/003_hard_delete_drop_revoked_at_and_add_fk_indexes.sql",
+      "sha256": "2280feac35031b10ba9073491c0f438b750cfa320ac37051c1016d696624928b",
+      "git_blob_sha256": "2280feac35031b10ba9073491c0f438b750cfa320ac37051c1016d696624928b"
+    },
+    {
+      "original": "dbchangelog/006_add_assisted_flag_to_dictation_results.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/006_add_assisted_flag_to_dictation_results.sql",
+      "sha256": "51427dfbdc58e9342b54d06c00cd15495b41b1d6545bfde1a17f3924213ac2d3",
+      "git_blob_sha256": "51427dfbdc58e9342b54d06c00cd15495b41b1d6545bfde1a17f3924213ac2d3"
+    },
+    {
+      "original": "dbchangelog/009_add_word_timing_json_to_dictation_sentences.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/009_add_word_timing_json_to_dictation_sentences.sql",
+      "sha256": "fe1cce33d478c476e30a797b5b4606fdb57b12c2fa5ee11f63db86170668907a",
+      "git_blob_sha256": "fe1cce33d478c476e30a797b5b4606fdb57b12c2fa5ee11f63db86170668907a"
+    },
+    {
+      "original": "dbchangelog/010_create_shadowing_attempts.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/010_create_shadowing_attempts.sql",
+      "sha256": "5d48a124bf2b1b11da78082006732449b4fbd48c6e296caaaa4cc70b560e84fa",
+      "git_blob_sha256": "5d48a124bf2b1b11da78082006732449b4fbd48c6e296caaaa4cc70b560e84fa"
+    },
+    {
+      "original": "dbchangelog/010_seed_vocabulary_core_topic_sets.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/010_seed_vocabulary_core_topic_sets.sql",
+      "sha256": "6e536174653e9fef3aaecd3f90715e0131952b42a3452fa6a47accd01a27c37e",
+      "git_blob_sha256": "6e536174653e9fef3aaecd3f90715e0131952b42a3452fa6a47accd01a27c37e"
+    },
+    {
+      "original": "dbchangelog/011_extract_auth_service.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/011_extract_auth_service.sql",
+      "sha256": "ccf9004062d6f1d7721b87bc1d2fa2617d7c12f48de48173899a0b723ed0a40b",
+      "git_blob_sha256": "ccf9004062d6f1d7721b87bc1d2fa2617d7c12f48de48173899a0b723ed0a40b"
+    },
+    {
+      "original": "dbchangelog/011_seed_vocabulary_core_topic_sets_part2.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/011_seed_vocabulary_core_topic_sets_part2.sql",
+      "sha256": "d148c4013778e87cd4987d2da3fad3bef218b068c27d34eef935ed1ba47d652d",
+      "git_blob_sha256": "d148c4013778e87cd4987d2da3fad3bef218b068c27d34eef935ed1ba47d652d"
+    },
+    {
+      "original": "dbchangelog/012_extract_dictation_service.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/012_extract_dictation_service.sql",
+      "sha256": "ff838f08399ca960ecebf26ea7d532b608edf6671e78833457530d87a6506474",
+      "git_blob_sha256": "ff838f08399ca960ecebf26ea7d532b608edf6671e78833457530d87a6506474"
+    },
+    {
+      "original": "dbchangelog/012_seed_vocabulary_open_data.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/012_seed_vocabulary_open_data.sql",
+      "sha256": "83100314477be417623fef07998613e160958157cb89c466dcae54c51ed25c8b",
+      "git_blob_sha256": "813bea031bc9e183257f1557d3762bb3af63f57f4a3e63f3afeda4f1d719fbee"
+    },
+    {
+      "original": "dbchangelog/013_complete_dictation_service_extraction.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/013_complete_dictation_service_extraction.sql",
+      "sha256": "82a34a91e51837048340a026be3e8ac32747758c317ad5651f437bfd1c21e3e4",
+      "git_blob_sha256": "9f3d3fce457f5fe0a2e9fadcbec35921c55ee85f03c533c2a12b909d8cb36bb7"
+    },
+    {
+      "original": "dbchangelog/014_clear_dictation_data.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/014_clear_dictation_data.sql",
+      "sha256": "5be49551ba76a0a0a416de374201109b4c42a7add012542519cac019d67f94ab",
+      "git_blob_sha256": "6cc2b7d0ab2367cee42688f34d5ddb9fb4f759b141fe06d9716914ce3de7e8a3"
+    },
+    {
+      "original": "dbchangelog/015_clear_vocabulary_data.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/015_clear_vocabulary_data.sql",
+      "sha256": "b202909b622c28dffe4341d1182565052cd193c5bcd582fe16de38b174deae31",
+      "git_blob_sha256": "6a7e273f4d96af12db986d0f2dc8a333005900b1fa6f9cfd4ead45359423a44e"
+    },
+    {
+      "original": "dbchangelog/016_standardize_uuid_columns.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/016_standardize_uuid_columns.sql",
+      "sha256": "d9af2a8216c9499521aa11860a7d9ddde302e2f2740df50381c9748c10fdb88f",
+      "git_blob_sha256": "e822a66922a6630f3ed4e7d80ea58151689d6814e8aa2f95ae9a9f2fd02f4768"
+    },
+    {
+      "original": "dbchangelog/017_extract_shadowing_service.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/017_extract_shadowing_service.sql",
+      "sha256": "e8fc7409b9ff7eaddb0faad9fedabd3aca2f73ca8678cb4709df5025f75666e2",
+      "git_blob_sha256": "e8fc7409b9ff7eaddb0faad9fedabd3aca2f73ca8678cb4709df5025f75666e2"
+    },
+    {
+      "original": "dbchangelog/018_fix_shadowing_attempts_audio_url_nullable.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/018_fix_shadowing_attempts_audio_url_nullable.sql",
+      "sha256": "a1b2ade24e6f42fef7425847758c1ac549d284a8078fab6a60ec6242936cd5f4",
+      "git_blob_sha256": "a1b2ade24e6f42fef7425847758c1ac549d284a8078fab6a60ec6242936cd5f4"
+    },
+    {
+      "original": "dbchangelog/019_create_tnenglish_vocabulary_schema.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/019_create_tnenglish_vocabulary_schema.sql",
+      "sha256": "671d7a40999bb8dd37c1a98615360c9a074ac576c2a45ad75bfd31e80e3c01ed",
+      "git_blob_sha256": "671d7a40999bb8dd37c1a98615360c9a074ac576c2a45ad75bfd31e80e3c01ed"
+    },
+    {
+      "original": "dbchangelog/020_vocabulary_source_inventory_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/020_vocabulary_source_inventory_readonly.sql",
+      "sha256": "5cc058de595cf7a1a9f649276f5dd59975979bf2d20c64f0d4d6f8351ae86613",
+      "git_blob_sha256": "5cc058de595cf7a1a9f649276f5dd59975979bf2d20c64f0d4d6f8351ae86613"
+    },
+    {
+      "original": "dbchangelog/021_vocabulary_catalog_copy_gated.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/021_vocabulary_catalog_copy_gated.sql",
+      "sha256": "7ecdb4e938c1116be89cdd90dd070cba080d496cf9c5d1827c4dd5e12515143c",
+      "git_blob_sha256": "7ecdb4e938c1116be89cdd90dd070cba080d496cf9c5d1827c4dd5e12515143c"
+    },
+    {
+      "original": "dbchangelog/022_create_vocabulary_practice_sessions.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/022_create_vocabulary_practice_sessions.sql",
+      "sha256": "c4b59e03732093ac2621adbd472b1980a57bdd97e75db1cfbd79d7f838a1fa7a",
+      "git_blob_sha256": "c4b59e03732093ac2621adbd472b1980a57bdd97e75db1cfbd79d7f838a1fa7a"
+    },
+    {
+      "original": "dbchangelog/023_vocabulary_empty_target_rollback_gated.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/023_vocabulary_empty_target_rollback_gated.sql",
+      "sha256": "a09b959564b99899a233f073c0fe70f71470b3f71da7300c3b62e587c472c17b",
+      "git_blob_sha256": "a09b959564b99899a233f073c0fe70f71470b3f71da7300c3b62e587c472c17b"
+    },
+    {
+      "original": "dbchangelog/024_vocabulary_session_pin_and_reinforcement.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/024_vocabulary_session_pin_and_reinforcement.sql",
+      "sha256": "cb5fcbb3bc20a36deda8315dfed3bda1c41b73d84ae8fe95849d54e58505ff6c",
+      "git_blob_sha256": "cb5fcbb3bc20a36deda8315dfed3bda1c41b73d84ae8fe95849d54e58505ff6c"
+    },
+    {
+      "original": "dbchangelog/025_vocabulary_session_objective_modes.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/025_vocabulary_session_objective_modes.sql",
+      "sha256": "2c2de743c1165d7de9a6e4435185241f9a2850a4ddae2b71d5ad980fbb20dd8c",
+      "git_blob_sha256": "2c2de743c1165d7de9a6e4435185241f9a2850a4ddae2b71d5ad980fbb20dd8c"
+    },
+    {
+      "original": "dbchangelog/027_remove_open_vocabulary_1000.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/027_remove_open_vocabulary_1000.sql",
+      "sha256": "1b8589020b4cbcffdb9bb953475156adb7df21d9d22a5ad1f6f0a14641c5741b",
+      "git_blob_sha256": "1b8589020b4cbcffdb9bb953475156adb7df21d9d22a5ad1f6f0a14641c5741b"
+    },
+    {
+      "original": "dbchangelog/028_seed_senglish_balanced_1000.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/028_seed_senglish_balanced_1000.sql",
+      "sha256": "6eb70d8d0674e7c9a176d6672327fea609e9f008ef13ad5a9dd6efcbb53d17b9",
+      "git_blob_sha256": "fbcbab5c36b40f17c44938ab5274649435ffb0d319f3c12d765f8cfc3216e67b"
+    },
+    {
+      "original": "dbchangelog/029_drop_legacy_vocabulary_from_tnenglish.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/029_drop_legacy_vocabulary_from_tnenglish.sql",
+      "sha256": "8369387d5b203252bcca7be22181f4c12fed35d4bad35e8e8e20161aac790bbd",
+      "git_blob_sha256": "8369387d5b203252bcca7be22181f4c12fed35d4bad35e8e8e20161aac790bbd"
+    },
+    {
+      "original": "dbchangelog/030_fix_user_daily_activities_user_id_length.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/030_fix_user_daily_activities_user_id_length.sql",
+      "sha256": "6b57bdaa3f682d23ede8eb4d792f58c24e11b5a5f1390bbd241055cdac289758",
+      "git_blob_sha256": "6b57bdaa3f682d23ede8eb4d792f58c24e11b5a5f1390bbd241055cdac289758"
+    },
+    {
+      "original": "dbchangelog/031_fix_seeded_collection_descriptions.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/031_fix_seeded_collection_descriptions.sql",
+      "sha256": "f5a01ddb73ecbe6cd978a85f2755304b4d79cdf2dde076efbcf2ec0a51b97401",
+      "git_blob_sha256": "f5a01ddb73ecbe6cd978a85f2755304b4d79cdf2dde076efbcf2ec0a51b97401"
+    },
+    {
+      "original": "dbchangelog/032_create_user_saved_words.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/032_create_user_saved_words.sql",
+      "sha256": "c6822a6c2d42d90a11fe8863f8b22d8517dd5862469807006b68d6e4922adc08",
+      "git_blob_sha256": "c6822a6c2d42d90a11fe8863f8b22d8517dd5862469807006b68d6e4922adc08"
+    },
+    {
+      "original": "dbchangelog/033_shared_topics_inventory_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/033_shared_topics_inventory_readonly.sql",
+      "sha256": "02d67d11080207a61b62fffa57d8a39be9d9fafbb4565e4411ad0c1e1a9e19b8",
+      "git_blob_sha256": "02d67d11080207a61b62fffa57d8a39be9d9fafbb4565e4411ad0c1e1a9e19b8"
+    },
+    {
+      "original": "dbchangelog/034_create_shared_topics.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/034_create_shared_topics.sql",
+      "sha256": "852d8ea38631b2d09edd74067869f1786c9c5f59e48205790154b79ab923d78e",
+      "git_blob_sha256": "852d8ea38631b2d09edd74067869f1786c9c5f59e48205790154b79ab923d78e"
+    },
+    {
+      "original": "dbchangelog/035_add_existing_collection_covers.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/035_add_existing_collection_covers.sql",
+      "sha256": "48275cb156a65331690febfc3afadbe59df5fc10fb4524524d4cf7348f540cfd",
+      "git_blob_sha256": "48275cb156a65331690febfc3afadbe59df5fc10fb4524524d4cf7348f540cfd"
+    },
+    {
+      "original": "dbchangelog/036_learning_active_time.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/036_learning_active_time.sql",
+      "sha256": "a9f4d71f4bbe954a75882bacd8cb3fb1f00efbc0e5ce4084a1528c8a04ecfd54",
+      "git_blob_sha256": "432603c1584837df4b3a4b55983ed921d18ca6c45fdbaa636c6fb7d6be96b2eb"
+    },
+    {
+      "original": "dbchangelog/037_learning_activity_accounting.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/037_learning_activity_accounting.sql",
+      "sha256": "6d9ae0e6511edd378de081edcaced79754bf97551722da3440193715276ea8c9",
+      "git_blob_sha256": "7ae528d4f0cff8b7686647237266107523c574ebc26596ef57cfbe8cca3e8696"
+    },
+    {
+      "original": "dbchangelog/038_vocabulary_level_inheritance.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/038_vocabulary_level_inheritance.sql",
+      "sha256": "d8d8560ff2b44281bbad7b2c618767efc357e920ec33ce0d59b3064f7caa26c3",
+      "git_blob_sha256": "d8d8560ff2b44281bbad7b2c618767efc357e920ec33ce0d59b3064f7caa26c3"
+    },
+    {
+      "original": "dbchangelog/039_dictation_uploaded_audio.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/039_dictation_uploaded_audio.sql",
+      "sha256": "b00e5d64d33372890cd958beb78426f7ea64fbdcbbf2a7d52a0120713ea293eb",
+      "git_blob_sha256": "b00e5d64d33372890cd958beb78426f7ea64fbdcbbf2a7d52a0120713ea293eb"
+    },
+    {
+      "original": "dbchangelog/040_create_speaking_schema.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/040_create_speaking_schema.sql",
+      "sha256": "a74044e1071db9d7066ec7da90f297b8fc4f34c772786415b7c96f8742716b6b",
+      "git_blob_sha256": "a74044e1071db9d7066ec7da90f297b8fc4f34c772786415b7c96f8742716b6b"
+    },
+    {
+      "original": "dbchangelog/041_speaking_source_and_activity.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/041_speaking_source_and_activity.sql",
+      "sha256": "5ec19a8a47016a7a30cf340239a7633e5ec5342fc736d416490c4b4748bf21f8",
+      "git_blob_sha256": "5ec19a8a47016a7a30cf340239a7633e5ec5342fc736d416490c4b4748bf21f8"
+    },
+    {
+      "original": "dbchangelog/042_speaking_usage_bounds.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/042_speaking_usage_bounds.sql",
+      "sha256": "29cf829cf61817147532c62e429c10814b7c6a9cda6ba1c5700c4a9199e33cbb",
+      "git_blob_sha256": "29cf829cf61817147532c62e429c10814b7c6a9cda6ba1c5700c4a9199e33cbb"
+    },
+    {
+      "original": "dbchangelog/043_speaking_outbox_rollback_note.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/043_speaking_outbox_rollback_note.sql",
+      "sha256": "fa0d301017430d9ed2fcadac4f7432149c546c45244ecb990515a3aa4f323e31",
+      "git_blob_sha256": "fa0d301017430d9ed2fcadac4f7432149c546c45244ecb990515a3aa4f323e31"
+    },
+    {
+      "original": "dbchangelog/044_speaking_provider_ledger.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/044_speaking_provider_ledger.sql",
+      "sha256": "ecaf038b560c328b24beba10d48266e7916ccea888a764a5549bcb62e9486a73",
+      "git_blob_sha256": "ecaf038b560c328b24beba10d48266e7916ccea888a764a5549bcb62e9486a73"
+    },
+    {
+      "original": "dbchangelog/045_speaking_outbox_processing.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/045_speaking_outbox_processing.sql",
+      "sha256": "fcf02c94cba959ef1176156d40057a91692805d3425823e0e7781a38ccedec81",
+      "git_blob_sha256": "fcf02c94cba959ef1176156d40057a91692805d3425823e0e7781a38ccedec81"
+    },
+    {
+      "original": "dbchangelog/046_speaking_outbox_done.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/046_speaking_outbox_done.sql",
+      "sha256": "3fafda60260259c83f06ac41edecec1c8c8c98a833e25b531f48ff164e662850",
+      "git_blob_sha256": "3fafda60260259c83f06ac41edecec1c8c8c98a833e25b531f48ff164e662850"
+    },
+    {
+      "original": "dbchangelog/047_speaking_answer_claims.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/047_speaking_answer_claims.sql",
+      "sha256": "9e6bf52308a9bdc15f2214bf124dec67ad84351a2e344e1f8284ff0efb83f85d",
+      "git_blob_sha256": "9e6bf52308a9bdc15f2214bf124dec67ad84351a2e344e1f8284ff0efb83f85d"
+    },
+    {
+      "original": "dbchangelog/048_local_speaking_cafe_preview.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/048_local_speaking_cafe_preview.sql",
+      "sha256": "0f799c0424fa227a033bdc5fa52fb28ec18a29ab6c11c82daa2d41cad29dba56",
+      "git_blob_sha256": "0f799c0424fa227a033bdc5fa52fb28ec18a29ab6c11c82daa2d41cad29dba56"
+    },
+    {
+      "original": "dbchangelog/049_local_cafe_preview_title_encoding.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/049_local_cafe_preview_title_encoding.sql",
+      "sha256": "8e654ba1932b4c620aa0c8eeaa5a97367464030509bde83179f051bb215b3d5e",
+      "git_blob_sha256": "8e654ba1932b4c620aa0c8eeaa5a97367464030509bde83179f051bb215b3d5e"
+    },
+    {
+      "original": "dbchangelog/050_local_cafe_preview_content_encoding.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/050_local_cafe_preview_content_encoding.sql",
+      "sha256": "1147c796898528cd6a6ab01bd99cb5488cfb0826c28f1e5b6dd4986b19a3885c",
+      "git_blob_sha256": "1147c796898528cd6a6ab01bd99cb5488cfb0826c28f1e5b6dd4986b19a3885c"
+    },
+    {
+      "original": "dbchangelog/051_speaking_answer_response_version.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/051_speaking_answer_response_version.sql",
+      "sha256": "36ea19d018f469d00f56cae516c9370d7e73814c148d72cfc28f44340ee0fc22",
+      "git_blob_sha256": "36ea19d018f469d00f56cae516c9370d7e73814c148d72cfc28f44340ee0fc22"
+    },
+    {
+      "original": "dbchangelog/052_speaking_content_versions.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/052_speaking_content_versions.sql",
+      "sha256": "f1ae57c70faf5ab72ac8d22a73d34b26fc84c60e962828a75fb962b265fabce8",
+      "git_blob_sha256": "f1ae57c70faf5ab72ac8d22a73d34b26fc84c60e962828a75fb962b265fabce8"
+    },
+    {
+      "original": "dbchangelog/053_speaking_agent_worker_fence.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/053_speaking_agent_worker_fence.sql",
+      "sha256": "0a05d7f6011361bd520de1456230183dc437a4ca462dc2e648bd1eff53dd910c",
+      "git_blob_sha256": "0a05d7f6011361bd520de1456230183dc437a4ca462dc2e648bd1eff53dd910c"
+    },
+    {
+      "original": "dbchangelog/054_speaking_turn_feedback.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/054_speaking_turn_feedback.sql",
+      "sha256": "8437af32faabe439123c2b15dcbb5fa20715f1c49f071ef4131acc620d6e1752",
+      "git_blob_sha256": "8437af32faabe439123c2b15dcbb5fa20715f1c49f071ef4131acc620d6e1752"
+    },
+    {
+      "original": "dbchangelog/055_speaking_session_hints.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/055_speaking_session_hints.sql",
+      "sha256": "aacdbc8bfe6445f6942cb547872036bf9a039372490cad064fe31f038b850d84",
+      "git_blob_sha256": "aacdbc8bfe6445f6942cb547872036bf9a039372490cad064fe31f038b850d84"
+    },
+    {
+      "original": "dbchangelog/056_speaking_transcription_claims.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/056_speaking_transcription_claims.sql",
+      "sha256": "4c57e25d8b4b6e2149d22d07c4550bb788640b795196742a6112cf6c3c07c336",
+      "git_blob_sha256": "4c57e25d8b4b6e2149d22d07c4550bb788640b795196742a6112cf6c3c07c336"
+    },
+    {
+      "original": "dbchangelog/057_speaking_session_purpose.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/057_speaking_session_purpose.sql",
+      "sha256": "5bc1aeeae44acf21817f72c0207a646559bffd17fd7be73adf04f8de33a6e0ef",
+      "git_blob_sha256": "5bc1aeeae44acf21817f72c0207a646559bffd17fd7be73adf04f8de33a6e0ef"
+    },
+    {
+      "original": "dbchangelog/058_speaking_full_plan_completion.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/058_speaking_full_plan_completion.sql",
+      "sha256": "d558a90325af4f26f1d15bc9b6d68732af325bd2d7e6b7a1ce33853046b4b93c",
+      "git_blob_sha256": "d558a90325af4f26f1d15bc9b6d68732af325bd2d7e6b7a1ce33853046b4b93c"
+    },
+    {
+      "original": "dbchangelog/059_enable_speaking_ai_teacher_reports.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/059_enable_speaking_ai_teacher_reports.sql",
+      "sha256": "fdd363afe2a3f0e71fa1f39643323b78edca298cc974227a9c749c245a1a9fde",
+      "git_blob_sha256": "fdd363afe2a3f0e71fa1f39643323b78edca298cc974227a9c749c245a1a9fde"
+    },
+    {
+      "original": "dbchangelog/060_speaking_full_catalog_and_modes.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/060_speaking_full_catalog_and_modes.sql",
+      "sha256": "5a093ed1ff6ee9ff18679e2599d2d43d9a6b57b7ab2baf2c06697cf84546c24f",
+      "git_blob_sha256": "5a093ed1ff6ee9ff18679e2599d2d43d9a6b57b7ab2baf2c06697cf84546c24f"
+    },
+    {
+      "original": "dbchangelog/061_personal_word_sets_and_images.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/061_personal_word_sets_and_images.sql",
+      "sha256": "9705f8c8e18cb09e195373c1f2cef22a0e40b985ffb71293a81bbfbbdc3476d1",
+      "git_blob_sha256": "9705f8c8e18cb09e195373c1f2cef22a0e40b985ffb71293a81bbfbbdc3476d1"
+    },
+    {
+      "original": "dbchangelog/061_speaking_runtime_text_provider_settings.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/061_speaking_runtime_text_provider_settings.sql",
+      "sha256": "5b3982ad34fe6a0c4f6ce2827ebcf58691a99cdb81ba866f58eab4b25c877f94",
+      "git_blob_sha256": "5b3982ad34fe6a0c4f6ce2827ebcf58691a99cdb81ba866f58eab4b25c877f94"
+    },
+    {
+      "original": "dbchangelog/062_speaking_runtime_realtime_provider_settings.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/062_speaking_runtime_realtime_provider_settings.sql",
+      "sha256": "105c1855cfc7cc51e69cd0e453fbbd4f2bd707c7e04026693922d244775ed6df",
+      "git_blob_sha256": "105c1855cfc7cc51e69cd0e453fbbd4f2bd707c7e04026693922d244775ed6df"
+    },
+    {
+      "original": "dbchangelog/063_module_taxonomy_inventory_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/063_module_taxonomy_inventory_readonly.sql",
+      "sha256": "763ba3ad87ef3c2231a19a30ad5375aef77fa665191dca30b224c4b32e4018fb",
+      "git_blob_sha256": "763ba3ad87ef3c2231a19a30ad5375aef77fa665191dca30b224c4b32e4018fb"
+    },
+    {
+      "original": "dbchangelog/064_module_catalog_preflight_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/064_module_catalog_preflight_readonly.sql",
+      "sha256": "0870d27c5c6ff4850469bbc1d042072661a9a2121e978dbe1b5ba245a62c1706",
+      "git_blob_sha256": "0870d27c5c6ff4850469bbc1d042072661a9a2121e978dbe1b5ba245a62c1706"
+    },
+    {
+      "original": "dbchangelog/065_split_service_owned_topics.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/065_split_service_owned_topics.sql",
+      "sha256": "a39067c04f629a16211a3b3607e5852961e348f0825b258cb9fc665588db976f",
+      "git_blob_sha256": "a39067c04f629a16211a3b3607e5852961e348f0825b258cb9fc665588db976f"
+    },
+    {
+      "original": "dbchangelog/066_shadowing_independent_catalog.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/066_shadowing_independent_catalog.sql",
+      "sha256": "e15e9b407dfea654af2638114a35a9b4bd0602bf828815902acc67b0a594cd2e",
+      "git_blob_sha256": "e15e9b407dfea654af2638114a35a9b4bd0602bf828815902acc67b0a594cd2e"
+    },
+    {
+      "original": "dbchangelog/067_wordlist_sample_illustrations.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/067_wordlist_sample_illustrations.sql",
+      "sha256": "e69f9d9217373c1436eb6311ca64775c866e366719ce2cd156f1e01acf0f9281",
+      "git_blob_sha256": "e69f9d9217373c1436eb6311ca64775c866e366719ce2cd156f1e01acf0f9281"
+    },
+    {
+      "original": "dbchangelog/068_wordlist_sample_illustrations_owner.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/068_wordlist_sample_illustrations_owner.sql",
+      "sha256": "2d3fb48bb6b7075cf9f300f938f95c9096f1fcdc16db7e96e995402fa2108dbb",
+      "git_blob_sha256": "2d3fb48bb6b7075cf9f300f938f95c9096f1fcdc16db7e96e995402fa2108dbb"
+    },
+    {
+      "original": "dbchangelog/069_wordlist_illustration_inventory_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/069_wordlist_illustration_inventory_readonly.sql",
+      "sha256": "dda243b44764781492b9dec8bd8dfb763a3114db0f142c1dc1154750bb1a8d8e",
+      "git_blob_sha256": "dda243b44764781492b9dec8bd8dfb763a3114db0f142c1dc1154750bb1a8d8e"
+    },
+    {
+      "original": "dbchangelog/070_wordlist_illustrations_verify_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/070_wordlist_illustrations_verify_readonly.sql",
+      "sha256": "b332925090fb575adb05f3e6a464a227a828042cee34e0472eb944af6cf40adb",
+      "git_blob_sha256": "b332925090fb575adb05f3e6a464a227a828042cee34e0472eb944af6cf40adb"
+    },
+    {
+      "original": "dbchangelog/071_module_cutover_verify_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/071_module_cutover_verify_readonly.sql",
+      "sha256": "a4ec9b2841efa104138c3c86021b632af7b08590db730fe1b93c6f2bc9e3e421",
+      "git_blob_sha256": "a4ec9b2841efa104138c3c86021b632af7b08590db730fe1b93c6f2bc9e3e421"
+    },
+    {
+      "original": "dbchangelog/072_vocabulary_module_prerequisite_inventory.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/072_vocabulary_module_prerequisite_inventory.sql",
+      "sha256": "5bfaac79ba70d128b2f92ba190c9586f451be8ee12485b214f0bc3d69c08567b",
+      "git_blob_sha256": "5bfaac79ba70d128b2f92ba190c9586f451be8ee12485b214f0bc3d69c08567b"
+    },
+    {
+      "original": "dbchangelog/073_vocabulary_module_topics_prerequisite.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/073_vocabulary_module_topics_prerequisite.sql",
+      "sha256": "0089ee969ca4e5aef649b19048ec7a1916de0c796703b79eafab203e46b51851",
+      "git_blob_sha256": "0089ee969ca4e5aef649b19048ec7a1916de0c796703b79eafab203e46b51851"
+    },
+    {
+      "original": "dbchangelog/074_module_catalog_cutover_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/074_module_catalog_cutover_readonly.sql",
+      "sha256": "5bc3cee549d912c3b1c78fa38ce05f0d63e86b7527c0750be4f69a7369ab49cd",
+      "git_blob_sha256": "5bc3cee549d912c3b1c78fa38ce05f0d63e86b7527c0750be4f69a7369ab49cd"
+    },
+    {
+      "original": "dbchangelog/075_cleanup_shadowing_cutover_fixture.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/075_cleanup_shadowing_cutover_fixture.sql",
+      "sha256": "acbc2b41980786f5f868e23f9cbc3d7965d7ea84001011b5ba88b3ccacc40156",
+      "git_blob_sha256": "acbc2b41980786f5f868e23f9cbc3d7965d7ea84001011b5ba88b3ccacc40156"
+    },
+    {
+      "original": "dbchangelog/076_cleanup_module_category_fixtures.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/076_cleanup_module_category_fixtures.sql",
+      "sha256": "aae946fd71c155084a7a828493cbaf8e8b909449da6a5b2586b30a3cde45fe46",
+      "git_blob_sha256": "aae946fd71c155084a7a828493cbaf8e8b909449da6a5b2586b30a3cde45fe46"
+    },
+    {
+      "original": "dbchangelog/077_dictation_runtime_settings.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/077_dictation_runtime_settings.sql",
+      "sha256": "56ec237a56461ffaba6f9790fc800088ef985bcd5819b707ee914a1ddb3500bc",
+      "git_blob_sha256": "56ec237a56461ffaba6f9790fc800088ef985bcd5819b707ee914a1ddb3500bc"
+    },
+    {
+      "original": "dbchangelog/078_align_dictation_settings_datetimeoffset.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/078_align_dictation_settings_datetimeoffset.sql",
+      "sha256": "16ad031672a5b98f63f8c9d55f5c7eb9b1dcf98cb3a6e28644daeca151c6f9af",
+      "git_blob_sha256": "16ad031672a5b98f63f8c9d55f5c7eb9b1dcf98cb3a6e28644daeca151c6f9af"
+    },
+    {
+      "original": "dbchangelog/079_shadowing_auto_import_status.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/079_shadowing_auto_import_status.sql",
+      "sha256": "46ebd9cbf22efd58e036c05d32b8ddbc3575be97d3aa153ec3c889935e504104",
+      "git_blob_sha256": "46ebd9cbf22efd58e036c05d32b8ddbc3575be97d3aa153ec3c889935e504104"
+    },
+    {
+      "original": "dbchangelog/080_align_dictation_results_user_id_nvarchar36.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/080_align_dictation_results_user_id_nvarchar36.sql",
+      "sha256": "86295a3607ac5572eeb966809c17ccef27c4ddf9bc17c9659e1a7577b89f7d67",
+      "git_blob_sha256": "86295a3607ac5572eeb966809c17ccef27c4ddf9bc17c9659e1a7577b89f7d67"
+    },
+    {
+      "original": "dbchangelog/081_shadowing_runtime_settings.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/081_shadowing_runtime_settings.sql",
+      "sha256": "1b4c856c84b32fb32f826f9d25977dac7ec5f3ce9edff9a55b12aaac9f8aeebb",
+      "git_blob_sha256": "1b4c856c84b32fb32f826f9d25977dac7ec5f3ce9edff9a55b12aaac9f8aeebb"
+    },
+    {
+      "original": "dbchangelog/082_complete_senglish_vocabulary_catalog.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/082_complete_senglish_vocabulary_catalog.sql",
+      "sha256": "b82a2ac5c562d304a74a4dc2080e9d5e079557bf1ce0ab83fe99dd06c0b6f053",
+      "git_blob_sha256": "b82a2ac5c562d304a74a4dc2080e9d5e079557bf1ce0ab83fe99dd06c0b6f053"
+    },
+    {
+      "original": "dbchangelog/083_classification_reference_and_catalog_repair.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/083_classification_reference_and_catalog_repair.sql",
+      "sha256": "3c39b965d09d814d1eee1945d47739d68366eadb1c0d21a2c094392fb37d5480",
+      "git_blob_sha256": "836c3e43c767c1b066282e5132ce518dfd36756d0567afd48a806d8738e84cdf"
+    },
+    {
+      "original": "dbchangelog/084_import_accessible_senglish_vocabulary.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/084_import_accessible_senglish_vocabulary.sql",
+      "sha256": "be2e149e391518806ec76972451f62052ae0feab2f6d972944839d601ee95a1f",
+      "git_blob_sha256": "be2e149e391518806ec76972451f62052ae0feab2f6d972944839d601ee95a1f"
+    },
+    {
+      "original": "dbchangelog/091_create_reading_service.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/091_create_reading_service.sql",
+      "sha256": "bade65b6c128732a92458d1f99a4e7975395ecacc799d69baaa29d6d6f22caf4",
+      "git_blob_sha256": "bade65b6c128732a92458d1f99a4e7975395ecacc799d69baaa29d6d6f22caf4"
+    },
+    {
+      "original": "dbchangelog/092_reading_learning_activity.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/092_reading_learning_activity.sql",
+      "sha256": "cfa02e06d7fa2442725de8bb0425d77af6d6f6a16304b87ae83dd4e0e2f9a8be",
+      "git_blob_sha256": "cfa02e06d7fa2442725de8bb0425d77af6d6f6a16304b87ae83dd4e0e2f9a8be"
+    },
+    {
+      "original": "dbchangelog/093_reading_editorial_corpus.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/093_reading_editorial_corpus.sql",
+      "sha256": "5be59862520c48d15555f7f98c855c34748f498259645225def06dee5a62a331",
+      "git_blob_sha256": "5be59862520c48d15555f7f98c855c34748f498259645225def06dee5a62a331"
+    },
+    {
+      "original": "dbchangelog/094_verify_dictation_shadowing_auto_subtitles.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/094_verify_dictation_shadowing_auto_subtitles.sql",
+      "sha256": "200aed3d676dec9fafa2e43994892fc4aa3cc75669b34afbb56b6dc05dfd57c2",
+      "git_blob_sha256": "200aed3d676dec9fafa2e43994892fc4aa3cc75669b34afbb56b6dc05dfd57c2"
+    },
+    {
+      "original": "dbchangelog/095_rerun_qa_auto_subtitles_latest_local.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/095_rerun_qa_auto_subtitles_latest_local.sql",
+      "sha256": "5d3e6c909f8d2f1a6c3f4b9d8d4b270f38c13499eeb04545aad7efd137d3656c",
+      "git_blob_sha256": "5d3e6c909f8d2f1a6c3f4b9d8d4b270f38c13499eeb04545aad7efd137d3656c"
+    },
+    {
+      "original": "dbchangelog/096_vocabulary_ai_context_reading.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/096_vocabulary_ai_context_reading.sql",
+      "sha256": "ae6d6a625f5ffa2080db25d286921f07e463e1be21bf498a0791989fe6fd7f04",
+      "git_blob_sha256": "ae6d6a625f5ffa2080db25d286921f07e463e1be21bf498a0791989fe6fd7f04"
+    },
+    {
+      "original": "dbchangelog/097_verify_qa_subtitle_boundary_rerun_results.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/097_verify_qa_subtitle_boundary_rerun_results.sql",
+      "sha256": "837ebff03474023b91abe1c4a6ba0cb69e0cca87e71bed3217be77197be5bb80",
+      "git_blob_sha256": "837ebff03474023b91abe1c4a6ba0cb69e0cca87e71bed3217be77197be5bb80"
+    },
+    {
+      "original": "dbchangelog/098_verify_single_admin_import_audio_tails.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/098_verify_single_admin_import_audio_tails.sql",
+      "sha256": "7bd8168e80bbd8e7f031fb6dec6f25936b3c3e19955d17192b93a11ff418f281",
+      "git_blob_sha256": "7bd8168e80bbd8e7f031fb6dec6f25936b3c3e19955d17192b93a11ff418f281"
+    },
+    {
+      "original": "dbchangelog/099_verify_vocabulary_context_ai_preflight.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/099_verify_vocabulary_context_ai_preflight.sql",
+      "sha256": "0dd68e28bcbfa4892484fab045b6c9d7824ab42230afbd64b5f6b4a444c2150e",
+      "git_blob_sha256": "0dd68e28bcbfa4892484fab045b6c9d7824ab42230afbd64b5f6b4a444c2150e"
+    },
+    {
+      "original": "dbchangelog/100_vocabulary_context_reading_runtime.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/100_vocabulary_context_reading_runtime.sql",
+      "sha256": "d60ee48e8f7e2c88cbdf5b367e2791e8f63e30afc92571f234a1aebc1b9b7d43",
+      "git_blob_sha256": "d60ee48e8f7e2c88cbdf5b367e2791e8f63e30afc92571f234a1aebc1b9b7d43"
+    },
+    {
+      "original": "dbchangelog/101_verify_vocabulary_context_reading_runtime.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/101_verify_vocabulary_context_reading_runtime.sql",
+      "sha256": "c49b73256f4512ed977f53ced16c28d885255b5ccf396db2c39b5662155c8d38",
+      "git_blob_sha256": "c49b73256f4512ed977f53ced16c28d885255b5ccf396db2c39b5662155c8d38"
+    },
+    {
+      "original": "dbchangelog/102_add_audio_alignment_quality_reports.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/102_add_audio_alignment_quality_reports.sql",
+      "sha256": "1b42b92ef2c5d77cf8c2d4378d7118c6effbb9f4f26a429045448f75b5243c5f",
+      "git_blob_sha256": "1b42b92ef2c5d77cf8c2d4378d7118c6effbb9f4f26a429045448f75b5243c5f"
+    },
+    {
+      "original": "dbchangelog/103_verify_spoken_alignment_controls_read_only.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/103_verify_spoken_alignment_controls_read_only.sql",
+      "sha256": "98826d391d2a269f43bd2c85f9cc50bc3f53da0b08a26d27ec664111b4e453e3",
+      "git_blob_sha256": "98826d391d2a269f43bd2c85f9cc50bc3f53da0b08a26d27ec664111b4e453e3"
+    },
+    {
+      "original": "dbchangelog/104_audio_quality_manual_reviews.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/104_audio_quality_manual_reviews.sql",
+      "sha256": "c563d353b43e40ee5fbe3e18cd7418dc16d3210c74bde6bbe5c3a5e88574bf58",
+      "git_blob_sha256": "c563d353b43e40ee5fbe3e18cd7418dc16d3210c74bde6bbe5c3a5e88574bf58"
+    },
+    {
+      "original": "dbchangelog/104_reading_ai_explanations.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/104_reading_ai_explanations.sql",
+      "sha256": "7db7a13ea0dbd40ad7ef4d7ff579824ab903ed50ed941f60ee03943fe6f33039",
+      "git_blob_sha256": "7db7a13ea0dbd40ad7ef4d7ff579824ab903ed50ed941f60ee03943fe6f33039"
+    },
+    {
+      "original": "dbchangelog/105_reading_ai_local_backup.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/105_reading_ai_local_backup.sql",
+      "sha256": "1b77578da1907f2002bb6e62e321d4ee58c51d80a9b9282de5f16fb2db81782d",
+      "git_blob_sha256": "1b77578da1907f2002bb6e62e321d4ee58c51d80a9b9282de5f16fb2db81782d"
+    },
+    {
+      "original": "dbchangelog/106_reading_ai_local_preflight.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/106_reading_ai_local_preflight.sql",
+      "sha256": "ba7d8d18d6da410141492581f396c9c0027d3eab70f7350b593ea96a2d5b0dd6",
+      "git_blob_sha256": "ba7d8d18d6da410141492581f396c9c0027d3eab70f7350b593ea96a2d5b0dd6"
+    },
+    {
+      "original": "dbchangelog/107_reading_ai_verify_local.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/107_reading_ai_verify_local.sql",
+      "sha256": "72c70c73cdc6580f99609b1199b16ea973d1cf8c9370123041569eae5cbb9d80",
+      "git_blob_sha256": "72c70c73cdc6580f99609b1199b16ea973d1cf8c9370123041569eae5cbb9d80"
+    },
+    {
+      "original": "dbchangelog/108_add_report_json_to_audio_quality_reviews.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/108_add_report_json_to_audio_quality_reviews.sql",
+      "sha256": "db9d7f203e26c814ed3f9017ffe45962b19a8a10006fe73cee51d5b781f57277",
+      "git_blob_sha256": "db9d7f203e26c814ed3f9017ffe45962b19a8a10006fe73cee51d5b781f57277"
+    },
+    {
+      "original": "dbchangelog/109_create_writing_service.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/109_create_writing_service.sql",
+      "sha256": "413cd8dcae2f5f0407acc319115e046d567ef253c741ba3d626b5d7bbd596fd3",
+      "git_blob_sha256": "413cd8dcae2f5f0407acc319115e046d567ef253c741ba3d626b5d7bbd596fd3"
+    },
+    {
+      "original": "dbchangelog/110_writing_learning_activity.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/110_writing_learning_activity.sql",
+      "sha256": "83070fe3f77b5144607952725f9db1cc7a268f3147278d9b736b4edbb8b772ea",
+      "git_blob_sha256": "83070fe3f77b5144607952725f9db1cc7a268f3147278d9b736b4edbb8b772ea"
+    },
+    {
+      "original": "dbchangelog/111_writing_original_editorial_tasks.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/111_writing_original_editorial_tasks.sql",
+      "sha256": "1e05b827058896b775d360da05f21053596e58c8f9fd8159af860cc424f3708e",
+      "git_blob_sha256": "1e05b827058896b775d360da05f21053596e58c8f9fd8159af860cc424f3708e"
+    },
+    {
+      "original": "dbchangelog/112_personal_media_library.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/112_personal_media_library.sql",
+      "sha256": "f5a7fa6585b8f46f44abe0913ff6378e54cf4454cf30fc862b4d211762effdce",
+      "git_blob_sha256": "f5a7fa6585b8f46f44abe0913ff6378e54cf4454cf30fc862b4d211762effdce"
+    },
+    {
+      "original": "dbchangelog/113_personal_media_receipt_privacy.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/113_personal_media_receipt_privacy.sql",
+      "sha256": "4006ca15e8037760a34adb20335d0f1a735e8bd4d5263bbc450a41990b6845b7",
+      "git_blob_sha256": "4006ca15e8037760a34adb20335d0f1a735e8bd4d5263bbc450a41990b6845b7"
+    },
+    {
+      "original": "dbchangelog/114_user_display_name_welcome.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/114_user_display_name_welcome.sql",
+      "sha256": "65be48d11cf23a43ca17b3e5c14517a519529655357058e9722b69417e72bd1e",
+      "git_blob_sha256": "65be48d11cf23a43ca17b3e5c14517a519529655357058e9722b69417e72bd1e"
+    },
+    {
+      "original": "dbchangelog/115_remove_authorized_audio_lessons.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/115_remove_authorized_audio_lessons.sql",
+      "sha256": "40f87d0f8ce54c8bb0418327d9575b95e07ae53fb4d3d682b154d77be2d1d9ba",
+      "git_blob_sha256": "40f87d0f8ce54c8bb0418327d9575b95e07ae53fb4d3d682b154d77be2d1d9ba"
+    },
+    {
+      "original": "dbchangelog/116_shared_practice_content_versions.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/116_shared_practice_content_versions.sql",
+      "sha256": "1bf672078d60b506816d51fae9883eff5dbd0fb34e39a932bfe41d6ba5e27670",
+      "git_blob_sha256": "1bf672078d60b506816d51fae9883eff5dbd0fb34e39a932bfe41d6ba5e27670"
+    },
+    {
+      "original": "dbchangelog/117_shared_practice_registry_mutex.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/117_shared_practice_registry_mutex.sql",
+      "sha256": "fc94ff5a5e855fc2e8262b70907eeb952dc014836ffc1696584fba29b30c8e0f",
+      "git_blob_sha256": "fc94ff5a5e855fc2e8262b70907eeb952dc014836ffc1696584fba29b30c8e0f"
+    },
+    {
+      "original": "dbchangelog/118_shared_ai_connections.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/118_shared_ai_connections.sql",
+      "sha256": "3c200631658bbf6364f643d97aa05acf0c0017e38f703f19b85b33cd9a801fcf",
+      "git_blob_sha256": "3c200631658bbf6364f643d97aa05acf0c0017e38f703f19b85b33cd9a801fcf"
+    },
+    {
+      "original": "dbchangelog/119_personal_media_covers.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/119_personal_media_covers.sql",
+      "sha256": "4bb8ca6fbe7db92a84f88173371746e505ac7a947ded173da84f91fb3fdcfee0",
+      "git_blob_sha256": "4bb8ca6fbe7db92a84f88173371746e505ac7a947ded173da84f91fb3fdcfee0"
+    },
+    {
+      "original": "dbchangelog/120_fix_shared_ai_registry_creation.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/120_fix_shared_ai_registry_creation.sql",
+      "sha256": "44da089258c3853e3964ed242683c5a8bc627a8402cb119eb6729a25a0069b6b",
+      "git_blob_sha256": "44da089258c3853e3964ed242683c5a8bc627a8402cb119eb6729a25a0069b6b"
+    },
+    {
+      "original": "dbchangelog/121_ai_runtime_monitoring.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/121_ai_runtime_monitoring.sql",
+      "sha256": "2dd1b534feba2f859d7cec6747369fbb8e331a9dab0de985f0a18418ca3ce52b",
+      "git_blob_sha256": "2dd1b534feba2f859d7cec6747369fbb8e331a9dab0de985f0a18418ca3ce52b"
+    },
+    {
+      "original": "dbchangelog/122_typed_ai_connections.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/122_typed_ai_connections.sql",
+      "sha256": "1b3d1dd2d6930c2df5fbccb17a80ec59ebd9d1603fb8681e53c3f5de8d78a149",
+      "git_blob_sha256": "1b3d1dd2d6930c2df5fbccb17a80ec59ebd9d1603fb8681e53c3f5de8d78a149"
+    },
+    {
+      "original": "dbchangelog/123_preflight_typed_ai_local.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/123_preflight_typed_ai_local.sql",
+      "sha256": "2be487e2c6cf1d9600f3bd1838bebc2c7ff0ca7d223c0c95c62d977e9dd7a99a",
+      "git_blob_sha256": "2be487e2c6cf1d9600f3bd1838bebc2c7ff0ca7d223c0c95c62d977e9dd7a99a"
+    },
+    {
+      "original": "dbchangelog/124_inspect_ai_local_schema.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/124_inspect_ai_local_schema.sql",
+      "sha256": "c7416bdf981c732dcefbcd50f9fc7205efb9526df4a9f3255bf69e495e0e1774",
+      "git_blob_sha256": "c7416bdf981c732dcefbcd50f9fc7205efb9526df4a9f3255bf69e495e0e1774"
+    },
+    {
+      "original": "dbchangelog/124_preflight_catalog_cleanup.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/124_preflight_catalog_cleanup.sql",
+      "sha256": "008835789ef4723ff17d3241ee8ee371a46ba13aa52a4981a5bb6cd7ef8c61fc",
+      "git_blob_sha256": "008835789ef4723ff17d3241ee8ee371a46ba13aa52a4981a5bb6cd7ef8c61fc"
+    },
+    {
+      "original": "dbchangelog/125_ai_local_drain_preflight.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/125_ai_local_drain_preflight.sql",
+      "sha256": "d34c6ee06aef124261c022dfd82fa3e1e1e830ca7ef6d895c26dc37a67d2e395",
+      "git_blob_sha256": "d34c6ee06aef124261c022dfd82fa3e1e1e830ca7ef6d895c26dc37a67d2e395"
+    },
+    {
+      "original": "dbchangelog/125_inspect_catalog_cleanup_references.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/125_inspect_catalog_cleanup_references.sql",
+      "sha256": "42938952f11e0f40852758eec8f8950f9e50a9c7bc5283fa02ea6e78d6549d09",
+      "git_blob_sha256": "42938952f11e0f40852758eec8f8950f9e50a9c7bc5283fa02ea6e78d6549d09"
+    },
+    {
+      "original": "dbchangelog/126_backup_core_before_typed_ai.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/126_backup_core_before_typed_ai.sql",
+      "sha256": "0529ef69fe21d17ab1581634065dd17345516a2eacd389c7618edb8ec1c5feb5",
+      "git_blob_sha256": "0529ef69fe21d17ab1581634065dd17345516a2eacd389c7618edb8ec1c5feb5"
+    },
+    {
+      "original": "dbchangelog/126_inspect_catalog_media_ownership.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/126_inspect_catalog_media_ownership.sql",
+      "sha256": "762a778ec7838b09b64b39824f89b52bf0d32c83da7c40363bc55f007e64e161",
+      "git_blob_sha256": "762a778ec7838b09b64b39824f89b52bf0d32c83da7c40363bc55f007e64e161"
+    },
+    {
+      "original": "dbchangelog/127_permanently_clear_practice_catalogs.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/127_permanently_clear_practice_catalogs.sql",
+      "sha256": "9fa80efe71e6683aa0726c38daaad88136dcf8ebc9d05eeffcbfc21a0f06bf43",
+      "git_blob_sha256": "9fa80efe71e6683aa0726c38daaad88136dcf8ebc9d05eeffcbfc21a0f06bf43"
+    },
+    {
+      "original": "dbchangelog/128_inspect_catalog_cleanup_rollback.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/128_inspect_catalog_cleanup_rollback.sql",
+      "sha256": "6eadfaa6f26da59ab799ad914655961e0185c4ea8ebc20d69928f66a3376bf2a",
+      "git_blob_sha256": "6eadfaa6f26da59ab799ad914655961e0185c4ea8ebc20d69928f66a3376bf2a"
+    },
+    {
+      "original": "dbchangelog/129_permanently_clear_catalogs_and_orphan_reviews.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/129_permanently_clear_catalogs_and_orphan_reviews.sql",
+      "sha256": "dc5c8344f83c558c2bfb4cffa442cbae8ba7bf2f853cfcbe60afe6dc446b6f66",
+      "git_blob_sha256": "dc5c8344f83c558c2bfb4cffa442cbae8ba7bf2f853cfcbe60afe6dc446b6f66"
+    },
+    {
+      "original": "dbchangelog/130_verify_permanent_catalog_cleanup.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/130_verify_permanent_catalog_cleanup.sql",
+      "sha256": "9899ed6d56362b3acfa29ad972bd34d7e62d71de5ae8072bf630ca7c8b8c66b2",
+      "git_blob_sha256": "9899ed6d56362b3acfa29ad972bd34d7e62d71de5ae8072bf630ca7c8b8c66b2"
+    },
+    {
+      "original": "dbchangelog/131_inspect_shadowing_recording_restart.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/131_inspect_shadowing_recording_restart.sql",
+      "sha256": "64b0e86ed27c1275069c01c5fd517614853543bd28a7d58128c35f0b7b201105",
+      "git_blob_sha256": "64b0e86ed27c1275069c01c5fd517614853543bd28a7d58128c35f0b7b201105"
+    },
+    {
+      "original": "dbchangelog/132_dynamic_writing_task_types.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/132_dynamic_writing_task_types.sql",
+      "sha256": "2cbd4926e52ed39ec9d32e0053837499ff72c151e146ea4b8f1e439c50dba495",
+      "git_blob_sha256": "2cbd4926e52ed39ec9d32e0053837499ff72c151e146ea4b8f1e439c50dba495"
+    },
+    {
+      "original": "dbchangelog/133_inspect_writing_task_type_migration.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/133_inspect_writing_task_type_migration.sql",
+      "sha256": "538cc248a64861767aca6fd79015f2ef6dd9fb5e3513ae35ea1973c4e54daad3",
+      "git_blob_sha256": "538cc248a64861767aca6fd79015f2ef6dd9fb5e3513ae35ea1973c4e54daad3"
+    },
+    {
+      "original": "dbchangelog/134_backup_writing_before_task_types.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/134_backup_writing_before_task_types.sql",
+      "sha256": "79fb17399f6e3beb591ab8904d818c46c599b8f0417cca460766991d04c32d70",
+      "git_blob_sha256": "79fb17399f6e3beb591ab8904d818c46c599b8f0417cca460766991d04c32d70"
+    },
+    {
+      "original": "dbchangelog/135_pin_writing_ai_connection.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/135_pin_writing_ai_connection.sql",
+      "sha256": "5dcf183e80d5c29933e553829b3caf32879ec917646fe977ad8a113cda628ac8",
+      "git_blob_sha256": "5dcf183e80d5c29933e553829b3caf32879ec917646fe977ad8a113cda628ac8"
+    },
+    {
+      "original": "dbchangelog/136_backup_writing_before_live_ai.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/136_backup_writing_before_live_ai.sql",
+      "sha256": "d10ad4ce3aff4f00f81f90c1249ae9bf7f3d607f4d55c596876b4d95f91ada1e",
+      "git_blob_sha256": "d10ad4ce3aff4f00f81f90c1249ae9bf7f3d607f4d55c596876b4d95f91ada1e"
+    },
+    {
+      "original": "dbchangelog/137_inspect_writing_live_ai_rollout.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/137_inspect_writing_live_ai_rollout.sql",
+      "sha256": "f4a411790c2998ac8549af1ffa7d2861fb2cdb82598759b7599d1bea5ac501bd",
+      "git_blob_sha256": "f4a411790c2998ac8549af1ffa7d2861fb2cdb82598759b7599d1bea5ac501bd"
+    },
+    {
+      "original": "dbchangelog/138_backup_before_voice_policies.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/138_backup_before_voice_policies.sql",
+      "sha256": "2de481708fffcd4690d174dc89103b9e758e5eaf0b9fe0b4e1719d24c7c477f9",
+      "git_blob_sha256": "2de481708fffcd4690d174dc89103b9e758e5eaf0b9fe0b4e1719d24c7c477f9"
+    },
+    {
+      "original": "dbchangelog/139_admin_voice_policies.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/139_admin_voice_policies.sql",
+      "sha256": "96c302114f97cb05c0092a02d7986911c31ec2f04dac0bfbc8d0081bacb59550",
+      "git_blob_sha256": "96c302114f97cb05c0092a02d7986911c31ec2f04dac0bfbc8d0081bacb59550"
+    },
+    {
+      "original": "dbchangelog/140_voice_sample_case_sensitive_ids.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/140_voice_sample_case_sensitive_ids.sql",
+      "sha256": "61a4f629f1c73963c0b3681138bc1d0518de955bf5942b5fa2b51dc030645268",
+      "git_blob_sha256": "61a4f629f1c73963c0b3681138bc1d0518de955bf5942b5fa2b51dc030645268"
+    },
+    {
+      "original": "dbchangelog/141_inspect_voice_policy_rollout.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/141_inspect_voice_policy_rollout.sql",
+      "sha256": "02b37acc229bf2757316837003010662627cb6e4e5c9790165a18546b30fd332",
+      "git_blob_sha256": "02b37acc229bf2757316837003010662627cb6e4e5c9790165a18546b30fd332"
+    },
+    {
+      "original": "dbchangelog/142_backup_before_ai_allowances.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/142_backup_before_ai_allowances.sql",
+      "sha256": "5faf401337c384f3a240e2cd45d5869ca8c31654f7bcbda9b10a4e438802920e",
+      "git_blob_sha256": "5faf401337c384f3a240e2cd45d5869ca8c31654f7bcbda9b10a4e438802920e"
+    },
+    {
+      "original": "dbchangelog/143_ai_allowance_policies.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/143_ai_allowance_policies.sql",
+      "sha256": "f8549766430dddcd05421689bf72a3bbab4141b9dcae702528b89b9f0415fc36",
+      "git_blob_sha256": "f8549766430dddcd05421689bf72a3bbab4141b9dcae702528b89b9f0415fc36"
+    },
+    {
+      "original": "dbchangelog/144_inspect_ai_allowances.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/144_inspect_ai_allowances.sql",
+      "sha256": "9ed83bc97ec6f64761e25b821c5d11dac8df9c737c00d9a11bfde7efd403f6c3",
+      "git_blob_sha256": "9ed83bc97ec6f64761e25b821c5d11dac8df9c737c00d9a11bfde7efd403f6c3"
+    },
+    {
+      "original": "dbchangelog/145_ai_allowance_drain_reading.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/145_ai_allowance_drain_reading.sql",
+      "sha256": "537afb08ffd5946c6feddb8ab8dbbcdf2c4aa7afed01fb82adbedfddb7af800b",
+      "git_blob_sha256": "537afb08ffd5946c6feddb8ab8dbbcdf2c4aa7afed01fb82adbedfddb7af800b"
+    },
+    {
+      "original": "dbchangelog/146_inspect_docker_init_catalogs.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/146_inspect_docker_init_catalogs.sql",
+      "sha256": "115cb461daabfb9965d64257937185bc3a76224e3f3e33b07119020af98b3e03",
+      "git_blob_sha256": "115cb461daabfb9965d64257937185bc3a76224e3f3e33b07119020af98b3e03"
+    },
+    {
+      "original": "dbchangelog/147_inspect_bootstrap_schema.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/147_inspect_bootstrap_schema.sql",
+      "sha256": "3599f43d5951588b4035d6fefa634e894d7261f509b7508b0a62341f4aadf223",
+      "git_blob_sha256": "3599f43d5951588b4035d6fefa634e894d7261f509b7508b0a62341f4aadf223"
+    },
+    {
+      "original": "dbchangelog/156_docker_bootstrap_current.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/156_docker_bootstrap_current.sql",
+      "sha256": "4ce90e2d371ab79ddcdf666da38c191eceb67f1540a98b8cd3cf020d7c92f033",
+      "git_blob_sha256": "4ce90e2d371ab79ddcdf666da38c191eceb67f1540a98b8cd3cf020d7c92f033"
+    },
+    {
+      "original": "dbchangelog/157_service_consolidation_inventory_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/157_service_consolidation_inventory_readonly.sql",
+      "sha256": "7a0494807d4c6c9aeca7e7dc980eda7f34e0b1d616cf40729c2c56dd1d277bc0",
+      "git_blob_sha256": "7a0494807d4c6c9aeca7e7dc980eda7f34e0b1d616cf40729c2c56dd1d277bc0"
+    },
+    {
+      "original": "dbchangelog/166_docker_bootstrap_current.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/166_docker_bootstrap_current.sql",
+      "sha256": "b44f3d38faf3011f32b286d1fced375042cf6c80baa83c95f378a65d6f8da713",
+      "git_blob_sha256": "b44f3d38faf3011f32b286d1fced375042cf6c80baa83c95f378a65d6f8da713"
+    },
+    {
+      "original": "dbchangelog/167_bootstrap_v3_verify_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/167_bootstrap_v3_verify_readonly.sql",
+      "sha256": "490b118085b5fff66dc80c0b597e0b6331c15486fed6527a6f41e119cfd7bc3a",
+      "git_blob_sha256": "490b118085b5fff66dc80c0b597e0b6331c15486fed6527a6f41e119cfd7bc3a"
+    },
+    {
+      "original": "dbchangelog/168_service_consolidation_postwrite_verify_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/168_service_consolidation_postwrite_verify_readonly.sql",
+      "sha256": "569c80a67171ae073203c7d6f2b05432afb24461ad60f8016e8fcaaeabc08aec",
+      "git_blob_sha256": "569c80a67171ae073203c7d6f2b05432afb24461ad60f8016e8fcaaeabc08aec"
+    },
+    {
+      "original": "dbchangelog/169_identity_security_version.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/169_identity_security_version.sql",
+      "sha256": "cf6d3270bb3a10aaa70bf84d7ff4373aedcbb0b4cbc598c7c5d0486ecbc02d0d",
+      "git_blob_sha256": "cf6d3270bb3a10aaa70bf84d7ff4373aedcbb0b4cbc598c7c5d0486ecbc02d0d"
+    },
+    {
+      "original": "dbchangelog/178_docker_bootstrap_current.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/178_docker_bootstrap_current.sql",
+      "sha256": "f3cf5509c10c6d28734d12fb62ee246adb413d137dfe7efa6a880491fafe83c9",
+      "git_blob_sha256": "f3cf5509c10c6d28734d12fb62ee246adb413d137dfe7efa6a880491fafe83c9"
+    },
+    {
+      "original": "dbchangelog/179_bootstrap_v4_verify_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/179_bootstrap_v4_verify_readonly.sql",
+      "sha256": "bade1da2ef5aaeb4fb331df9165193e12f1044101b77597a7d39f4141b3b165f",
+      "git_blob_sha256": "bade1da2ef5aaeb4fb331df9165193e12f1044101b77597a7d39f4141b3b165f"
+    },
+    {
+      "original": "dbchangelog/180_acceptance_identity_pre169_backup.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/180_acceptance_identity_pre169_backup.sql",
+      "sha256": "f3aeea8e3ee2dc92acd84b0d05820b362b758a734bdf13127e7c9dd8220d0b0a",
+      "git_blob_sha256": "f3aeea8e3ee2dc92acd84b0d05820b362b758a734bdf13127e7c9dd8220d0b0a"
+    },
+    {
+      "original": "dbchangelog/181_acceptance_post169_verify_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/181_acceptance_post169_verify_readonly.sql",
+      "sha256": "02800d9bd5099a3e8df3e40c2da797fc6cd2d721707f9555b306f5323e501132",
+      "git_blob_sha256": "02800d9bd5099a3e8df3e40c2da797fc6cd2d721707f9555b306f5323e501132"
+    },
+    {
+      "original": "dbchangelog/182_consolidate_service_databases.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/182_consolidate_service_databases.sql",
+      "sha256": "8ae61051d7ecb367b12225e47dc3fe1a53d5005fcd03489e93bb97771c6662cd",
+      "git_blob_sha256": "27da5f9404feff04ff891bab3219ba0722fe223668bf600eddd58c2a5d9ebbd7"
+    },
+    {
+      "original": "dbchangelog/189_docker_bootstrap_current.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/189_docker_bootstrap_current.sql",
+      "sha256": "c87e05b6b757d334deda64fdfb511b86a75ad68c4a8ece53a1b3fbcc8ada3575",
+      "git_blob_sha256": "14a56bbad9767f7d967348dfbc7e0a6685a888cdf5de0cc61d946e58cd9c8a34"
+    },
+    {
+      "original": "dbchangelog/190_bootstrap_v5_verify_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/190_bootstrap_v5_verify_readonly.sql",
+      "sha256": "6a53e7e71a078b88ed1a4eada5962a01e5f2a6cad1a57686048c3cc263612a08",
+      "git_blob_sha256": "eee2fd15ed324726249217ad49e9bc107266d911eb475ee5e4ba62937687de90"
+    },
+    {
+      "original": "dbchangelog/191_six_db_migration_metadata_verify.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/191_six_db_migration_metadata_verify.sql",
+      "sha256": "4a57c7ed0c012386413a5a36bbc31b2e7239f83988b638cabd035018adf1bbeb",
+      "git_blob_sha256": "4a57c7ed0c012386413a5a36bbc31b2e7239f83988b638cabd035018adf1bbeb"
+    },
+    {
+      "original": "dbchangelog/192_six_db_tnenglish_listening_schema.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/192_six_db_tnenglish_listening_schema.sql",
+      "sha256": "3fae9688a1908bc4264cb473458d089862016a86729c33c39728f5f425c48e02",
+      "git_blob_sha256": "7844326dfd0d1e64a009ac7c205447d544a44871e5092033c721ab4143bbd699"
+    },
+    {
+      "original": "dbchangelog/193_six_db_tnenglish_literacy_schema.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/193_six_db_tnenglish_literacy_schema.sql",
+      "sha256": "92941443b8231616d8ea8a312e166a0681e591582e1a1e791e81cc749686cf16",
+      "git_blob_sha256": "dddf33fa4ab390a55dc329ae8392602ddae774ede78ab0e47317a643dfb9808c"
+    },
+    {
+      "original": "dbchangelog/194_local_pre_service_database_backup.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/194_local_pre_service_database_backup.sql",
+      "sha256": "d10dcc4dc6ec38ab6ec45babaa9704a1bb4c7bc81c39e5e2cc8193fc20ee18dd",
+      "git_blob_sha256": "d10dcc4dc6ec38ab6ec45babaa9704a1bb4c7bc81c39e5e2cc8193fc20ee18dd"
+    },
+    {
+      "original": "dbchangelog/195_local_consolidate_service_databases.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/195_local_consolidate_service_databases.sql",
+      "sha256": "87a09c26703ef3464cb2c595f2927e6b25103d2e37e8fdc9b7748cb5e4c68fb9",
+      "git_blob_sha256": "a3f0956e1d08239303498080864ce72a26a2942208947527abdeb8a54c4374bc"
+    },
+    {
+      "original": "dbchangelog/196_local_service_database_metadata_verify.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/196_local_service_database_metadata_verify.sql",
+      "sha256": "242257e6fa7f9c23d47ad3dc28d39b384f4c8172d2d615a8d9905350d4af54ed",
+      "git_blob_sha256": "62c32daff8acde821d8c6928b55b69f4687f5a78dcba5ad81715c2d0969a135e"
+    },
+    {
+      "original": "dbchangelog/197_local_postcopy_verify_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/197_local_postcopy_verify_readonly.sql",
+      "sha256": "1d53580476e726d92a512094a1c4fe2d541ccedb1b331284f81065c0fbcfc787",
+      "git_blob_sha256": "cceff99346800663d7d98a0c641ee86f97eeaea676fa80e4740cf0ed5c46187e"
+    },
+    {
+      "original": "dbchangelog/198_local_postcopy_next_identity_verify_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/198_local_postcopy_next_identity_verify_readonly.sql",
+      "sha256": "09ff5099d4635cb49a7fc84d97d9d22512183af34dee95415daf92c0fcd26eac",
+      "git_blob_sha256": "1adecf190b9a779bf6676a113a46f9c03fa3326e50990594642705c25451e4ba"
+    },
+    {
+      "original": "dbchangelog/199_durable_usage_and_premium_grants.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/199_durable_usage_and_premium_grants.sql",
+      "sha256": "6c6fc2868fa9b157451f711092affb11f10df0bf9f2547cc0d6097b7b57181ee",
+      "git_blob_sha256": "6c6fc2868fa9b157451f711092affb11f10df0bf9f2547cc0d6097b7b57181ee"
+    },
+    {
+      "original": "dbchangelog/206_docker_bootstrap_current.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/206_docker_bootstrap_current.sql",
+      "sha256": "7606f8c9a3a51aba3691b28c2f036854ec51f8491f2520d52dfca671941429b8",
+      "git_blob_sha256": "7606f8c9a3a51aba3691b28c2f036854ec51f8491f2520d52dfca671941429b8"
+    },
+    {
+      "original": "dbchangelog/207_bootstrap_v6_verify_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/207_bootstrap_v6_verify_readonly.sql",
+      "sha256": "f05a95f58db354067789fa062967e4c7f151ce5dba711fce08210d2664d5b9bc",
+      "git_blob_sha256": "f05a95f58db354067789fa062967e4c7f151ce5dba711fce08210d2664d5b9bc"
+    },
+    {
+      "original": "dbchangelog/208_usage_rollout_preflight_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/208_usage_rollout_preflight_readonly.sql",
+      "sha256": "60af371c22161a8260db7f515c4e541cfa8de74a89368050199e862cde3913ee",
+      "git_blob_sha256": "60af371c22161a8260db7f515c4e541cfa8de74a89368050199e862cde3913ee"
+    },
+    {
+      "original": "dbchangelog/209_local_pre_usage_rollout_backup.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/209_local_pre_usage_rollout_backup.sql",
+      "sha256": "f6321329063bc7bc7129bf43aa44467852b2fcbe4af47e0fbfca23fd4be85b59",
+      "git_blob_sha256": "f6321329063bc7bc7129bf43aa44467852b2fcbe4af47e0fbfca23fd4be85b59"
+    },
+    {
+      "original": "dbchangelog/210_usage_rollout_verify_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/210_usage_rollout_verify_readonly.sql",
+      "sha256": "89ae99ae51f74ba8100e45d9d6d26ccff216a8dfeba86ada9a963e7e94cd8d2e",
+      "git_blob_sha256": "89ae99ae51f74ba8100e45d9d6d26ccff216a8dfeba86ada9a963e7e94cd8d2e"
+    },
+    {
+      "original": "dbchangelog/213_premium_allowance_preflight_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/213_premium_allowance_preflight_readonly.sql",
+      "sha256": "1be5e2a8a8655d87f16bbcf160ca0d5d2d3118fee333cfcfd5ce7e66667bc448",
+      "git_blob_sha256": "91ee2c9215b3657d8de7233ee84c373264e9749bc65cb3fd5e2ee8faee98f268"
+    },
+    {
+      "original": "dbchangelog/214_premium_daily_allowances.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/214_premium_daily_allowances.sql",
+      "sha256": "40f036c873bf4ae5b29ff647e1695f24fcdcefa1c1281c09a4e24fa05253882e",
+      "git_blob_sha256": "608aa45caccb3ea65768f8485946663a8eef4dee67012a9db42284ee991f134a"
+    },
+    {
+      "original": "dbchangelog/221_docker_bootstrap_current.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/221_docker_bootstrap_current.sql",
+      "sha256": "e99a6f71d5442c18aace883f3177690e8cd01a49799fb7d1a1b4c93e6221fec7",
+      "git_blob_sha256": "7be70f507588d59571d253725b17f01fae4981c3f515147bc1c4e8bcb7c658f5"
+    },
+    {
+      "original": "dbchangelog/222_bootstrap_v7_verify_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/222_bootstrap_v7_verify_readonly.sql",
+      "sha256": "7a7466d0b7ee35114b1a356fbb4ea0a395192f9fc3a3faa822ff96ffa1f23a98",
+      "git_blob_sha256": "31e7386965491f5ec41268cb57e866be0ef8264a6157da77560dd3a2e430eedd"
+    },
+    {
+      "original": "dbchangelog/223_premium_daily_allowances_rollback.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/223_premium_daily_allowances_rollback.sql",
+      "sha256": "d130149d2603c0d3531f231bbc00e266e6bdebf124a53f516e5e877ff6705e09",
+      "git_blob_sha256": "c00e952a620a700efb3b11e54ab4ac114e20cfccb0acd287ea6b98f7c23fe2a0"
+    },
+    {
+      "original": "dbchangelog/225_premium_policy_backup.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/225_premium_policy_backup.sql",
+      "sha256": "895cd366c1ba66c9e4a55fbfb2197b4962b670323c180b8db11b3ee7d4d86f37",
+      "git_blob_sha256": "59eff36d38907f0f9ddc1b59d37b63bbac73b531c224107125f3cc7a984e91e6"
+    },
+    {
+      "original": "dbchangelog/226_premium_policy_verify_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/226_premium_policy_verify_readonly.sql",
+      "sha256": "745efecad06d7296a852b280c27face021531e0ec9f5ab43ac0f29e4d4e5b50a",
+      "git_blob_sha256": "4cdf546f4fe50c904bffa47df0028d23b7e277924469c97e7f3d147613ca519e"
+    },
+    {
+      "original": "dbchangelog/228_daily_dictation_playlist_backup.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/228_daily_dictation_playlist_backup.sql",
+      "sha256": "499b71da70030f706b55c2493a0d9f7c7802c15932d43a21f97d6889b6f25279",
+      "git_blob_sha256": "499b71da70030f706b55c2493a0d9f7c7802c15932d43a21f97d6889b6f25279"
+    },
+    {
+      "original": "dbchangelog/229_daily_dictation_a1_topics.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/229_daily_dictation_a1_topics.sql",
+      "sha256": "be8830a30ebd7fd058721cc3586d0d4241ff404efa5fc0478c6d92d26631a9d2",
+      "git_blob_sha256": "be8830a30ebd7fd058721cc3586d0d4241ff404efa5fc0478c6d92d26631a9d2"
+    },
+    {
+      "original": "dbchangelog/230_daily_dictation_a1_catalog.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/230_daily_dictation_a1_catalog.sql",
+      "sha256": "8631cb2608768015d6af5802eda90b60a436889833c8e8b0b08e85509c0906ee",
+      "git_blob_sha256": "00f0756cf14ec15840131014e5064d5d5152161d85a4a39fd886365a41a3805a"
+    },
+    {
+      "original": "dbchangelog/237_docker_bootstrap_current.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/237_docker_bootstrap_current.sql",
+      "sha256": "679bba2ffa87c5428781ad79bd16a7a1db50dbf5c7aa0dc3f7391d8110798ceb",
+      "git_blob_sha256": "6c68fe94426a899798cc6cef7594bf85a23909642ddfb40e0b9ba70f74968daf"
+    },
+    {
+      "original": "dbchangelog/238_bootstrap_v8_verify_readonly.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/238_bootstrap_v8_verify_readonly.sql",
+      "sha256": "d30891e8065d2805244db3483e70469d6b4f51ebdfd0a640056580a0e3180269",
+      "git_blob_sha256": "d84ea0c6a25d2d3bbcfe095039c6b07566b6d1ab0935de9cff5e4c3e5c7ae141"
+    },
+    {
+      "original": "dbchangelog/CHG-005_add_named_fk_constraints.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/CHG-005_add_named_fk_constraints.sql",
+      "sha256": "53c9891620d5f8211298c64cb6f6d863dbd76f2605668f78b247b6d7189512ff",
+      "git_blob_sha256": "53c9891620d5f8211298c64cb6f6d863dbd76f2605668f78b247b6d7189512ff"
+    },
+    {
+      "original": "dbchangelog/CHG_speaking_local_connection_diagnostic.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/CHG_speaking_local_connection_diagnostic.sql",
+      "sha256": "c7741e7bd55b20eb66a14db1bdf28f9b8340348aaa0d4a9e66214ba332bd3428",
+      "git_blob_sha256": "c7741e7bd55b20eb66a14db1bdf28f9b8340348aaa0d4a9e66214ba332bd3428"
+    },
+    {
+      "original": "dbchangelog/CHG_speaking_local_pre_052_backup.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/CHG_speaking_local_pre_052_backup.sql",
+      "sha256": "50a049ebd1c2aa428f9bcf7d3f56f8ff628fdd0e6c8e70350e6ac321425143c6",
+      "git_blob_sha256": "50a049ebd1c2aa428f9bcf7d3f56f8ff628fdd0e6c8e70350e6ac321425143c6"
+    },
+    {
+      "original": "dbchangelog/CHG_speaking_local_pre_056_backup.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/CHG_speaking_local_pre_056_backup.sql",
+      "sha256": "38ba14d66c46034ba21d359a380d679063923ee11c1063a926229067f25217fc",
+      "git_blob_sha256": "38ba14d66c46034ba21d359a380d679063923ee11c1063a926229067f25217fc"
+    },
+    {
+      "original": "dbchangelog/CHG_speaking_local_pre_057_backup.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/CHG_speaking_local_pre_057_backup.sql",
+      "sha256": "73c2e9152c9c42445740b0e3251963d933bc4e9e02dfb83665ae8cfd61daf2bc",
+      "git_blob_sha256": "73c2e9152c9c42445740b0e3251963d933bc4e9e02dfb83665ae8cfd61daf2bc"
+    },
+    {
+      "original": "dbchangelog/CHG_speaking_local_pre_058_backup.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/CHG_speaking_local_pre_058_backup.sql",
+      "sha256": "563373eefd206dc8114315ab4fcc0d8a2e7b89f4f41fa42fa083cc8c925422e8",
+      "git_blob_sha256": "563373eefd206dc8114315ab4fcc0d8a2e7b89f4f41fa42fa083cc8c925422e8"
+    },
+    {
+      "original": "dbchangelog/CHG_speaking_local_verify_052_055.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/CHG_speaking_local_verify_052_055.sql",
+      "sha256": "4fe5424317d66bceadb635c040018d9c2815945e2ad2fcb86c1e43ae2804c24d",
+      "git_blob_sha256": "4fe5424317d66bceadb635c040018d9c2815945e2ad2fcb86c1e43ae2804c24d"
+    },
+    {
+      "original": "dbchangelog/CHG_speaking_local_verify_058.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/CHG_speaking_local_verify_058.sql",
+      "sha256": "cfffddc397ad1af8e25e28a1e4d13b5e12a628f33cec5dc04ae0622101ca12a3",
+      "git_blob_sha256": "cfffddc397ad1af8e25e28a1e4d13b5e12a628f33cec5dc04ae0622101ca12a3"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261128/.gitattributes",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261128/.gitattributes",
+      "sha256": "97a258aec1c24cba0c771672cccab020d3fc8fae3063ade8678299a07fd71cc7",
+      "git_blob_sha256": "97a258aec1c24cba0c771672cccab020d3fc8fae3063ade8678299a07fd71cc7"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261128/085_bootstrap_tnenglish.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261128/085_bootstrap_tnenglish.sql",
+      "sha256": "b8725e8584d72ed3015a674fc41213a629db5b4b25d79943f07f80c8def3ba9c",
+      "git_blob_sha256": "e3707fab893d4fb042dea8f250f4063afcde82887225adc4a07c5a077f7fdb2e"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261128/086_bootstrap_tnenglish_auth.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261128/086_bootstrap_tnenglish_auth.sql",
+      "sha256": "de1bd437c42d8b15fccb3a9a2496b1d2cd7c1f5f4cc394459287495b60103f07",
+      "git_blob_sha256": "45c6d639d2328c9702d161a4dca1568bf619c5730d9d33b0dd94cfb258e971f3"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261128/087_bootstrap_tnenglish_dictation.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261128/087_bootstrap_tnenglish_dictation.sql",
+      "sha256": "e6e5f7f21e5ee89ef41ee738b08b226b88dbe71ff4f61865e27cd43841f92cdc",
+      "git_blob_sha256": "955b2aea0b505364ee40e0fb58fab75e5c893890dd560a14a72545fe03d01666"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261128/088_bootstrap_tnenglish_shadowing.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261128/088_bootstrap_tnenglish_shadowing.sql",
+      "sha256": "735b98551cac324c3fab4a0fb29cd49cb92ed184cc8f3ffa02d2eb2063f17efe",
+      "git_blob_sha256": "a85d2a67130369ab7804e2d1553499b9b5d1e2340b6ee714fd0d85de4af128aa"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261128/089_bootstrap_tnenglish_speaking.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261128/089_bootstrap_tnenglish_speaking.sql",
+      "sha256": "09b048f6eaeea25e49e93df38b848b7313e52fbc20d5e3e86c221bc010d8bd70",
+      "git_blob_sha256": "037410fd66b186a8314f5d969a98cfb3f1ead37f64474133a452b355cde88aa3"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261128/090_bootstrap_tnenglish_vocabulary.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261128/090_bootstrap_tnenglish_vocabulary.sql",
+      "sha256": "4feb7fd1e5f3ecd7840f51be709b95e0de6eceac0ef8cbc408af9cec21216318",
+      "git_blob_sha256": "09f1a5d3d0a78f6a3731efa48cba2536dae16c1caed66e1c0c2e0c0e017abd06"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261130_v2/.gitattributes",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261130_v2/.gitattributes",
+      "sha256": "76a2d43a3c277c6848bb6e66c78e873143d78af18dd89d1026f495b9c6faa243",
+      "git_blob_sha256": "76a2d43a3c277c6848bb6e66c78e873143d78af18dd89d1026f495b9c6faa243"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261130_v2/148_bootstrap_tnenglish.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261130_v2/148_bootstrap_tnenglish.sql",
+      "sha256": "1527ffd39df7693fe4c3971c16bb761269068a2d37fc8d420e6e47d211bde574",
+      "git_blob_sha256": "1527ffd39df7693fe4c3971c16bb761269068a2d37fc8d420e6e47d211bde574"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261130_v2/149_bootstrap_tnenglish_auth.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261130_v2/149_bootstrap_tnenglish_auth.sql",
+      "sha256": "e1c732fa954e91eb5615caa9914481a355fa69c94a009d6d1502445c659b8212",
+      "git_blob_sha256": "e1c732fa954e91eb5615caa9914481a355fa69c94a009d6d1502445c659b8212"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261130_v2/150_bootstrap_tnenglish_dictation.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261130_v2/150_bootstrap_tnenglish_dictation.sql",
+      "sha256": "3ff5880dd8f2a6539d5a03f0a8639a43dfd306571e35bc489f85d13be760141d",
+      "git_blob_sha256": "3ff5880dd8f2a6539d5a03f0a8639a43dfd306571e35bc489f85d13be760141d"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261130_v2/151_bootstrap_tnenglish_shadowing.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261130_v2/151_bootstrap_tnenglish_shadowing.sql",
+      "sha256": "48f064557f5fea0b9a0fb8c9e32ccae9fc5903159fe721bb4115952d6f6fee51",
+      "git_blob_sha256": "48f064557f5fea0b9a0fb8c9e32ccae9fc5903159fe721bb4115952d6f6fee51"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261130_v2/152_bootstrap_tnenglish_vocabulary.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261130_v2/152_bootstrap_tnenglish_vocabulary.sql",
+      "sha256": "445a1dfaa7d3d423fc3cc93bd7b39492bbe7a36bf8253a6957df8f6a0a503ba6",
+      "git_blob_sha256": "445a1dfaa7d3d423fc3cc93bd7b39492bbe7a36bf8253a6957df8f6a0a503ba6"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261130_v2/153_bootstrap_tnenglish_speaking.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261130_v2/153_bootstrap_tnenglish_speaking.sql",
+      "sha256": "a45276443da1aad86a07ba3fae3c051484c33190eb5c7f179f4e144a1b391a19",
+      "git_blob_sha256": "a45276443da1aad86a07ba3fae3c051484c33190eb5c7f179f4e144a1b391a19"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261130_v2/154_bootstrap_tnenglish_reading.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261130_v2/154_bootstrap_tnenglish_reading.sql",
+      "sha256": "c2766db9a3327af872e96057a1860028a5c943f8ce8cd8fb39efbb266ef37aaa",
+      "git_blob_sha256": "c2766db9a3327af872e96057a1860028a5c943f8ce8cd8fb39efbb266ef37aaa"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261130_v2/155_bootstrap_tnenglish_writing.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261130_v2/155_bootstrap_tnenglish_writing.sql",
+      "sha256": "8318ca2d0bde4a543132c7be86fa60f94c50b39aa2591590cfa9af6dbdd960b8",
+      "git_blob_sha256": "8318ca2d0bde4a543132c7be86fa60f94c50b39aa2591590cfa9af6dbdd960b8"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261130_v2/manifest.json",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261130_v2/manifest.json",
+      "sha256": "3958009e7dcafc61d48b733a83e24d0e3a46e93ec9247a31e266fea9651eec31",
+      "git_blob_sha256": "3958009e7dcafc61d48b733a83e24d0e3a46e93ec9247a31e266fea9651eec31"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261201_v3/.gitattributes",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261201_v3/.gitattributes",
+      "sha256": "ae9883443672753457fe740f57a24c01ce806d9af8280df675ee8e932f86f19d",
+      "git_blob_sha256": "76a2d43a3c277c6848bb6e66c78e873143d78af18dd89d1026f495b9c6faa243"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261201_v3/158_bootstrap_tnenglish.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261201_v3/158_bootstrap_tnenglish.sql",
+      "sha256": "98f09467e659c6d8b3293025a7d445af7f6dfafef68b11ff273d52ff732c0771",
+      "git_blob_sha256": "98f09467e659c6d8b3293025a7d445af7f6dfafef68b11ff273d52ff732c0771"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261201_v3/159_bootstrap_tnenglish_auth.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261201_v3/159_bootstrap_tnenglish_auth.sql",
+      "sha256": "e9747b02ad3212bfef1ec7ae362e807a88df28341a02b57a64c3a42e8e613c7d",
+      "git_blob_sha256": "e9747b02ad3212bfef1ec7ae362e807a88df28341a02b57a64c3a42e8e613c7d"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261201_v3/160_bootstrap_tnenglish_dictation.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261201_v3/160_bootstrap_tnenglish_dictation.sql",
+      "sha256": "db4684bf1bf542da7dfc6c6b6561c1c8a58fc9eafba7c3abdd910a7f617b6d3d",
+      "git_blob_sha256": "db4684bf1bf542da7dfc6c6b6561c1c8a58fc9eafba7c3abdd910a7f617b6d3d"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261201_v3/161_bootstrap_tnenglish_shadowing.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261201_v3/161_bootstrap_tnenglish_shadowing.sql",
+      "sha256": "05f331fe0aa8ac184ee8d6c0197c5d33b4e3e7b0eb20901f37e7b2e5e1a188ab",
+      "git_blob_sha256": "05f331fe0aa8ac184ee8d6c0197c5d33b4e3e7b0eb20901f37e7b2e5e1a188ab"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261201_v3/162_bootstrap_tnenglish_vocabulary.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261201_v3/162_bootstrap_tnenglish_vocabulary.sql",
+      "sha256": "3a341fd8e0c8591e78ba340230bdf4a83bb1bff2e45b399d54cdf5b3d427dc9a",
+      "git_blob_sha256": "3a341fd8e0c8591e78ba340230bdf4a83bb1bff2e45b399d54cdf5b3d427dc9a"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261201_v3/163_bootstrap_tnenglish_speaking.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261201_v3/163_bootstrap_tnenglish_speaking.sql",
+      "sha256": "fd12d02902334bc534550131e145e49c5249c3a286f397ed59a85e24ca9963f5",
+      "git_blob_sha256": "fd12d02902334bc534550131e145e49c5249c3a286f397ed59a85e24ca9963f5"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261201_v3/164_bootstrap_tnenglish_reading.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261201_v3/164_bootstrap_tnenglish_reading.sql",
+      "sha256": "00f292a707d0a8410354a6e62396325a34e07a83b110409680d97f8bedcffd6b",
+      "git_blob_sha256": "00f292a707d0a8410354a6e62396325a34e07a83b110409680d97f8bedcffd6b"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261201_v3/165_bootstrap_tnenglish_writing.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261201_v3/165_bootstrap_tnenglish_writing.sql",
+      "sha256": "0ef683cd3cc0e036ecbce0644ab40e6e10c90627799663fcf10c2c87ca481479",
+      "git_blob_sha256": "0ef683cd3cc0e036ecbce0644ab40e6e10c90627799663fcf10c2c87ca481479"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261201_v3/manifest.json",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261201_v3/manifest.json",
+      "sha256": "5f9217828910cbccca810cfae76913fe56cab4d1e9e582231086d23c6838e518",
+      "git_blob_sha256": "5f9217828910cbccca810cfae76913fe56cab4d1e9e582231086d23c6838e518"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261202_v4/.gitattributes",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261202_v4/.gitattributes",
+      "sha256": "ae9883443672753457fe740f57a24c01ce806d9af8280df675ee8e932f86f19d",
+      "git_blob_sha256": "76a2d43a3c277c6848bb6e66c78e873143d78af18dd89d1026f495b9c6faa243"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261202_v4/170_bootstrap_tnenglish.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261202_v4/170_bootstrap_tnenglish.sql",
+      "sha256": "7e53dee155c0ff065e699da9f3557a1d5ca9b6c44fe86314f2f2279fd12bd8b8",
+      "git_blob_sha256": "7e53dee155c0ff065e699da9f3557a1d5ca9b6c44fe86314f2f2279fd12bd8b8"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261202_v4/171_bootstrap_tnenglish_auth.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261202_v4/171_bootstrap_tnenglish_auth.sql",
+      "sha256": "4ed9c9e267ee9214477f0beac783ac8736efc67288ae8e578868251f7760c094",
+      "git_blob_sha256": "4ed9c9e267ee9214477f0beac783ac8736efc67288ae8e578868251f7760c094"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261202_v4/172_bootstrap_tnenglish_dictation.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261202_v4/172_bootstrap_tnenglish_dictation.sql",
+      "sha256": "f22118b158ca94d6ccadea40482caba40af737cdd93c9eed2f1e947cc2c332b7",
+      "git_blob_sha256": "f22118b158ca94d6ccadea40482caba40af737cdd93c9eed2f1e947cc2c332b7"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261202_v4/173_bootstrap_tnenglish_shadowing.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261202_v4/173_bootstrap_tnenglish_shadowing.sql",
+      "sha256": "d9e69f593380a2d36f5425b2b7c16df9b20b44722c6dbe6cf649a64936162109",
+      "git_blob_sha256": "d9e69f593380a2d36f5425b2b7c16df9b20b44722c6dbe6cf649a64936162109"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261202_v4/174_bootstrap_tnenglish_vocabulary.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261202_v4/174_bootstrap_tnenglish_vocabulary.sql",
+      "sha256": "3f84fbbe9e692cade9ec948a7f149805c440924856275c1e700b717cad015493",
+      "git_blob_sha256": "3f84fbbe9e692cade9ec948a7f149805c440924856275c1e700b717cad015493"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261202_v4/175_bootstrap_tnenglish_speaking.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261202_v4/175_bootstrap_tnenglish_speaking.sql",
+      "sha256": "c98fd145c1fd960a51282c1fd7e490c52cf1b1f7ed6b56caa90ea5c55b8436d4",
+      "git_blob_sha256": "c98fd145c1fd960a51282c1fd7e490c52cf1b1f7ed6b56caa90ea5c55b8436d4"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261202_v4/176_bootstrap_tnenglish_reading.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261202_v4/176_bootstrap_tnenglish_reading.sql",
+      "sha256": "9b4791ba6cf8a4279bea21344b5098e1bbb2ef136acb506e4bd1a884993db3f9",
+      "git_blob_sha256": "9b4791ba6cf8a4279bea21344b5098e1bbb2ef136acb506e4bd1a884993db3f9"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261202_v4/177_bootstrap_tnenglish_writing.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261202_v4/177_bootstrap_tnenglish_writing.sql",
+      "sha256": "4807a5be2cf1db40a6e14d6e832bce9e285feb5c5a0df003b175528d85f66921",
+      "git_blob_sha256": "4807a5be2cf1db40a6e14d6e832bce9e285feb5c5a0df003b175528d85f66921"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261202_v4/manifest.json",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261202_v4/manifest.json",
+      "sha256": "3a4f5686381de709a7cc3bff7855482f5fe0d37f8cd8413e52056d61bfd35dfa",
+      "git_blob_sha256": "3a4f5686381de709a7cc3bff7855482f5fe0d37f8cd8413e52056d61bfd35dfa"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261203_v5/.gitattributes",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261203_v5/.gitattributes",
+      "sha256": "76a2d43a3c277c6848bb6e66c78e873143d78af18dd89d1026f495b9c6faa243",
+      "git_blob_sha256": "76a2d43a3c277c6848bb6e66c78e873143d78af18dd89d1026f495b9c6faa243"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261203_v5/183_bootstrap_tnenglish.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261203_v5/183_bootstrap_tnenglish.sql",
+      "sha256": "0e8c096234bd43d1f004b1470465b68a0172bcb995fa5a8c41fe2f5e569713c6",
+      "git_blob_sha256": "3502e4816a9e4643e6a65b471536a7329e457cf9be1e1e23a854feb90d31dedb"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261203_v5/184_bootstrap_tnenglish_auth.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261203_v5/184_bootstrap_tnenglish_auth.sql",
+      "sha256": "14fbb7de057bcdc3307c4e182d33375b730b9c5bf9bdb33a6cad5c92ee796fca",
+      "git_blob_sha256": "351e7325a02ad59e5b2bd42ee936f80db12bc5e571210c8b547d9bde1f9e1cf2"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261203_v5/185_bootstrap_tnenglish_listening.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261203_v5/185_bootstrap_tnenglish_listening.sql",
+      "sha256": "f3b0ddbd446512902c983c27f15597b2bb843f3ae72ec0ccedf1fb5596ce0075",
+      "git_blob_sha256": "daf6a9368e35353df5558e6ad100c659edf36d5235ddd74fd1e293dd0a062994"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261203_v5/186_bootstrap_tnenglish_vocabulary.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261203_v5/186_bootstrap_tnenglish_vocabulary.sql",
+      "sha256": "c9733590076c1ce62c35ff7e64b88a1cb0b559b15e1b9b1e7ba77197dc6f949d",
+      "git_blob_sha256": "ac2caccfeafd02e7e350a2285cd6c98968cd5dcd8b9e3cb80482e49d50561a2a"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261203_v5/187_bootstrap_tnenglish_speaking.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261203_v5/187_bootstrap_tnenglish_speaking.sql",
+      "sha256": "776ba8bf484dafb912a0312a78390efc99cfc1e4d3d70bf0f8d55ef01ffb24a7",
+      "git_blob_sha256": "7f6d74002ffeaee1c8305abc2e4d436e60648c51d04b6dd6fc61959d76d2152a"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261203_v5/188_bootstrap_tnenglish_literacy.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261203_v5/188_bootstrap_tnenglish_literacy.sql",
+      "sha256": "9eb36cd24c45f0afaa4814630fc3ebc7b80052584906d629efecc5065f80dcbc",
+      "git_blob_sha256": "896652fc797b4845cfb3e475ef154e20ae3cc1b58c64a9798c874d8df805eb78"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261203_v5/manifest.json",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261203_v5/manifest.json",
+      "sha256": "52d10a22c140aa8cf334d4c6633b6f8b368c52655b7b6b6cc81da11ab76a79ee",
+      "git_blob_sha256": "fa19904c412c5e5aa28cd0d9178f988910aa0ed6d56d46b43720337ef85f6574"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261203_v6/.gitattributes",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261203_v6/.gitattributes",
+      "sha256": "49bd7ba6ac9fd941c11fbc57bec202f7a0cfc398229304a5942870cc790afa7a",
+      "git_blob_sha256": "49bd7ba6ac9fd941c11fbc57bec202f7a0cfc398229304a5942870cc790afa7a"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261203_v6/200_bootstrap_tnenglish.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261203_v6/200_bootstrap_tnenglish.sql",
+      "sha256": "465756893e9b025894bf816d7ef2bc527e9ef68bbbd334f1dfd537cfd4b67523",
+      "git_blob_sha256": "505621a1fc7c0fa7a283cde0fc504d6d21e04375a1fbb06ea084ee06e762cb69"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261203_v6/201_bootstrap_tnenglish_auth.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261203_v6/201_bootstrap_tnenglish_auth.sql",
+      "sha256": "ae7bdbdfa67308ef9aecc145ec952244a99c0a6c149381d452c3c6fb08388a97",
+      "git_blob_sha256": "4647195448e6db3fa6038bd776afe4c5050461f4303563d051922eb7e9687ca1"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261203_v6/202_bootstrap_tnenglish_listening.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261203_v6/202_bootstrap_tnenglish_listening.sql",
+      "sha256": "f8bd7364cedc0b712de54fba135f1800c4c8135ff87185dac9dad1ac84e07498",
+      "git_blob_sha256": "2df8bcec1ecc509e03539ded30cbae538312a195f023377549750dc2ba14db22"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261203_v6/203_bootstrap_tnenglish_vocabulary.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261203_v6/203_bootstrap_tnenglish_vocabulary.sql",
+      "sha256": "7677a8da8c33dd27eadbf6b1cf314ef7d943f92e59bb76bc28434e082bb7dcc2",
+      "git_blob_sha256": "04f76b9a8574895876ab13931b16d695abe64a83477e963f1d648ca82a7163da"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261203_v6/204_bootstrap_tnenglish_speaking.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261203_v6/204_bootstrap_tnenglish_speaking.sql",
+      "sha256": "3475f87ddc84854702de6441327b0990b0a975e7f5648d03f62ba193d1b21573",
+      "git_blob_sha256": "8ed0da8fe0f52b9c43d3e69df2d5f3f1646e47591743e487edd8640f918f10a8"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261203_v6/205_bootstrap_tnenglish_literacy.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261203_v6/205_bootstrap_tnenglish_literacy.sql",
+      "sha256": "85ac2c81781c952e4201f4f69da7cbe7fa1b30f7dd78d55eb941f5fadcb8aae8",
+      "git_blob_sha256": "277bacc72a7aaee5e3da13abdc10053dc357f9ece674acfaf339787fe24c52de"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261203_v6/manifest.json",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261203_v6/manifest.json",
+      "sha256": "db443b9b5c7e68992e7bcba9739fde1b8569981d4c1769c1ae4320116eaab11d",
+      "git_blob_sha256": "db443b9b5c7e68992e7bcba9739fde1b8569981d4c1769c1ae4320116eaab11d"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261205_v7/.gitattributes",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261205_v7/.gitattributes",
+      "sha256": "8b1fbd1ab4c49120117921cecffe06e0229b194217fca39bbead59ac9ba2cb22",
+      "git_blob_sha256": "49bd7ba6ac9fd941c11fbc57bec202f7a0cfc398229304a5942870cc790afa7a"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261205_v7/215_bootstrap_tnenglish.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261205_v7/215_bootstrap_tnenglish.sql",
+      "sha256": "689d8eea79ef873251741ec7e649fb1731c8e0180cf93669563da448dd4048ad",
+      "git_blob_sha256": "803d3ec431c8c93e24e31d7728d5588981f4c5bcc84657de271faa03cacfbdc8"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261205_v7/216_bootstrap_tnenglish_auth.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261205_v7/216_bootstrap_tnenglish_auth.sql",
+      "sha256": "a8d71de7917d42f8e5024b73a918f6cdfdddc60cb3201fbc04b5967dedf4e33b",
+      "git_blob_sha256": "9a7541c30ba579f6a515ff47dfee498738310dddf8960eb9a7371203a1c7219e"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261205_v7/217_bootstrap_tnenglish_listening.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261205_v7/217_bootstrap_tnenglish_listening.sql",
+      "sha256": "501e110dd985891ff64bc6986624e33a840df00031f4f03ef3f30d12910fce00",
+      "git_blob_sha256": "c3d351685639e87a3934d55309f4b92414975159c19cfb0240256e34f3287402"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261205_v7/218_bootstrap_tnenglish_vocabulary.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261205_v7/218_bootstrap_tnenglish_vocabulary.sql",
+      "sha256": "b858decb6294859fd1d8384c24d53ddb652ed0113a72fc1fa1e824c448b41f8f",
+      "git_blob_sha256": "d1e1d4797d6bfd4520afe7fe4dbbd9b399685996d0a607b5235f57a9e20e5efc"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261205_v7/219_bootstrap_tnenglish_speaking.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261205_v7/219_bootstrap_tnenglish_speaking.sql",
+      "sha256": "69969ca784402e63548a8524b5291a51200a0ca0297ad41ad99a8a7a8fc80606",
+      "git_blob_sha256": "fc150659e72fe9285fa83007d9f64607fe2460b8d3ec826f50052dca1158a103"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261205_v7/220_bootstrap_tnenglish_literacy.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261205_v7/220_bootstrap_tnenglish_literacy.sql",
+      "sha256": "5bfacd7a04278db3109674ef7f9ffe4b79a82366faa41a32a76842de67734eb3",
+      "git_blob_sha256": "04d8dcc8ae2de5ae0f3727321aaef2b4fff0cc1ebb26806065f57fea0e46e021"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261205_v7/manifest.json",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261205_v7/manifest.json",
+      "sha256": "b72d211ae4bd5220b3e6d36f6b3c3c663aa171363dca47259895665eacd6fe21",
+      "git_blob_sha256": "b72d211ae4bd5220b3e6d36f6b3c3c663aa171363dca47259895665eacd6fe21"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261210_v8/.gitattributes",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261210_v8/.gitattributes",
+      "sha256": "ac1beb79c09ae7ad9ea2eb59ac1c95456811d4c0d129381722a7bc1d943fdd1f",
+      "git_blob_sha256": "120df988595c388197f5cb187b3cca6d2337f50831b1d4fd866ce0dc84a088af"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261210_v8/231_bootstrap_tnenglish.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261210_v8/231_bootstrap_tnenglish.sql",
+      "sha256": "8bb5477d192e5a507e21966ea2473327ecf97f11ffcd21ababe6c6914eed63b0",
+      "git_blob_sha256": "b32a23522179845c738af9f1c8818450ef66f43494b87979531ce2e8bc3f1bb6"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261210_v8/232_bootstrap_tnenglish_auth.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261210_v8/232_bootstrap_tnenglish_auth.sql",
+      "sha256": "04ced13decaeb3e0b79096de51cfe29610ef081bbb63bceff3ee2177d133c50d",
+      "git_blob_sha256": "c763275d5c39ea2e837ec4eeda281f7d553b0f9aae94bcb4fd82044e6f553478"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261210_v8/233_bootstrap_tnenglish_listening.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261210_v8/233_bootstrap_tnenglish_listening.sql",
+      "sha256": "d7d2dcfa00b121dffaef24b4cac2f693c2e640aa058bb3f20b6604d32c0eed1f",
+      "git_blob_sha256": "e75a91dc9646baf19ac29946e9dfc2d3a7be610b4a908740e1c5082dd2adcd95"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261210_v8/234_bootstrap_tnenglish_vocabulary.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261210_v8/234_bootstrap_tnenglish_vocabulary.sql",
+      "sha256": "d534db33911c3926642869f724dbd96e1ee78309f6e1ea52d47010d6548e6cce",
+      "git_blob_sha256": "b84e478e4ee717f9faa8315ab5a27615e6a24f41f8048ba642c94b39198fcb5e"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261210_v8/235_bootstrap_tnenglish_speaking.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261210_v8/235_bootstrap_tnenglish_speaking.sql",
+      "sha256": "22efa930c694332b8aa2591006bf7c5ae609604aa837226df1a88fd937e88be3",
+      "git_blob_sha256": "1a1e59e7c74346e7a779103fa134d8c15b474ac97a9888d6f4f59b40aea6d33b"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261210_v8/236_bootstrap_tnenglish_literacy.sql",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261210_v8/236_bootstrap_tnenglish_literacy.sql",
+      "sha256": "9f47e609dc6ec33d64526057092d10999638660f67887ac9e0c79072d9466935",
+      "git_blob_sha256": "a72d778514dbd1f05238cc5fd8d78933fb7bbf5f50a82c35dd8892972fd186d0"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261210_v8/manifest.json",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261210_v8/manifest.json",
+      "sha256": "15d98170bc3900465727cc486ded1e610bbfbcafeafcaa95ee7941317075adff",
+      "git_blob_sha256": "d6017f280f2ca46762b15b1e77a8a432e7c29c4d44359354a34b1920639ce479"
+    },
+    {
+      "original": "dbchangelog/bootstrap_20261210_v8/media-manifest.json",
+      "archived": "dbchangelog/archive/20261213/dbchangelog/bootstrap_20261210_v8/media-manifest.json",
+      "sha256": "c91a57f4c1557e30c0e003a541b719f3e362ce3dc53f48346026ab04e524fee5",
+      "git_blob_sha256": "c0e5805632c4d29676f90d42ad2e7ea2ea715c6a380f8c91cb1344ede5c03731"
+    }
+  ]
+}

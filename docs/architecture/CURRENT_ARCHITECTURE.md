@@ -73,7 +73,7 @@ without dropping, resetting or updating the four source skill DBs. It requires
 explicit instance/backup/quiescence acknowledgement and refuses used targets or
 unsupported schema drift. Cutover, grants, secret provisioning, validation and
 rollback after new writes require an operator decision. It has not been executed
-on any existing owner database in this task. See [bootstrap guidance](../../database-bootstrap/DOCKER.md).
+on any existing owner database in this task. See [bootstrap guidance](../../dbchangelog/README.md).
 
 ## Contracts retained
 

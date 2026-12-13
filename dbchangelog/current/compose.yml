@@ -1,0 +1,29 @@
+name: tnenglish-database
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: tnenglish-database-sqlserver
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1433:1433"
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Express"
+      MSSQL_SA_PASSWORD: "123456a@"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa
+          -P '123456a@' -C -b -Q 'SELECT 1' >/dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 36
+      start_period: 15s
+
+volumes:
+  sqlserver_data:
+    name: tnenglish_database_sqlserver_data

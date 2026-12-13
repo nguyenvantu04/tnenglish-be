@@ -83,7 +83,7 @@ còn bị bắt buộc; yêu cầu đó đã được bỏ ở source hiện hà
 bootstrap v5 sáu DB, không dùng v4 để khởi tạo kiến trúc
 mới. DB tám tên cũ phải có kế hoạch migration/cutover riêng, không chỉ đổi URL.
 Xem [kiến trúc hiện hành](CURRENT_ARCHITECTURE.md) và
-[bootstrap](../../database-bootstrap/DOCKER.md).
+[bootstrap](../../dbchangelog/README.md).
 
 Build03/12 đã hoàn tất8image, bỏ qua biên dịch/chạy test. Fresh v5 đã xác
 minh6DB/139bảng/1196cột/8888seed, startup mới exit0 lúc08:10:12Z. Package

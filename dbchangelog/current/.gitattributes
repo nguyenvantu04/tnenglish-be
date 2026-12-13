@@ -1,0 +1,7 @@
+# Package hashes and launchers must survive Windows/Linux checkout unchanged.
+*.json text eol=lf
+*.py text eol=lf
+*.sh text eol=lf
+*.yml text eol=lf
+*.sql text eol=lf
+*.cmd text eol=crlf

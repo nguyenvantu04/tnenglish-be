@@ -1,6 +1,6 @@
 # Docker local — TNEnglish
 
-Cấu hình dành cho **máy local**, không phải triển khai production đã được nghiệm thu. Compose dùng `.env` tại `be-tnenglish`. Không in `docker compose config` đầy đủ ra log/chia sẻ vì chứa credentials. Repository/JAR hiện có khóa thật theo lựa chọn của chủ dự án; giữ private cả image, registry và bản sao lưu.
+Cấu hình dành cho **máy local**, không phải triển khai production đã được nghiệm thu. **Dev mới chỉ cần DB/bài học:** chạy `dbchangelog/current/install.cmd` (Linux: `sh dbchangelog/current/install.sh`), không cần `.env`; xem [bộ cài hiện hành](dbchangelog/current/README.md). Root Compose bên dưới là cách chạy cả hạ tầng/app, có thể đọc `.env` để override giá trị mặc định, nhưng không bắt buộc tạo file này. Không in `docker compose config` đầy đủ vì có credentials. Giữ private repo, image, registry và backup.
 
 ## 1. Những gì đã đồng bộ
 
@@ -19,13 +19,12 @@ Cấu hình dành cho **máy local**, không phải triển khai production đã
 ## 2. Điều kiện trước khi chạy
 
 1. Docker Desktop Linux containers, đủ tài nguyên cho builder và runtime. JDK 21 chỉ cần nếu chạy Java local ngoài Docker.
-2. `.env` có DB/JWT/internal/OAuth/provider config phù hợp. Không dùng credentials mẫu cho production.
+2. DB/dev config đã có giá trị trực tiếp trong YAML; không phải tạo `.env`. AI/OAuth/payment cần upstream hợp lệ riêng. Không dùng credentials dev cho production public.
 3. `.local/secrets/` có `livekit.yaml`, `livekit-api-key`, `livekit-api-secret`, `speaking-agent-token`; phải khớp credentials/agentName Java. Compose không tự tạo/đổi chúng.
 4. `uploads/`, `private-media/`, `models/` có sẵn; Linux cần quyền ghi UID/GID `10001` cho hai thư mục media, model mount read-only. Chown trong image không thay được quyền bind mount host. Không chown dữ liệu hiện có một cách mù quáng.
 5. Cung cấp model forced alignment đúng tên/đường dẫn trong Compose. Nếu không có, không coi pipeline media sẵn sàng.
 6. Proxy text trên host (nếu dùng) phải chạy và nhận request từ Docker tại `host.docker.internal:8317`. Allowlist provider HTTP qua `AI_TRUSTED_HTTP_ORIGINS`, không tự viết lại endpoint trong connection đã lưu. Connection `localhost` thuộc host sẽ không tự hoạt động trong container; tạo/kiểm tra version đúng địa chỉ Docker trong Admin rồi chủ động gán.
-7. **DB phải có schema nghiệp vụ đúng version.** `sqlserver-init` đi qua dispatcher237 và bootstrap v8 (`bootstrap_20261210_v8`) sáu DB, đủ schema/catalog sạch cho DB mới/rỗng. Listening dùng schema dictation/shadowing trong `tnenglish_listening`, Literacy dùng reading/writing trong `tnenglish_literacy`. DB hiện hữu cần consolidation182/195 rồi migration199 usage/payment được duyệt (backup/quiesce/rollout đồng bộ), không dùng bootstrap để nâng cấp. Xem [bootstrap](database-bootstrap/DOCKER.md). Nội dung SQL/rollback nằm trong từng `.sql`, không nằm trong Markdown.
-   Gói v8 thêm chín cặp bài Daily Dictation A1 (video 2–10), giữ schema/policy v7. Media cấp riêng theo manifest/hash; phép riêng do owner xác nhận, chưa được xác minh độc lập. Chỉ kiểm tra tĩnh gói v8, chưa thực thi bootstrap trên SQL mới. Không đưa bài số 1 local, tài khoản hoặc lịch sử duyệt vào snapshot.
+7. **DB mới dùng một gói hiện hành v9:** `sqlserver-init` → `dbchangelog/current/245_docker_bootstrap_current.sql` → `current/sql/`, đủ sáu DB theo service. `catalog-media-init` cấp 49 tài sản media (59 đích gồm alias UUID) từ blob có hash trước khi Listening chạy. Catalog có đủ bài số1–10 của Listening, Writing15bài/21phiên bản/5dạng đề; không mang tài khoản/lịch sử/token/thanh toán/provider secret. Xem [bộ cài và giới hạn](dbchangelog/current/README.md). V9 chưa được thực thi trên SQL Server mới; không coi hash là nghiệm thu. DB hiện hữu vẫn cần migration/cutover được duyệt, không dùng bootstrap để nâng cấp. SQL/rollback chỉ nằm trong `.sql`; lịch sử đã gom vào `dbchangelog/archive/20261213/`.
 8. Compose dùng volume SQL riêng `tnenglish_mssql_data`: **không phải SQL Server Windows đang chạy**. Migration đã áp dụng trên SQL local không tự xuất hiện trong volume Docker. Cần khôi phục/chuẩn bị DB Docker có phê duyệt; không `down -v`.
 9. Dừng/đổi cổng tiến trình host đang chiếm 1433/6379/5672/8080–8088/4200 trước khi up. Không thay container hiện có hoặc chuyển DB âm thầm.
 

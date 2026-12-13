@@ -1,0 +1,2 @@
+# Hash-addressed media is binary; never perform line-ending conversion.
+sha256/* -text

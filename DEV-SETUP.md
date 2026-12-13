@@ -1,5 +1,21 @@
 # Dev setup — Java local hoặc Docker
 
+## Bắt đầu nhanh: database và bài học đầy đủ
+
+Chỉ cần Python 3.10+ và Docker Desktop/Engine, chạy tại gốc backend:
+
+```powershell
+.\dbchangelog\current\install.cmd
+```
+
+Linux/macOS: `sh dbchangelog/current/install.sh`. Không cần tạo `.env`, chạy migration
+lịch sử hoặc copy media thủ công. Bộ hiện hành v9 gồm sáu DB, catalog hiện tại,
+49 tài sản media catalog (59 đích có alias UUID) và cấu hình kết nối trực tiếp. Xem
+[bộ cài duy nhất](dbchangelog/current/README.md) để biết dữ liệu cá nhân không seed,
+URL ngoài và giới hạn chưa thực thi cài mới. Sau đó chạy Java/Angular bằng IDE.
+Chọn **một** cách cấp SQL: DB-only này hoặc root Compose bên dưới, không chạy
+đồng thời vì dùng cùng cổng1433. Root Compose cũng dùng đúng SQL/media v9.
+
 Cấu hình mặc định nằm trong `application.yaml` từng service và `docker-compose.yml`.
 Không sao chép `.local` hoặc dùng đường dẫn tuyệt đối của máy owner.
 Các giá trị mặc định chỉ dành cho dev. Listening/Literacy kết nối theo datasource
@@ -85,7 +101,7 @@ nghiệp vụ, provider hoặc security đã đạt. Không tự chạy các l�
 trên dữ liệu đang dùng.
 
 Trước khi bật app, chạy inventory **chỉ đọc**
-`dbchangelog/157_service_consolidation_inventory_readonly.sql` trên đúng SQL
+`dbchangelog/archive/20261213/dbchangelog/157_service_consolidation_inventory_readonly.sql` trên đúng SQL
 instance. Đối chiếu địa chỉ datasource và database đích với kết quả inventory.
 Ứng dụng không yêu cầu cấu hình tên SQL Server; operator vẫn cần chọn đúng instance.
 Nếu DB đang có dữ liệu nhưng không có marker bootstrap READY đúng gói,
@@ -115,11 +131,11 @@ không quay về chỉ tin role trong JWT. WebSocket kiểm tra handshake, inbou
 và message gửi tới subscription đang mở. Các request đã qua xác thực trước
 khi thay đổi được commit không bị hủy ngược.
 
-- DB hiện hữu: sao lưu, áp dụng `dbchangelog/169_identity_security_version.sql`
+- DB hiện hữu: sao lưu, áp dụng `dbchangelog/archive/20261213/dbchangelog/169_identity_security_version.sql`
   trên đúng DB tài khoản, rồi triển khai đồng bộ các service. Không chạy clean
   bootstrap để nâng cấp. Snapshot v5 sáu DB chỉ dành cho DB mới/rỗng.
   DB kỹ năng hiện hữu cần kế hoạch migration182/cutover riêng. Xem
-  [hướng dẫn bootstrap](database-bootstrap/DOCKER.md).
+  [hướng dẫn cài DB hiện hành](dbchangelog/README.md).
 - Java local: đặt `INTERNAL_API_TOKEN` giống nhau ở Identity và các service,
   `AUTH_SERVICE_URL` trỏ trực tiếp Identity (mặc định loopback8083), không qua
   Gateway. Không chép token hoặc `.local` máy khác.
@@ -147,8 +163,9 @@ healthcheck không chứng minh JWT cũ đã bị từ chối.
 - ElevenLabs key/voice còn trống: không cam kết turn-based TTS hoạt động.
 - Google OAuth cần origin/redirect hợp lệ trên Google Console. Payment, Groq,
   Gemini và Cloud còn phụ thuộc key hợp lệ, quota và kết nối Internet.
-- Bootstrap catalog không kèm toàn bộ file media: cấp media có quyền sử dụng
-  riêng. Không coi URL/catalog trong DB là đã có audio trên máy.
+- Bộ cài v9 kèm media catalog nội bộ và tự cấp đúng đường dẫn, không copy
+  media cá nhân. Vẫn có 7.150 URL ngoài trong manifest, chưa được tải/xác minh;
+  không coi DB mới là bộ nội dung hoàn toàn offline.
 
 ## Bảo mật và phạm vi xác minh
 

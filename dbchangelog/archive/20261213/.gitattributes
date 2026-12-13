@@ -1,0 +1,5 @@
+# These three historical SQL files were originally committed as CRLF bytes.
+# Preserve their Git blobs on relocation; do not rewrite applied migrations.
+dbchangelog/115_remove_authorized_audio_lessons.sql -text
+dbchangelog/127_permanently_clear_practice_catalogs.sql -text
+dbchangelog/129_permanently_clear_catalogs_and_orphan_reviews.sql -text

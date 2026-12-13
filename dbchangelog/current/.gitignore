@@ -1,0 +1,4 @@
+# Standalone installations generate runtime media here, never seed it into Git.
+/runtime/
+__pycache__/
+*.py[cod]

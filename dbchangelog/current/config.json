@@ -1,0 +1,14 @@
+{
+  "package_manifest": "manifest.json",
+  "server": "localhost,1433",
+  "database_user": "sa",
+  "database_password": "123456a@",
+  "docker_project": "tnenglish-database",
+  "docker_container": "tnenglish-database-sqlserver",
+  "docker_volume": "tnenglish_database_sqlserver_data",
+  "sqlserver_image": "mcr.microsoft.com/mssql/server:2022-latest",
+  "bind_address": "127.0.0.1",
+  "port": 1433,
+  "startup_timeout_seconds": 180,
+  "note": "Shared local-development configuration, not a copy of source credentials. No .env is read or required. Never expose this SQL login publicly. Existing databases are never overwritten."
+}
